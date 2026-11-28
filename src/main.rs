@@ -500,12 +500,17 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
     run_app(&mut terminal, roots, active, initial, events.as_mut())
 }
 
+/// A ratatui backend whose errors `anyhow` can carry (ratatui 0.30 gives each
+/// backend its own error type).
+trait AppBackend: Backend<Error: std::error::Error + Send + Sync + 'static> {}
+impl<B: Backend<Error: std::error::Error + Send + Sync + 'static>> AppBackend for B {}
+
 /// Builds one `App` per entry in `roots`, applies `initial` (a revealed file,
 /// piped stdin content, or nothing) to the first tab, runs the event loop
 /// against `terminal`, and reports any config error after the loop exits.
 /// Generic over the backend so tests can drive it with `TestBackend`.
 fn run_app(
-    terminal: &mut Terminal<impl Backend>,
+    terminal: &mut Terminal<impl AppBackend>,
     roots: Vec<PathBuf>,
     active: usize,
     initial: InitialContent,
@@ -562,7 +567,7 @@ fn run_app(
 /// When multiple events are buffered (e.g. a mouse-wheel burst), they are all
 /// drained before the next render so the burst collapses into a single frame.
 fn run_event_loop(
-    terminal: &mut Terminal<impl Backend>,
+    terminal: &mut Terminal<impl AppBackend>,
     tabs: &mut Tabs,
     events: &mut dyn EventSource,
 ) -> anyhow::Result<()> {
@@ -676,7 +681,7 @@ fn with_synchronized_update<T>(draw: impl FnOnce() -> T) -> T {
 }
 
 /// Clears the terminal when requested, then renders one frame of the UI.
-fn render_frame(terminal: &mut Terminal<impl Backend>, tabs: &mut Tabs) -> anyhow::Result<()> {
+fn render_frame(terminal: &mut Terminal<impl AppBackend>, tabs: &mut Tabs) -> anyhow::Result<()> {
     if tabs.active_app().needs_clear {
         terminal.clear()?;
         terminal.hide_cursor()?;
