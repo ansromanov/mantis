@@ -24,7 +24,7 @@ SUFFIXES = (".rs",)
 TEST_FILE = re.compile(
     r"(^|/)tests?/|_test\.(rs|py)$|(^|/)tests?\.rs$|(^|/)test_[^/]*\.py$|(^|/)tests?_[^/]*\.py$"
 )
-TEST_LINE = re.compile(r"^\+\s*(#\[(tokio::)?test\b|def test_|fn test_|(debug_)?assert|self\.assert)")
+TEST_LINE = re.compile(r"^\+\s*(#\[(tokio::)?test\b|def test_|fn test_|(debug_)?assert(?![a-z])|self\.assert(?![a-z]))")
 SKIP = "[skip-tests:"
 
 
