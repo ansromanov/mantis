@@ -58,6 +58,11 @@ Conventions worth knowing:
 
 ## Testing
 
+Every feature and fix starts with a failing test: write the test, run it and see it fail, then change the
+code until it passes. CI (`scripts/require-tests.py`) fails a pull request that changes production code
+without changing a test; for a change that cannot have one (a pure move, a comment), write
+`[skip-tests: <reason>]` in the pull request description.
+
 Tests are co-located in a sibling `_test.rs` (`src/foo.rs` → `src/foo_test.rs`), wired
 with `#[cfg(test)] #[path = "foo_test.rs"] mod tests;`; the test file starts with
 `use super::*;`. Black-box tests live in `tests/`. Test behaviour through public entry
