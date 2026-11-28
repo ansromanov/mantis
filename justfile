@@ -52,7 +52,7 @@ test-e2e:
     python3 scripts/ci-e2e.py
 
 # Local gate; mirrors CI.
-check: fmt-check file-size clippy fast-test
+check: fmt-check file-size clippy fast-test tests-changed
 
 # enforce the 800-line limit on production Rust files
 file-size:
@@ -131,3 +131,7 @@ clean:
 # publish a GitHub release for the current version
 publish:
     gh workflow run release.yml --ref main
+
+# a change to production code comes with a test (see AGENTS.md)
+tests-changed base="origin/main":
+    python3 scripts/require-tests.py {{base}}

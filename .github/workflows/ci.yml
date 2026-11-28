@@ -72,3 +72,16 @@ jobs:
 
       - name: Tests
         run: cargo nextest run --profile ci
+
+  tests-changed:
+    name: tests accompany the change
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: A change to production code comes with a test
+        run: python3 scripts/require-tests.py "origin/${{ github.base_ref }}"
+        env:
+          PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
