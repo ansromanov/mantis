@@ -41,7 +41,7 @@ toml = "0.8"
 toml_edit = "0.22"
 notify = "6"
 unicode-width = "0.2"
-pulldown-cmark = "0.9"
+pulldown-cmark = "0.13"
 arboard = "3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 memmap2 = "0.9"

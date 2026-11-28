@@ -191,3 +191,47 @@ fn from_theme_uses_the_theme_roles_as_truecolor() {
     assert_eq!(colors.heading1, "38;2;5;80;174");
     assert_eq!(colors.text, "38;2;56;56;56");
 }
+
+fn plain(src: &str) -> String {
+    let theme = MarkdownColors::default_theme();
+    let joined = render_to_ansi(src, &theme).join("\n");
+    // Drop SGR sequences (`ESC [ ... m`) so the assertions read the visible text.
+    let mut out = String::new();
+    let mut chars = joined.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            for c in chars.by_ref() {
+                if c == 'm' {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[test]
+fn dollar_signs_stay_literal_text() {
+    assert!(plain("Cost: $a+b$ and $$x$$ total").contains("$a+b$ and $$x$$ total"));
+}
+
+#[test]
+fn a_blockquote_alert_marker_stays_visible() {
+    assert!(plain("> [!NOTE]\n> Read this.").contains("[!NOTE]"));
+}
+
+#[test]
+fn leading_yaml_front_matter_is_shown_not_swallowed() {
+    assert!(plain("---\ntitle: Notes\n---\n\nBody").contains("title: Notes"));
+}
+
+#[test]
+fn headings_links_quotes_and_lists_still_render() {
+    let out =
+        plain("# Title\n\n> quoted\n\n- [link](https://x.test)\n- ![pic](p.png)\n\n```\ncode\n```");
+    for expected in ["Title", "│ quoted", "• link", "[img]", "│ code"] {
+        assert!(out.contains(expected), "missing {expected:?} in {out:?}");
+    }
+}
