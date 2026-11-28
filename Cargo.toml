@@ -27,8 +27,8 @@ codegen-units = 1   # better optimization at the cost of build time
 panic = "abort"     # no unwinding tables; smaller binary
 
 [dependencies]
-ratatui = "0.28"
-crossterm = "0.28.1"
+ratatui = "0.30"
+crossterm = "0.29"
 libc = "0.2"
 ignore = "0.4"
 fuzzy-matcher = "0.3"
