@@ -9,6 +9,7 @@
 
 ## Checklist
 
+- [ ] Started with a failing test, now passing (or `[skip-tests: reason]` in the description)
 - [ ] `cargo fmt --all` (formatting clean)
 - [ ] `cargo clippy --all-targets -- -D warnings` (no warnings)
 - [ ] `cargo test` (tests pass)
