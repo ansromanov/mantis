@@ -11,7 +11,7 @@
 //! - [`MarkdownColors`]: the seven theme roles the renderer uses, as SGR codes.
 //! - [`render_to_ansi`]: renders markdown source to a `Vec<String>` of lines.
 
-use pulldown_cmark::{Alignment, Event, HeadingLevel, Options, Parser, Tag};
+use pulldown_cmark::{Alignment, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use unicode_width::UnicodeWidthStr;
 
 use crate::theme::{color_to_hex, Theme};
@@ -124,7 +124,7 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
     let mut table_row_cells: Vec<String> = Vec::new();
     let mut table_cell_buf = String::new();
 
-    for event in Parser::new_ext(src, Options::all()) {
+    for event in Parser::new_ext(src, markdown_options()) {
         match event {
             Event::Start(Tag::Table(aligns)) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
@@ -132,7 +132,7 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
                 table_rows.clear();
                 in_table = true;
             }
-            Event::End(Tag::Table(_)) => {
+            Event::End(TagEnd::Table) => {
                 in_table = false;
                 render_table_ansi(&table_rows, &table_aligns, theme, &mut lines);
                 table_rows.clear();
@@ -142,50 +142,50 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
                 in_table_header = true;
                 table_row_cells.clear();
             }
-            Event::End(Tag::TableHead) => {
+            Event::End(TagEnd::TableHead) => {
                 in_table_header = false;
                 if !table_row_cells.is_empty() {
                     table_rows.push((true, std::mem::take(&mut table_row_cells)));
                 }
             }
             Event::Start(Tag::TableRow) => table_row_cells.clear(),
-            Event::End(Tag::TableRow) => {
+            Event::End(TagEnd::TableRow) => {
                 table_rows.push((in_table_header, std::mem::take(&mut table_row_cells)));
             }
             Event::Start(Tag::TableCell) => {
                 table_cell_buf.clear();
                 in_table_cell = true;
             }
-            Event::End(Tag::TableCell) => {
+            Event::End(TagEnd::TableCell) => {
                 in_table_cell = false;
                 table_row_cells.push(std::mem::take(&mut table_cell_buf));
             }
-            Event::Start(Tag::Heading(level, _, _)) => {
+            Event::Start(Tag::Heading { level, .. }) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
                 style_stack.push(heading_ansi(level, theme));
             }
-            Event::End(Tag::Heading(_, _, _)) => {
+            Event::End(TagEnd::Heading(_)) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
                 style_stack.pop();
                 lines.push(String::new());
             }
             Event::Start(Tag::Paragraph) => {}
-            Event::End(Tag::Paragraph) => {
+            Event::End(TagEnd::Paragraph) => {
                 if !in_table {
                     flush_line(&mut lines, &mut current, bq_depth, theme);
                     lines.push(String::new());
                 }
             }
             Event::Start(Tag::Strong) => style_stack.push("1".to_string()),
-            Event::End(Tag::Strong) => {
+            Event::End(TagEnd::Strong) => {
                 style_stack.pop();
             }
             Event::Start(Tag::Emphasis) => style_stack.push("3".to_string()),
-            Event::End(Tag::Emphasis) => {
+            Event::End(TagEnd::Emphasis) => {
                 style_stack.pop();
             }
             Event::Start(Tag::Strikethrough) => style_stack.push("9".to_string()),
-            Event::End(Tag::Strikethrough) => {
+            Event::End(TagEnd::Strikethrough) => {
                 style_stack.pop();
             }
             Event::Start(Tag::CodeBlock(_)) => {
@@ -193,7 +193,7 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
                 in_code = true;
                 code_buf.clear();
             }
-            Event::End(Tag::CodeBlock(_)) => {
+            Event::End(TagEnd::CodeBlock) => {
                 in_code = false;
                 if !code_buf.is_empty() {
                     if no_color_active() {
@@ -220,7 +220,7 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
                 }
                 list_depth += 1;
             }
-            Event::End(Tag::List(_)) => {
+            Event::End(TagEnd::List(_)) => {
                 list_depth = list_depth.saturating_sub(1);
                 if list_depth == 0 {
                     lines.push(String::new());
@@ -235,32 +235,32 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
                     current = format!("\x1b[{accent}m{indent}• \x1b[0m", accent = theme.accent);
                 }
             }
-            Event::End(Tag::Item) => {
+            Event::End(TagEnd::Item) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
             }
-            Event::Start(Tag::BlockQuote) => {
+            Event::Start(Tag::BlockQuote(_)) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
                 bq_depth += 1;
                 style_stack.push(theme.dim.clone());
             }
-            Event::End(Tag::BlockQuote) => {
+            Event::End(TagEnd::BlockQuote(_)) => {
                 flush_line(&mut lines, &mut current, bq_depth, theme);
                 bq_depth = bq_depth.saturating_sub(1);
                 style_stack.pop();
                 lines.push(String::new());
             }
-            Event::Start(Tag::Link(_, _, _)) => {
+            Event::Start(Tag::Link { .. }) => {
                 style_stack.push(theme.accent.clone());
             }
-            Event::End(Tag::Link(_, _, _)) => {
+            Event::End(TagEnd::Link) => {
                 style_stack.pop();
             }
-            Event::Start(Tag::Image(_, _, _)) => {
+            Event::Start(Tag::Image { .. }) => {
                 if !in_table_cell {
                     current.push_str(&ansi(&theme.dim, "[img]"));
                 }
             }
-            Event::End(Tag::Image(_, _, _)) => {}
+            Event::End(TagEnd::Image) => {}
             Event::Text(t) => {
                 if in_code {
                     for line in t.lines() {
@@ -322,6 +322,18 @@ fn render_to_ansi_batches(src: &str, theme: &MarkdownColors, mut emit: impl FnMu
     if !lines.is_empty() {
         emit(lines);
     }
+}
+
+/// The extensions the renderer understands. Newer pulldown-cmark adds more to
+/// `Options::all()` (math, alerts, front matter, ...) whose events would be dropped
+/// here, so the set is spelled out.
+fn markdown_options() -> Options {
+    Options::ENABLE_TABLES
+        | Options::ENABLE_FOOTNOTES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_SMART_PUNCTUATION
+        | Options::ENABLE_HEADING_ATTRIBUTES
 }
 
 fn apply_style(style: &str, text: &str) -> String {
