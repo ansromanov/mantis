@@ -39,7 +39,7 @@ serde_json = { version = "1", features = ["unbounded_depth"] }
 serde_yaml_ng = "0.10"
 toml = "1"
 toml_edit = "0.25"
-notify = "6"
+notify = "9"
 unicode-width = "0.2"
 pulldown-cmark = "0.13"
 arboard = "3"
