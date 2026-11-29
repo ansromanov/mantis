@@ -439,11 +439,14 @@ pub fn config_dir() -> Option<PathBuf> {
 /// renamed to `mantis.toml` and `tv.default.toml` to `mantis.default.toml`.
 /// Best-effort: never destroys data on failure.
 fn migrate_legacy_config() {
-    let old_dir = legacy_config_dir();
-    let new_dir = config_dir();
-    let (Some(old), Some(new)) = (old_dir, new_dir) else {
-        return;
-    };
+    if let (Some(old), Some(new)) = (legacy_config_dir(), config_dir()) {
+        migrate_legacy_dir(&old, &new);
+    }
+}
+
+/// Moves the legacy directory `old` to `new`, renaming the config files inside it,
+/// unless `new` already exists or `old` does not.
+fn migrate_legacy_dir(old: &Path, new: &Path) {
     if new.exists() || !old.exists() {
         return;
     }
@@ -459,7 +462,7 @@ fn migrate_legacy_config() {
         }
     }
     // Rename the entire directory.
-    let _ = fs::rename(&old, &new);
+    let _ = fs::rename(old, new);
 }
 
 /// Returns the legacy config directory path (`tree-viewer`). Used only for

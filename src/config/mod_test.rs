@@ -338,7 +338,6 @@ fn unique_migrate_tmp(label: &str) -> std::path::PathBuf {
 #[test]
 #[cfg(not(windows))]
 fn migrate_renames_old_dir_to_new() {
-    let _guard = crate::config::CONFIG_HOME_ENV_LOCK.lock().unwrap();
     let tmp = unique_migrate_tmp("a");
     let old_dir = tmp.join("tree-viewer");
     let new_dir = tmp.join("mantis");
@@ -346,9 +345,9 @@ fn migrate_renames_old_dir_to_new() {
     fs::write(old_dir.join("tv.toml"), b"# config").unwrap();
     fs::write(old_dir.join("tv.default.toml"), b"# default").unwrap();
 
-    std::env::set_var("XDG_CONFIG_HOME", &tmp);
-    migrate_legacy_config();
-    std::env::remove_var("XDG_CONFIG_HOME");
+    // The directories are passed in: other tests read XDG_CONFIG_HOME in parallel, and
+    // pointing it at this temp dir let them create or move its contents mid-test.
+    migrate_legacy_dir(&tmp.join("tree-viewer"), &tmp.join("mantis"));
 
     assert!(new_dir.exists(), "new dir created");
     assert!(!old_dir.exists(), "old dir renamed away");
@@ -363,7 +362,6 @@ fn migrate_renames_old_dir_to_new() {
 #[test]
 #[cfg(not(windows))]
 fn migrate_skips_when_new_dir_exists() {
-    let _guard = crate::config::CONFIG_HOME_ENV_LOCK.lock().unwrap();
     let tmp = unique_migrate_tmp("b");
     let old_dir = tmp.join("tree-viewer");
     let new_dir = tmp.join("mantis");
@@ -371,9 +369,9 @@ fn migrate_skips_when_new_dir_exists() {
     fs::write(old_dir.join("tv.toml"), b"# config").unwrap();
     fs::create_dir_all(&new_dir).unwrap();
 
-    std::env::set_var("XDG_CONFIG_HOME", &tmp);
-    migrate_legacy_config();
-    std::env::remove_var("XDG_CONFIG_HOME");
+    // The directories are passed in: other tests read XDG_CONFIG_HOME in parallel, and
+    // pointing it at this temp dir let them create or move its contents mid-test.
+    migrate_legacy_dir(&tmp.join("tree-viewer"), &tmp.join("mantis"));
 
     assert!(
         old_dir.exists(),
@@ -385,13 +383,12 @@ fn migrate_skips_when_new_dir_exists() {
 #[test]
 #[cfg(not(windows))]
 fn migrate_no_op_when_old_dir_absent() {
-    let _guard = crate::config::CONFIG_HOME_ENV_LOCK.lock().unwrap();
     let tmp = unique_migrate_tmp("c");
     fs::create_dir_all(&tmp).unwrap();
 
-    std::env::set_var("XDG_CONFIG_HOME", &tmp);
-    migrate_legacy_config();
-    std::env::remove_var("XDG_CONFIG_HOME");
+    // The directories are passed in: other tests read XDG_CONFIG_HOME in parallel, and
+    // pointing it at this temp dir let them create or move its contents mid-test.
+    migrate_legacy_dir(&tmp.join("tree-viewer"), &tmp.join("mantis"));
 
     assert!(
         !tmp.join("mantis").exists(),
