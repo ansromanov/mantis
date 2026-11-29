@@ -1,3 +1,15 @@
+## [0.26.0] - 2026-11-29
+
+### Features
+
+- *(keys)* Focus follows what you open; consistent rules in popups (#898)
+- *(search)* One search window — shortcuts open the palette in the matching mode (#899)
+- *(ui)* A clickable row of key hints for the current context (#900)
+- *(search)* Opening a result focuses the content pane (#902)
+
+### Bug Fixes
+
+- *(config)* Migration tests no longer race other tests through XDG_CONFIG_HOME (#912)
 ## [0.25.0] - 2026-11-22
 
 ### Bug Fixes
