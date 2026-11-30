@@ -104,14 +104,11 @@ impl App {
         self.pause_follow_for_input();
         let top = self.top_overlay();
         // Overlays that sit above the menu bar swallow its clicks; below them a
-        // click on the bar (or an open dropdown) goes to the bar.
-        let above_menu_bar = matches!(
-            top,
-            Some(Overlay::Welcome | Overlay::Help | Overlay::About | Overlay::ContextMenu)
-        );
+        // click on the bar goes to the bar. `menu_bar_area` is empty whenever
+        // the bar is not drawn (config or the workspace shell turned it off).
+        let above_menu_bar = top.is_some_and(Overlay::blocks_menu_bar);
         if !above_menu_bar
             && top != Some(Overlay::MenuBar)
-            && self.config.ui.menu_bar
             && rect_contains(self.geo.menu_bar_area, ev.column, ev.row)
         {
             self.handle_menu_bar_mouse(ev);

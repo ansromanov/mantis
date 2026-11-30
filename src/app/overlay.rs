@@ -65,6 +65,17 @@ impl Overlay {
         Overlay::Welcome,
         Overlay::MenuBar,
     ];
+
+    /// Whether this overlay sits above the menu bar and so takes clicks aimed
+    /// at it: the modal ones from `About` up the stack. Derived from `STACK`
+    /// so the mouse handler cannot drift from the draw and key order.
+    pub(crate) fn blocks_menu_bar(self) -> bool {
+        if self == Overlay::MenuBar {
+            return false;
+        }
+        let rank = |overlay: Overlay| Overlay::STACK.iter().position(|&o| o == overlay);
+        rank(self) >= rank(Overlay::About)
+    }
 }
 
 impl App {

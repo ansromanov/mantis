@@ -1999,3 +1999,47 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
 
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn a_menu_bar_click_does_not_pass_through_an_open_theme_picker() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
+    app.theme_picker = Some(crate::search::ThemePicker::default());
+    app.handle_mouse(left_down_at(2, 0));
+    assert!(
+        app.menu_bar_state.is_none(),
+        "the theme picker sits above the menu bar and takes the click"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_menu_bar_click_works_below_non_modal_overlays() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
+    app.recent_files = Some(crate::search::RecentFilesState::new(Vec::new()));
+    app.handle_mouse(left_down_at(2, 0));
+    assert!(app.menu_bar_state.is_some(), "the bar is reachable");
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn every_overlay_from_about_up_blocks_the_menu_bar() {
+    use crate::app::Overlay;
+    let about = Overlay::STACK
+        .iter()
+        .position(|o| *o == Overlay::About)
+        .unwrap();
+    for (i, overlay) in Overlay::STACK.iter().enumerate() {
+        if *overlay == Overlay::MenuBar {
+            continue;
+        }
+        assert_eq!(
+            overlay.blocks_menu_bar(),
+            i >= about,
+            "{overlay:?}: modal overlays above the bar take its clicks"
+        );
+    }
+}
