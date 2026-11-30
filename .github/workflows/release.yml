@@ -287,9 +287,12 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    # Windows binaries are best-effort: a failed Windows build never blocks the
-    # release, since it can always be rebuilt and published in a later run.
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    # Windows and macOS binaries are best-effort: a failed build never blocks
+    # the release, since it can be rebuilt and attached in a later run. macOS
+    # matters here because hosted macOS runners are sometimes not available at
+    # all ("job was not acquired"). The Linux builds are required; publish
+    # checks for their artifacts.
+    continue-on-error: ${{ matrix.os == 'windows-latest' || startsWith(matrix.os, 'macos') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -330,10 +333,14 @@ jobs:
     # Windows never blocks the release. Everything else must succeed or be
     # explicitly skipped (test/bench are skipped only when the corresponding
     # input opts out).
+    # A build leg that never got a runner ends up cancelled rather than failed,
+    # which continue-on-error does not cover, so build may be any of these;
+    # the "Check required artifacts" step then insists on the Linux binaries.
+    # !cancelled() still stops publishing when the whole run is cancelled.
     if: |
-      always() &&
+      !cancelled() &&
       needs.bump.result == 'success' &&
-      needs.build.result == 'success' &&
+      contains(fromJSON('["success", "failure", "cancelled"]'), needs.build.result) &&
       (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
     permissions:
@@ -345,6 +352,43 @@ jobs:
           ssh-key: ${{ secrets.DEPLOY_KEY }}
           # Full history so the promote step can rebase onto main if it moved.
           fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      # Runs before anything is published: without the Linux binaries there
+      # is no release. Missing macOS or Windows binaries are reported in the
+      # release notes and skip the Homebrew formula update.
+      - name: Check required artifacts
+        id: artifacts
+        env:
+          # The planned matrix (JSON); only artifacts it planned are expected.
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          for required in mantis-linux-x86_64 mantis-linux-aarch64; do
+            if [[ "$MATRIX" == *"$required"* && ! -f "artifacts/$required" ]]; then
+              echo "::error::required artifact $required is missing"
+              exit 1
+            fi
+          done
+          missing=""
+          for optional in mantis-macos-aarch64 mantis-macos-x86_64 mantis-windows-x86_64.exe; do
+            if [[ "$MATRIX" == *"$optional"* && ! -f "artifacts/$optional" ]]; then
+              missing="${missing} \`${optional}\`"
+              echo "::warning::$optional was not built; publishing without it"
+            fi
+          done
+          if [[ -f artifacts/mantis-macos-aarch64 && -f artifacts/mantis-macos-x86_64 ]]; then
+            echo "macos=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "macos=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -n "$missing" ]]; then
+            echo "note=> Not built in this run:${missing}. They will be attached in a later run." >> "$GITHUB_OUTPUT"
+          fi
 
       # The pipeline is green — main gets the release commit now. If main
       # moved since bump (a PR merged mid-pipeline), rebase onto it; the tag
@@ -363,11 +407,6 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          path: artifacts
-          merge-multiple: true
-
       - name: Generate checksums
         run: |
           cd artifacts
@@ -383,11 +422,15 @@ jobs:
           body: |
             ## What's Changed
 
+            ${{ steps.artifacts.outputs.note }}
+
             ${{ needs.bump.outputs.changelog }}
           files: artifacts/*
 
+      # The formula points at the macOS and Linux binaries, so it only moves
+      # to this version when both macOS builds made it.
       - name: Update Homebrew formula
-        if: needs.plan.outputs.update_homebrew == 'true'
+        if: needs.plan.outputs.update_homebrew == 'true' && steps.artifacts.outputs.macos == 'true'
         run: |
           version="${{ needs.bump.outputs.version }}"
           sha_macos_arm=$(grep "mantis-macos-aarch64$" artifacts/SHA256SUMS | awk '{print $1}')
@@ -406,7 +449,7 @@ jobs:
           ' Formula/mantis.rb > Formula/mantis.rb.tmp && mv Formula/mantis.rb.tmp Formula/mantis.rb
 
       - name: Commit updated formula
-        if: needs.plan.outputs.update_homebrew == 'true'
+        if: needs.plan.outputs.update_homebrew == 'true' && steps.artifacts.outputs.macos == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
