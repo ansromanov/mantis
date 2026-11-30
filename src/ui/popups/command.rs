@@ -49,7 +49,7 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
                 .first()
                 .map(|b| b.display())
                 .unwrap_or_else(|| "Ctrl+P".to_string());
-            (p.route, key)
+            (p.route(), key)
         }
         None => return,
     };
@@ -88,7 +88,7 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
     // Query bar: show the prefix character when in a routed mode.
     let (prefix_str, active_query) = match app.command_palette.as_ref() {
         Some(p) => {
-            let prefix = match p.route {
+            let prefix = match p.route() {
                 crate::command_palette::PaletteRoute::Commands => String::new(),
                 r => format!("{}", r.prefix_char()),
             };
@@ -115,11 +115,11 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
     // right-aligned on the query row.
     if let Some(search) = app.command_palette.as_ref().and_then(|p| {
         matches!(
-            p.route,
+            p.route(),
             crate::command_palette::PaletteRoute::Files
                 | crate::command_palette::PaletteRoute::Content
         )
-        .then_some(p.route_search.as_ref())
+        .then_some(p.route_search())
         .flatten()
     }) {
         let mut spans = if search.mode == crate::search::SearchMode::Content {
@@ -311,7 +311,7 @@ fn draw_command_results(
 /// Renders file-path results for the `/` (Files) route.
 fn draw_file_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &crate::theme::Theme) {
     let (file_results, selected, total) = match app.command_palette.as_ref() {
-        Some(p) => match p.route_search.as_ref() {
+        Some(p) => match p.route_search() {
             Some(s) => (&s.file_results, s.selected, s.results_len()),
             None => return,
         },
@@ -348,7 +348,7 @@ fn draw_content_results(
     theme: &crate::theme::Theme,
 ) {
     let (content_results, selected, total) = match app.command_palette.as_ref() {
-        Some(p) => match p.route_search.as_ref() {
+        Some(p) => match p.route_search() {
             Some(s) => (&s.content_results, s.selected, s.results_len()),
             None => return,
         },
@@ -406,7 +406,7 @@ fn draw_symbol_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &cr
     let Some(picker) = app
         .command_palette
         .as_ref()
-        .and_then(|palette| palette.route_symbols.as_ref())
+        .and_then(|palette| palette.route_symbols())
     else {
         f.render_widget(Paragraph::new("No symbols in this file"), list_area);
         return;
@@ -456,7 +456,7 @@ fn draw_diagnostic_results(
     let Some(picker) = app
         .command_palette
         .as_ref()
-        .and_then(|palette| palette.route_diagnostics.as_ref())
+        .and_then(|palette| palette.route_diagnostics())
     else {
         f.render_widget(Paragraph::new("No diagnostics in this file"), list_area);
         return;

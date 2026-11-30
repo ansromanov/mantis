@@ -68,10 +68,8 @@ fn double_clicking_symbol_result_jumps_to_declaration() {
         }],
     );
     let mut palette = crate::command_palette::CommandPalette::default();
-    palette.route = crate::command_palette::PaletteRoute::Symbols;
-    palette.route_symbols = Some(crate::search::SymbolPicker::new(
-        app.symbols.get(&path).unwrap().clone(),
-        None,
+    palette.enter_route(crate::command_palette::RoutePicker::Symbols(
+        crate::search::SymbolPicker::new(app.symbols.get(&path).unwrap().clone(), None),
     ));
     app.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(10, 5, 40, 8);
@@ -1573,8 +1571,8 @@ fn double_click_palette_file_route_opens_file_not_command() {
     let mut app = app_for(&root);
     let mut p = crate::command_palette::CommandPalette::default();
     p.push('/');
-    p.route_search = Some(crate::search::SearchState::new(
-        &root, false, false, 0, None,
+    p.enter_route(crate::command_palette::RoutePicker::Search(
+        crate::search::SearchState::new(&root, false, false, 0, None),
     ));
     app.command_palette = Some(p);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
@@ -1600,9 +1598,8 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
     app.current_file = Some(root.join("long.txt"));
     app.content = (0..20).map(|line| format!("line {line}")).collect();
     let mut palette = crate::command_palette::CommandPalette::default();
-    palette.route = crate::command_palette::PaletteRoute::Diagnostics;
-    palette.route_diagnostics = Some(crate::search::DiagnosticPicker::new(vec![
-        crate::code_intel::Diagnostic {
+    palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(
+        crate::search::DiagnosticPicker::new(vec![crate::code_intel::Diagnostic {
             line: 8,
             column: 0,
             end_line: None,
@@ -1610,8 +1607,8 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
             severity: crate::code_intel::DiagnosticSeverity::Error,
             message: "broken".into(),
             source: "test".into(),
-        },
-    ]));
+        }]),
+    ));
     app.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
 

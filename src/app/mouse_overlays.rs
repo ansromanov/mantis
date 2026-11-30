@@ -143,24 +143,7 @@ impl App {
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
-            self.remember_palette_search_query();
-            let route = self
-                .command_palette
-                .as_ref()
-                .map(|p| p.route)
-                .unwrap_or(crate::command_palette::PaletteRoute::Commands);
-            match route {
-                crate::command_palette::PaletteRoute::Commands => {
-                    self.dispatch_command();
-                }
-                crate::command_palette::PaletteRoute::Files => self.dispatch_palette_file(),
-                crate::command_palette::PaletteRoute::Content => self.dispatch_palette_content(),
-                crate::command_palette::PaletteRoute::GotoLine => {}
-                crate::command_palette::PaletteRoute::Symbols => self.dispatch_palette_symbol(),
-                crate::command_palette::PaletteRoute::Diagnostics => {
-                    self.dispatch_palette_diagnostic()
-                }
-            }
+            self.activate_palette_selection();
         }
     }
 

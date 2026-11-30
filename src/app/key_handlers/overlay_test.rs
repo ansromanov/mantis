@@ -1315,9 +1315,9 @@ fn palette_slash_prefix_creates_file_sub_picker() {
     app.command_palette = Some(CommandPalette::default());
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
     let p = app.command_palette.as_ref().unwrap();
-    assert_eq!(p.route, crate::command_palette::PaletteRoute::Files);
+    assert_eq!(p.route(), crate::command_palette::PaletteRoute::Files);
     assert!(
-        p.route_search.is_some(),
+        p.route_search().is_some(),
         "typing the prefix must create the file sub-picker"
     );
     fs::remove_dir_all(&root).ok();
@@ -1331,13 +1331,13 @@ fn palette_tab_toggles_files_and_content_both_ways() {
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
     assert_eq!(
-        app.command_palette.as_ref().unwrap().route,
+        app.command_palette.as_ref().unwrap().route(),
         crate::command_palette::PaletteRoute::Content,
         "Tab in the files route switches to content"
     );
     app.handle_command_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
     assert_eq!(
-        app.command_palette.as_ref().unwrap().route,
+        app.command_palette.as_ref().unwrap().route(),
         crate::command_palette::PaletteRoute::Files,
         "Tab in the content route switches back to files"
     );
@@ -1352,8 +1352,8 @@ fn palette_esc_in_routed_mode_returns_to_commands_then_closes() {
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     let p = app.command_palette.as_ref().expect("palette stays open");
-    assert_eq!(p.route, crate::command_palette::PaletteRoute::Commands);
-    assert!(p.route_search.is_none());
+    assert_eq!(p.route(), crate::command_palette::PaletteRoute::Commands);
+    assert!(p.route_search().is_none());
     app.handle_command_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(
         app.command_palette.is_none(),
@@ -1375,7 +1375,7 @@ fn palette_goto_line_route_enter_jumps_and_closes() {
         .command_palette
         .as_ref()
         .unwrap()
-        .route_goto_line
+        .route_goto_line()
         .is_some());
     app.handle_command_key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Char('0'), KeyModifiers::empty()));
@@ -1579,7 +1579,10 @@ fn command_palette_at_prefix_opens_symbol_picker() {
     app.handle_command_key(KeyEvent::new(KeyCode::Char('@'), KeyModifiers::empty()));
 
     let palette = app.command_palette.as_ref().unwrap();
-    assert_eq!(palette.route, crate::command_palette::PaletteRoute::Symbols);
-    assert_eq!(palette.route_symbols.as_ref().unwrap().results_len(), 1);
+    assert_eq!(
+        palette.route(),
+        crate::command_palette::PaletteRoute::Symbols
+    );
+    assert_eq!(palette.route_symbols().unwrap().results_len(), 1);
     fs::remove_dir_all(root).ok();
 }
