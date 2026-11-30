@@ -48,6 +48,7 @@ impl App {
         if watcher.watch(&self.root, RecursiveMode::Recursive).is_ok() {
             self.root_watcher = Some(watcher);
             self.root_watch_rx = Some(rx);
+            self.root_ignore = (!self.config.git.ignore_gitignore).then(|| root_ignore(&self.root));
         }
     }
 
@@ -112,8 +113,22 @@ impl App {
                         if own.iter().any(|d| path.starts_with(d)) {
                             continue;
                         }
+                        // A removed directory can no longer be stat'ed, so a
+                        // path counts as ignored if it matches as a file or as
+                        // a directory (`target/` only matches directories).
+                        if self.root_ignore.as_ref().is_some_and(|ignore| {
+                            [false, true].into_iter().any(|is_dir| {
+                                ignore
+                                    .matched_path_or_any_parents(&path, is_dir)
+                                    .is_ignore()
+                            })
+                        }) {
+                            continue;
+                        }
                         tree_changed = true;
-                        if !path.is_file() {
+                        // Only follow mode needs the newest file; skip the
+                        // stat calls otherwise.
+                        if !self.follow_mode || !path.is_file() {
                             continue;
                         }
                         let modified = std::fs::metadata(&path)
@@ -175,3 +190,22 @@ impl App {
         changed
     }
 }
+
+/// The ignore rules at the root of the tree: `.gitignore` and the repository's
+/// `.git/info/exclude`. Nested `.gitignore` files are not read; the root one
+/// covers the usual build and dependency directories.
+fn root_ignore(root: &Path) -> ignore::gitignore::Gitignore {
+    let mut builder = ignore::gitignore::GitignoreBuilder::new(root);
+    for file in [root.join(".gitignore"), root.join(".git/info/exclude")] {
+        if file.is_file() {
+            let _ = builder.add(file);
+        }
+    }
+    builder
+        .build()
+        .unwrap_or_else(|_| ignore::gitignore::Gitignore::empty())
+}
+
+#[cfg(test)]
+#[path = "file_watch_test.rs"]
+mod tests;
