@@ -430,6 +430,9 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
     // abort in release builds) restores the terminal to a usable state.
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        if terminal_gone() {
+            detach_from_terminal();
+        }
         mantis::app::restore_terminal();
         prev(info);
     }));
@@ -454,7 +457,14 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
     #[cfg(not(unix))]
     let _ = keyboard_enhanced;
 
-    run_app(&mut terminal, roots, active, initial, events.as_mut())
+    let result = run_app(&mut terminal, roots, active, initial, events.as_mut());
+    if terminal_gone() {
+        // Dropping `terminal` below writes to the terminal and, when that
+        // fails, prints to stderr; on a closed terminal that print panics and
+        // the release build wedged at 100% CPU instead of exiting.
+        detach_from_terminal();
+    }
+    result
 }
 
 /// A ratatui backend whose errors `anyhow` can carry (ratatui 0.30 gives each
@@ -583,6 +593,11 @@ extern "C" fn on_termination_signal(_sig: libc::c_int) {
 
 /// Makes SIGHUP/SIGTERM end the event loop instead of killing the process
 /// mid-frame (which would skip terminal restore). Best-effort.
+///
+/// A watchdog thread ends the process if it is still alive
+/// `TERMINATION_GRACE` after the signal: on a hung-up terminal crossterm's
+/// input reader can loop forever on EOF (for example in the startup keyboard
+/// query), and the event loop never gets to check the flag.
 #[cfg(unix)]
 fn install_termination_handlers() {
     let handler = on_termination_signal as extern "C" fn(libc::c_int) as libc::sighandler_t;
@@ -590,6 +605,35 @@ fn install_termination_handlers() {
         libc::signal(libc::SIGHUP, handler);
         libc::signal(libc::SIGTERM, handler);
     }
+    std::thread::spawn(|| {
+        termination_watchdog(
+            &TERMINATION_REQUESTED,
+            Duration::from_millis(100),
+            TERMINATION_GRACE,
+            || unsafe { libc::_exit(129) },
+        )
+    });
+}
+
+/// How long a clean shutdown may take after SIGHUP/SIGTERM before the
+/// watchdog ends the process.
+#[cfg(unix)]
+const TERMINATION_GRACE: Duration = Duration::from_secs(2);
+
+/// Waits until `requested` is set, gives the normal shutdown `grace` to finish,
+/// then calls `exit`. Returns only if `exit` does (tests).
+#[cfg_attr(not(unix), allow(dead_code))]
+fn termination_watchdog(
+    requested: &std::sync::atomic::AtomicBool,
+    check_every: Duration,
+    grace: Duration,
+    exit: impl FnOnce(),
+) {
+    while !requested.load(std::sync::atomic::Ordering::Relaxed) {
+        std::thread::sleep(check_every);
+    }
+    std::thread::sleep(grace);
+    exit();
 }
 
 #[cfg(not(unix))]
@@ -620,6 +664,34 @@ fn terminal_gone() -> bool {
 #[cfg(not(unix))]
 fn terminal_gone() -> bool {
     false
+}
+
+/// Points stdin, stdout and stderr at `/dev/null` once the terminal is gone, so
+/// teardown writes (ratatui's `Drop`, `restore_terminal`, the panic hook) cannot
+/// fail and the process exits instead of panicking while it shuts down.
+#[cfg(unix)]
+fn detach_from_terminal() {
+    let _ = detach_fds(&[libc::STDIN_FILENO, libc::STDOUT_FILENO, libc::STDERR_FILENO]);
+}
+
+#[cfg(not(unix))]
+fn detach_from_terminal() {}
+
+/// Replaces each of `fds` with a descriptor for `/dev/null`.
+#[cfg(unix)]
+fn detach_fds(fds: &[libc::c_int]) -> io::Result<()> {
+    use std::os::unix::io::AsRawFd;
+
+    let null = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/null")?;
+    for &fd in fds {
+        if unsafe { libc::dup2(null.as_raw_fd(), fd) } < 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
 }
 
 /// Runs `draw` between terminal "synchronized update" markers (CSI ?2026), so a
