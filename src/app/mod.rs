@@ -287,6 +287,10 @@ pub struct App {
     /// which case `tick` falls back to the periodic reload.
     root_watcher: Option<RecommendedWatcher>,
     root_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
+    /// The root's ignore rules (`.gitignore`, `.git/info/exclude`), built with
+    /// the root watcher so events from ignored paths (a build in `target/`)
+    /// do not reload the tree. `None` when ignored files are shown.
+    root_ignore: Option<ignore::gitignore::Gitignore>,
     /// Watcher on the config file (`mantis.toml`) so that edits to keybindings,
     /// theme, or other settings are detected and hot-reloaded (or a restart
     /// hint is shown). `None` when no config path was provided.

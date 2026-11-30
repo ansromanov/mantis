@@ -176,6 +176,7 @@ impl App {
             file_watch_path: None,
             root_watcher: None,
             root_watch_rx: None,
+            root_ignore: None,
             config_watcher: None,
             config_watch_rx: None,
             config_dirty: false,
