@@ -211,3 +211,23 @@ fn search_current_vs_other_distinct_bgs_on_one_line() {
         "leading match should render before trailing"
     );
 }
+
+#[test]
+fn search_finds_a_line_among_many_matched_lines_and_marks_the_current_one() {
+    use crate::search::InFileMatch;
+    // Two matches on each of lines 0..50; the current match is the second on line 30.
+    let matches: Vec<InFileMatch> = (0..50)
+        .flat_map(|line| [0, 4].map(|col| InFileMatch { line, col, len: 2 }))
+        .collect();
+    let current = 30 * 2 + 1;
+    let search = make_search(matches, current);
+    let theme = default_theme();
+    let spans = apply_search_to_regions(&single_region("ab  cd  ef"), 30, &search, &theme);
+    let texts: Vec<&str> = spans.iter().map(|s| s.content.as_ref()).collect();
+    assert_eq!(texts, ["ab", "  ", "cd", "  ef"]);
+    assert_eq!(spans[0].style.bg, Some(theme.dim));
+    assert_eq!(spans[2].style.bg, Some(theme.selection_bg));
+    // A line with no matches is returned unchanged.
+    let plain = apply_search_to_regions(&single_region("xyz"), 70, &search, &theme);
+    assert_eq!(plain.len(), 1);
+}

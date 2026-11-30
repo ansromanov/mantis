@@ -230,7 +230,7 @@ fn draw_in_file_search_overlay() {
     use crate::search::InFileSearch;
     let mut s = InFileSearch::new();
     s.push('x');
-    s.refresh(0, |_| None);
+    s.refresh(0, |_| None::<&str>);
     app.in_file_search = Some(s);
     app.in_file_search_open = true;
     let rows = render(&mut app);

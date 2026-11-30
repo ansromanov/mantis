@@ -23,12 +23,14 @@ pub(crate) fn apply_search_to_regions(
     search: &InFileSearch,
     theme: &Theme,
 ) -> Vec<Span<'static>> {
-    let line_matches: Vec<(usize, usize, bool)> = search
-        .matches
+    // Matches are sorted by line, so this line's matches are one contiguous
+    // run: find it by binary search instead of scanning every match.
+    let first = search.matches.partition_point(|m| m.line < line_idx);
+    let line_matches: Vec<(usize, usize, bool)> = search.matches[first..]
         .iter()
+        .take_while(|m| m.line == line_idx)
         .enumerate()
-        .filter(|(_, m)| m.line == line_idx)
-        .map(|(gi, m)| (m.col, m.col + m.len, gi == search.current))
+        .map(|(k, m)| (m.col, m.col + m.len, first + k == search.current))
         .collect();
 
     if line_matches.is_empty() {

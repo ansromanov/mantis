@@ -11,7 +11,7 @@ use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use mantis::app::App;
 use mantis::config::{Config, ContentConfig, TreeConfig};
 use mantis::highlight::Highlighter;
-use mantis::search::SearchState;
+use mantis::search::{InFileSearch, SearchState};
 use mantis::tree::{build_visible, collect_all_files};
 use mantis::virtual_file::VirtualFile;
 use ratatui::backend::TestBackend;
@@ -722,11 +722,40 @@ fn bench_hcl_brace_fold(c: &mut Criterion) {
 // Criterion entry point
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Benchmarks: in-file search (`/` in the content pane) — runs on every
+// keystroke over every line of the open file.
+// ---------------------------------------------------------------------------
+
+fn bench_in_file_search(c: &mut Criterion) {
+    let mut group = c.benchmark_group("in_file_search");
+    let lines: Vec<String> = (0..100_000)
+        .map(|i| format!("    let value_{i} = compute(Value::new({i}), &config); // line {i}"))
+        .collect();
+    for (label, query, case_sensitive) in [
+        ("caseless", "Value", false),
+        ("exact", "Value", true),
+        ("rare", "line 99999", false),
+    ] {
+        group.bench_function(BenchmarkId::new("refresh/100k_lines", label), |b| {
+            let mut search = InFileSearch::new();
+            search.query = query.to_string();
+            search.case_sensitive = case_sensitive;
+            b.iter(|| {
+                search.refresh(lines.len(), |i| lines.get(i).map(String::as_str));
+                search.matches.len()
+            })
+        });
+    }
+    group.finish();
+}
+
 criterion_group!(
     benches,
     bench_event_parser,
     bench_tree_walk,
     bench_content_search,
+    bench_in_file_search,
     bench_file_open,
     bench_highlight,
     bench_scroll_redraw,
