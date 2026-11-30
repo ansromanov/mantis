@@ -1,30 +1,30 @@
 class Mantis < Formula
   desc "Fast terminal file tree viewer with syntax highlighting, markdown rendering, and fuzzy search"
   homepage "https://github.com/ansromanov/mantis"
-  version "0.27.0"
+  version "0.28.0"
   license "GPL-3.0-or-later"
 
   on_macos do
     on_arm do
       url "https://github.com/ansromanov/mantis/releases/download/v#{version}/mantis-macos-aarch64"
-      sha256 "0c9af029c87205b82209e607c03a5a97175c2b6b71d653713adb0490f8b4156e"
+      sha256 "26ce0e5310207b74fb242ac0b01151274135583a54257076db8391dc56105944"
     end
 
     on_intel do
       url "https://github.com/ansromanov/mantis/releases/download/v#{version}/mantis-macos-x86_64"
-      sha256 "3feb9d317e57ef4b76715ccd1e9bf02bf5e1b745f85555f0f77cdf2062f84346"
+      sha256 "039b95b9f8648f37ae184dc666cb0a4c5ada1866020852b700e885ab7c5d5b24"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/ansromanov/mantis/releases/download/v#{version}/mantis-linux-aarch64"
-      sha256 "a63b7981d7d67858b401ac0a31d3181dd91e8c150e2bcd42c4d370c43afc985b"
+      sha256 "4d1df09453ec30930a114100a7090f659b020f31d4272925f218c82a3b173608"
     end
 
     on_intel do
       url "https://github.com/ansromanov/mantis/releases/download/v#{version}/mantis-linux-x86_64"
-      sha256 "6a996e21f8a3011c83db8345b1e0ff0edbd6d46a73a55bdbea860309c52b6bc6"
+      sha256 "bb7e8b04eecc839c6a348634f38c11cb3a4cab7897cef0bda3f080100f201d3e"
     end
   end
 
