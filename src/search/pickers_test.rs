@@ -1131,3 +1131,47 @@ fn worktree_picker_drops_disconnected_changed_count_worker() {
 
     assert!(picker.changed_rx.is_none());
 }
+
+fn in_file_matches(
+    query: &str,
+    case_sensitive: bool,
+    lines: &[&str],
+) -> Vec<(usize, usize, usize)> {
+    let mut s = InFileSearch::new();
+    s.query = query.to_string();
+    s.case_sensitive = case_sensitive;
+    // Borrowed lines: refreshing must not need an owned copy of the file.
+    s.refresh(lines.len(), |i| lines.get(i).copied());
+    s.matches.iter().map(|m| (m.line, m.col, m.len)).collect()
+}
+
+#[test]
+fn in_file_search_reads_borrowed_lines() {
+    assert_eq!(
+        in_file_matches("bar", false, &["foo", "a bar"]),
+        vec![(1, 2, 3)]
+    );
+}
+
+#[test]
+fn in_file_search_keeps_overlapping_matches() {
+    assert_eq!(
+        in_file_matches("aa", false, &["aaaa"]),
+        vec![(0, 0, 2), (0, 1, 2), (0, 2, 2)]
+    );
+}
+
+#[test]
+fn in_file_search_ignores_ascii_case_and_counts_columns_in_chars() {
+    assert_eq!(
+        in_file_matches("foo", false, &["FoO x fOo"]),
+        vec![(0, 0, 3), (0, 6, 3)]
+    );
+    assert!(in_file_matches("foo", true, &["FoO"]).is_empty());
+    // Non-ASCII text before the match: columns are characters, not bytes.
+    assert_eq!(
+        in_file_matches("Ñ", false, &["añ ñ"]),
+        vec![(0, 1, 1), (0, 3, 1)]
+    );
+    assert_eq!(in_file_matches("x", false, &["ёx"]), vec![(0, 1, 1)]);
+}
