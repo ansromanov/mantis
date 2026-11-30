@@ -68,8 +68,9 @@ impl App {
             return;
         };
         let Some(blame) = crate::git::file_blame(&self.root, path)
-            .into_iter()
+            .iter()
             .find(|bl| bl.line_no as usize == line + 1)
+            .cloned()
         else {
             return;
         };

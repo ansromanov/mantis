@@ -217,16 +217,13 @@ impl App {
 
     /// Re-runs in-file search against the current content source.
     pub(crate) fn refresh_in_file_search(&mut self) {
-        let total = self.line_count();
-        // Collect before mutably borrowing in_file_search: line_text() takes
-        // &self which conflicts with the &mut borrow needed by s.refresh().
-        let lines: Vec<String> = (0..total)
-            .filter_map(|i| self.line_text(i).map(String::from))
-            .collect();
-        let Some(s) = &mut self.in_file_search else {
+        // Take the search out so it can read borrowed lines from `self`
+        // without copying the whole file on every keystroke.
+        let Some(mut search) = self.in_file_search.take() else {
             return;
         };
-        s.refresh(total, |i| lines.get(i).cloned());
+        search.refresh(self.line_count(), |i| self.line_text(i));
+        self.in_file_search = Some(search);
     }
 
     /// Shows immediate feedback for an edited in-file query.

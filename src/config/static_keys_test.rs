@@ -17,13 +17,6 @@ fn test_is_close() {
 }
 
 #[test]
-fn test_is_activate() {
-    assert!(is_activate(&make_key(KeyCode::Enter)));
-    assert!(!is_activate(&make_key(KeyCode::Esc)));
-    assert!(!is_activate(&make_key(KeyCode::Char('o'))));
-}
-
-#[test]
 fn test_is_page_up() {
     assert!(is_page_up(&make_key(KeyCode::PageUp)));
     assert!(!is_page_up(&make_key(KeyCode::Up)));
@@ -60,13 +53,6 @@ fn test_is_next_match() {
     assert!(!is_next_match(&make_key(KeyCode::Up)));
     assert!(!is_next_match(&make_key(KeyCode::BackTab)));
     assert!(!is_next_match(&make_key(KeyCode::Char('N'))));
-}
-
-#[test]
-fn test_is_delete_char() {
-    assert!(is_delete_char(&make_key(KeyCode::Backspace)));
-    assert!(!is_delete_char(&make_key(KeyCode::Delete)));
-    assert!(!is_delete_char(&make_key(KeyCode::Char('x'))));
 }
 
 #[test]

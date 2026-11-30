@@ -87,7 +87,7 @@ use loader::Loader;
 use bug_report::resolve_bug_report_title;
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use context_menu::{ContextActionId, ContextMenuEntry, ContextMenuState, ContextMenuTarget};
-pub(crate) use terminal::{restore_terminal, set_alternate_scroll};
+pub use terminal::{restore_terminal, set_alternate_scroll};
 pub use types::{DiffMode, Focus, StatusMessage, TabAction};
 pub(crate) use types::{HighlightCacheKey, HighlightCacheValue};
 pub(crate) use util::{deleted_set, diff_line_style, rect_contains};
@@ -461,7 +461,7 @@ impl App {
 
     /// Immediately writes the current session state to the cache. Called on
     /// quit and by the debounced `tick` path.
-    pub(crate) fn save_session(&mut self) {
+    pub fn save_session(&mut self) {
         let state = crate::session::SessionState {
             expanded: self.expanded.iter().cloned().collect(),
             bookmarks: self.bookmark_paths.clone(),

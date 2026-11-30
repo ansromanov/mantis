@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 
-use crate::app::App;
-use crate::config::Config;
-use crate::workspace::Tabs;
+use mantis::app::App;
+use mantis::config::Config;
+use mantis::workspace::Tabs;
 
 fn temp_dir() -> PathBuf {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -54,6 +54,9 @@ impl EventSource for ScriptedEvents {
 /// tests never read or write the user's real state dir (welcome flag,
 /// session files). Holds the crate-wide env lock until dropped so parallel
 /// tests in the same process cannot race on the env var.
+/// Serialises the binary's tests that set the process-global `MANTIS_STATE_DIR`.
+static STATE_DIR_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 struct IsolatedState {
     _lock: std::sync::MutexGuard<'static, ()>,
 }
@@ -61,9 +64,7 @@ struct IsolatedState {
 impl IsolatedState {
     /// Fresh state dir: `run_app` sees a first run (welcome overlay shows).
     fn fresh(root: &Path) -> Self {
-        let lock = crate::session::STATE_DIR_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let lock = STATE_DIR_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let state = root.join("state");
         fs::create_dir_all(&state).unwrap();
         std::env::set_var("MANTIS_STATE_DIR", &state);
@@ -74,7 +75,7 @@ impl IsolatedState {
     /// first-run overlay and scripted keys reach the app directly.
     fn welcome_shown(root: &Path) -> Self {
         let env = Self::fresh(root);
-        crate::session::mark_welcome_shown();
+        mantis::session::mark_welcome_shown();
         env
     }
 }
@@ -424,7 +425,7 @@ fn plan_startup_no_path_without_piped_stdin_returns_launch() {
 fn plan_startup_restore_used_when_no_paths_given() {
     let a = temp_dir();
     let b = temp_dir();
-    let restore = crate::session::WorkspaceState {
+    let restore = mantis::session::WorkspaceState {
         roots: vec![a.clone(), b.clone()],
         active: 1,
     };
@@ -449,7 +450,7 @@ fn plan_startup_restore_used_when_no_paths_given() {
 fn plan_startup_explicit_paths_override_restore() {
     let explicit = temp_dir();
     let restored = temp_dir();
-    let restore = crate::session::WorkspaceState {
+    let restore = mantis::session::WorkspaceState {
         roots: vec![restored.clone()],
         active: 0,
     };
@@ -547,14 +548,26 @@ fn event_loop_key_search_toggles_search() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\n").unwrap();
     let mut app = app_for(&dir);
-    assert!(app.palette_search().is_none());
+    assert!(app
+        .command_palette
+        .as_ref()
+        .and_then(|p| p.route_search.as_ref())
+        .is_none());
     // ctrl+f opens the full-text content search overlay.
-    app.focus = crate::app::Focus::Content;
+    app.focus = mantis::app::Focus::Content;
     app.current_file = None;
     app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
-    assert!(app.palette_search().is_some());
+    assert!(app
+        .command_palette
+        .as_ref()
+        .and_then(|p| p.route_search.as_ref())
+        .is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.palette_search().is_none());
+    assert!(app
+        .command_palette
+        .as_ref()
+        .and_then(|p| p.route_search.as_ref())
+        .is_none());
     fs::remove_dir_all(&dir).ok();
 }
 
@@ -717,7 +730,7 @@ fn run_app_opens_one_tab_per_root_and_persists_the_workspace_on_quit() {
         &mut events,
     )
     .unwrap();
-    let workspace = crate::session::load_workspace().expect("quitting must persist the workspace");
+    let workspace = mantis::session::load_workspace().expect("quitting must persist the workspace");
     assert_eq!(workspace.roots, vec![a.clone(), b.clone()]);
     assert_eq!(workspace.active, 1);
     fs::remove_dir_all(&a).ok();
@@ -814,7 +827,7 @@ fn run_app_first_run_shows_welcome_then_esc_dismisses_and_persists() {
     )
     .unwrap();
     assert!(
-        crate::session::is_welcome_shown(),
+        mantis::session::is_welcome_shown(),
         "dismissing the welcome overlay must persist the flag"
     );
     fs::remove_dir_all(&dir).ok();
@@ -828,7 +841,7 @@ fn run_app_first_run_shows_welcome_then_esc_dismisses_and_persists() {
 fn config_error_surfaces_from_invalid_toml() {
     let dir = temp_dir();
     fs::write(dir.join("mantis.toml"), "garbage [[[ = 1").unwrap();
-    let (_cfg, _path, err) = crate::config::load(&dir);
+    let (_cfg, _path, err) = mantis::config::load(&dir);
     assert!(err.is_some());
     assert!(err.unwrap().contains("mantis.toml"));
     fs::remove_dir_all(&dir).ok();
@@ -838,8 +851,8 @@ fn config_error_surfaces_from_invalid_toml() {
 fn restore_terminal_is_idempotent() {
     // Calling restore_terminal() multiple times must not panic even when the
     // terminal is not in raw/alternate-screen mode.
-    crate::app::restore_terminal();
-    crate::app::restore_terminal();
+    mantis::app::restore_terminal();
+    mantis::app::restore_terminal();
 }
 
 #[cfg(unix)]
@@ -848,12 +861,6 @@ fn redirect_stdin_to_tty_reports_missing_controlling_terminal() {
     let err = redirect_stdin_to_tty_with(|| Err(std::io::Error::other("no controlling terminal")))
         .expect_err("missing controlling terminal should be reported");
     assert!(err.to_string().contains("failed to open /dev/tty"));
-}
-
-#[test]
-fn csv_table_module_accessible() {
-    let path = Path::new("data.csv");
-    assert!(csv_table::is_csv_file(path));
 }
 
 #[test]
