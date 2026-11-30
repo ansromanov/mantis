@@ -877,3 +877,49 @@ fn should_render_skips_an_unchanged_idle_screen() {
     let long_ago = Some(now - IDLE_HEARTBEAT);
     assert!(should_render(false, false, long_ago, now));
 }
+
+#[cfg(unix)]
+#[test]
+fn detaching_a_dead_output_makes_later_writes_succeed() {
+    use std::os::unix::io::FromRawFd;
+    // A pipe with its read end closed stands in for a terminal that went away:
+    // writing to it fails, like stderr after the window is closed.
+    let mut fds = [0; 2];
+    assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+    unsafe { libc::close(fds[0]) };
+    let dead = fds[1];
+    let write = |fd: libc::c_int| unsafe { libc::write(fd, b"x".as_ptr().cast(), 1) };
+    assert_eq!(write(dead), -1, "writing to the dead pipe fails");
+
+    detach_fds(&[dead]).unwrap();
+    assert_eq!(write(dead), 1, "after detaching, writes go to /dev/null");
+    drop(unsafe { std::fs::File::from_raw_fd(dead) });
+}
+
+#[test]
+fn the_termination_watchdog_exits_when_shutdown_hangs() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Arc;
+    static REQUESTED: AtomicBool = AtomicBool::new(false);
+    let exits = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&exits);
+    std::thread::spawn(move || {
+        termination_watchdog(
+            &REQUESTED,
+            Duration::from_millis(1),
+            Duration::from_millis(20),
+            || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            },
+        )
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(exits.load(Ordering::SeqCst), 0, "no signal, no exit");
+    REQUESTED.store(true, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        exits.load(Ordering::SeqCst),
+        1,
+        "a hung shutdown is ended once the grace period passes"
+    );
+}
