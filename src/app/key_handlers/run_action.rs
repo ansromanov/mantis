@@ -137,9 +137,7 @@ impl App {
                 true
             }
             "toggle_line_numbers" => {
-                self.show_line_numbers = !self.show_line_numbers;
-                self.config.content.line_numbers = self.show_line_numbers;
-                self.save_config();
+                self.update_config(|c| c.content.line_numbers = !c.content.line_numbers);
                 true
             }
             "toggle_pretty_json" => {
@@ -370,9 +368,7 @@ impl App {
                 true
             }
             "toggle_watch" => {
-                self.auto_watch = !self.auto_watch;
-                self.config.content.watch = self.auto_watch;
-                self.save_config();
+                self.update_config(|c| c.content.watch = !c.content.watch);
                 true
             }
             "goto_line" => {

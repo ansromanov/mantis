@@ -174,7 +174,7 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
     let sel_bg = app.theme.selection_bg;
     let in_file_search = app.in_file_search.as_ref();
 
-    let show_ln = app.show_line_numbers;
+    let show_ln = app.config.content.line_numbers;
 
     // ln_width, ln_lines, content_lines, fold_gutter_rows
     let (ln_width, mut ln_lines, mut content_lines, mut new_fold_gutter_rows) = if app.is_diff {

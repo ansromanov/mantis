@@ -204,7 +204,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     let guide_style = Style::default().fg(theme.dim).add_modifier(Modifier::DIM);
     let badge_style = Style::default().fg(theme.dim).add_modifier(Modifier::BOLD);
     let end = (offset + view_height).min(n);
-    if app.indent_guides && total_nodes > 0 {
+    if app.config.tree.indent_guides && total_nodes > 0 {
         let stale = app
             .tree_guide_cache
             .as_ref()
@@ -257,7 +257,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
             let name_style = Style::default().fg(color).add_modifier(bold);
 
             let mut spans: Vec<Span> = Vec::new();
-            if app.indent_guides {
+            if app.config.tree.indent_guides {
                 let mask = app
                     .tree_guide_cache
                     .as_ref()
@@ -276,7 +276,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
 
             let is_open = node.is_dir && app.expanded.contains(&node.path);
 
-            let icons_active = app.icons_enabled;
+            let icons_active = app.config.tree.icons;
             if !icons_active {
                 let arrow = if node.is_dir {
                     if is_open {

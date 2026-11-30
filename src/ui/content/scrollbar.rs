@@ -34,7 +34,7 @@ pub(crate) fn draw_content_scrollbar(
     inner_h: usize,
 ) {
     let total = app.display_line_count();
-    if !(app.show_scrollbar
+    if !(app.config.content.scrollbar
         && total > inner_h
         && inner_h > 0
         && inner_w > 0

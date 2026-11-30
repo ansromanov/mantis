@@ -424,7 +424,7 @@ fn word_wrap_without_line_numbers_still_wraps() {
     fs::write(&path, format!("{long_line}\n")).unwrap();
     let mut app = app_for(&root);
     app.open_file(&path);
-    app.show_line_numbers = false;
+    app.config.content.line_numbers = false;
     app.word_wrap = true;
     // Render into 80x24 buffer.
     let backend = ratatui::backend::TestBackend::new(80, 24);
@@ -463,7 +463,7 @@ fn plugin_content_no_line_number_gutter() {
     let mut app = app_for(&root);
     let path = root.join("long.txt");
     app.open_file(&path);
-    app.show_line_numbers = true;
+    app.config.content.line_numbers = true;
     // Install plugin content.
     app.rendered_content.insert(
         path.clone(),
@@ -547,7 +547,7 @@ fn empty_state_hint_survives_word_wrap_with_line_number_gutter() {
     app.highlighted = Vec::new();
     app.virtual_file = None;
     app.word_wrap = true;
-    app.show_line_numbers = true;
+    app.config.content.line_numbers = true;
     let out = render_to_string(&mut app);
     assert!(
         out.contains("to search") && out.contains("to open a file"),

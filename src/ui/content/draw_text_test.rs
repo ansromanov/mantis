@@ -364,7 +364,7 @@ fn draw_word_wrap_gutter_shows_number_on_first_visual_row_only() {
         app.virtual_file = None;
         app.content = vec!["x".repeat(160)]; // wraps into ~3 rows at 78 cols
         app.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
-        app.show_line_numbers = true;
+        app.config.content.line_numbers = true;
         app.word_wrap = true;
     });
     // Content rows start at y=1 (after top border). The first content row
@@ -404,7 +404,7 @@ fn draw_word_wrap_mixed_lines_show_correct_gutter_numbers() {
             vec![(Style::default(), "x".repeat(140))],
             vec![(Style::default(), "last".to_string())],
         ];
-        app.show_line_numbers = true;
+        app.config.content.line_numbers = true;
         app.word_wrap = true;
     });
 
@@ -446,7 +446,7 @@ fn draw_word_wrap_active_line_highlights_all_visual_rows() {
         app.virtual_file = None;
         app.content = vec!["x".repeat(160)]; // wraps into ~3 rows
         app.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
-        app.show_line_numbers = true;
+        app.config.content.line_numbers = true;
         app.word_wrap = true;
         app.active_line = 0; // line 0 (the only line)
     });
@@ -476,7 +476,7 @@ fn draw_word_wrap_off_behaves_unchanged() {
             vec![(Style::default(), "x".repeat(160))],
             vec![(Style::default(), "world".to_string())],
         ];
-        app.show_line_numbers = true;
+        app.config.content.line_numbers = true;
         app.word_wrap = false; // OFF — each line is one gutter row, long lines overflow
     });
 
