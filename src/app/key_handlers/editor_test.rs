@@ -42,7 +42,7 @@ fn diagnostics_picker_opens_the_diagnostics_palette_route() {
     );
     app.open_diagnostics_picker();
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route),
+        app.command_palette.as_ref().map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -1225,7 +1225,7 @@ fn outline_opens_with_cursor_symbol_selected_and_enter_jumps_to_declaration() {
     let selected = app
         .command_palette
         .as_ref()
-        .and_then(|palette| palette.route_symbols.as_ref())
+        .and_then(|palette| palette.route_symbols())
         .and_then(crate::search::SymbolPicker::selected_symbol)
         .map(|symbol| symbol.name.as_str());
     assert_eq!(selected, Some("run"));
@@ -1261,7 +1261,9 @@ fn dispatch_palette_goto_line_jumps_and_closes_palette() {
 
     let mut p = CommandPalette::default();
     p.push(':');
-    p.route_goto_line = Some(crate::search::GotoLineState::new());
+    p.enter_route(crate::command_palette::RoutePicker::GotoLine(
+        crate::search::GotoLineState::new(),
+    ));
     p.push('2');
     p.push('0');
     app.command_palette = Some(p);

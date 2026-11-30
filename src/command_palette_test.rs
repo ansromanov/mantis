@@ -461,35 +461,37 @@ fn palette_route_prefix_char() {
 #[test]
 fn starts_in_commands_route() {
     let p = CommandPalette::default();
-    assert_eq!(p.route, PaletteRoute::Commands);
-    assert!(p.route_search.is_none());
-    assert!(p.route_goto_line.is_none());
-    assert!(p.route_symbols.is_none());
+    assert_eq!(p.route(), PaletteRoute::Commands);
+    assert!(p.route_search().is_none());
+    assert!(p.route_goto_line().is_none());
+    assert!(p.route_symbols().is_none());
 }
 
 #[test]
 fn at_route_fuzzy_filters_symbols_and_selects_the_match() {
     let mut palette = CommandPalette::default();
     palette.push('@');
-    assert_eq!(palette.route, PaletteRoute::Symbols);
-    palette.route_symbols = Some(crate::search::SymbolPicker::new(
-        vec![
-            crate::code_intel::Symbol {
-                name: "render_tree".into(),
-                kind: "function".into(),
-                line: 2,
-                end_line: Some(8),
-                parent: None,
-            },
-            crate::code_intel::Symbol {
-                name: "load_file".into(),
-                kind: "function".into(),
-                line: 12,
-                end_line: Some(16),
-                parent: None,
-            },
-        ],
-        None,
+    assert_eq!(palette.take_requested_route(), Some(PaletteRoute::Symbols));
+    palette.enter_route(crate::command_palette::RoutePicker::Symbols(
+        crate::search::SymbolPicker::new(
+            vec![
+                crate::code_intel::Symbol {
+                    name: "render_tree".into(),
+                    kind: "function".into(),
+                    line: 2,
+                    end_line: Some(8),
+                    parent: None,
+                },
+                crate::code_intel::Symbol {
+                    name: "load_file".into(),
+                    kind: "function".into(),
+                    line: 12,
+                    end_line: Some(16),
+                    parent: None,
+                },
+            ],
+            None,
+        ),
     ));
     for ch in "render".chars() {
         palette.push(ch);
@@ -497,8 +499,7 @@ fn at_route_fuzzy_filters_symbols_and_selects_the_match() {
     assert_eq!(palette.results_len(), 1);
     assert_eq!(
         palette
-            .route_symbols
-            .as_ref()
+            .route_symbols()
             .and_then(crate::search::SymbolPicker::selected_symbol)
             .map(|symbol| symbol.name.as_str()),
         Some("render_tree")
@@ -506,66 +507,74 @@ fn at_route_fuzzy_filters_symbols_and_selects_the_match() {
 }
 
 #[test]
-fn slash_prefix_switches_to_files_route() {
-    let mut p = CommandPalette::default();
-    p.push('/');
-    assert_eq!(p.route, PaletteRoute::Files);
-    // No sub-picker created by push alone — that's done by the key handler.
-    assert!(p.route_search.is_none());
+fn a_prefix_requests_its_route_without_entering_it_pickerless() {
+    for (prefix, route) in [
+        ('/', PaletteRoute::Files),
+        ('#', PaletteRoute::Content),
+        (':', PaletteRoute::GotoLine),
+        ('@', PaletteRoute::Symbols),
+        ('!', PaletteRoute::Diagnostics),
+    ] {
+        let mut p = CommandPalette::default();
+        p.push(prefix);
+        // The palette stays on the command list until the key handler hands
+        // it the route's picker: a route never exists without one.
+        assert_eq!(p.route(), PaletteRoute::Commands, "{prefix}");
+        assert!(p.query.is_empty(), "{prefix}: the prefix is not a query");
+        assert_eq!(p.take_requested_route(), Some(route), "{prefix}");
+        assert_eq!(p.take_requested_route(), None, "{prefix}: taken once");
+    }
 }
 
 #[test]
-fn hash_prefix_switches_to_content_route() {
+fn the_route_follows_the_picker() {
     let mut p = CommandPalette::default();
-    p.push('#');
-    assert_eq!(p.route, PaletteRoute::Content);
-}
-
-#[test]
-fn colon_prefix_switches_to_goto_line_route() {
-    let mut p = CommandPalette::default();
-    p.push(':');
-    assert_eq!(p.route, PaletteRoute::GotoLine);
-    // No sub-picker created by push alone.
-    assert!(p.route_goto_line.is_none());
+    let root = std::env::temp_dir();
+    let mut search = crate::search::SearchState::new(&root, false, true, 0, None);
+    p.enter_route(crate::command_palette::RoutePicker::Search(
+        crate::search::SearchState::new(&root, false, true, 0, None),
+    ));
+    assert_eq!(p.route(), PaletteRoute::Files);
+    search.toggle_mode();
+    p.enter_route(crate::command_palette::RoutePicker::Search(search));
+    assert_eq!(
+        p.route(),
+        PaletteRoute::Content,
+        "content mode is the # route"
+    );
+    p.leave_route();
+    assert_eq!(p.route(), PaletteRoute::Commands);
+    assert!(p.route_search().is_none());
 }
 
 #[test]
 fn gt_prefix_stays_in_commands_route() {
     let mut p = CommandPalette::default();
     p.push('>');
-    assert_eq!(p.route, PaletteRoute::Commands);
+    assert_eq!(p.route(), PaletteRoute::Commands);
 }
 
 #[test]
 fn non_prefix_first_char_stays_in_commands() {
     let mut p = CommandPalette::default();
     p.push('h');
-    assert_eq!(p.route, PaletteRoute::Commands);
+    assert_eq!(p.route(), PaletteRoute::Commands);
     assert_eq!(p.query, "h");
-}
-
-#[test]
-fn pop_returns_to_commands_from_routed_mode() {
-    let mut p = CommandPalette::default();
-    p.push('/');
-    assert_eq!(p.route, PaletteRoute::Files);
-    // Pop when sub-query is empty should return to commands.
-    p.pop();
-    assert_eq!(p.route, PaletteRoute::Commands);
 }
 
 #[test]
 fn pop_keeps_route_when_routed_query_becomes_empty() {
     let mut p = CommandPalette::default();
     p.push(':');
-    p.route_goto_line = Some(crate::search::GotoLineState::new());
+    p.enter_route(crate::command_palette::RoutePicker::GotoLine(
+        crate::search::GotoLineState::new(),
+    ));
     p.push('4');
     p.pop();
     // Deleting the last typed char keeps the route; only a further backspace
     // on the now-empty query (the dispatcher's Close) returns to commands.
-    assert_eq!(p.route, PaletteRoute::GotoLine);
-    assert!(p.route_goto_line.is_some());
+    assert_eq!(p.route(), PaletteRoute::GotoLine);
+    assert!(p.route_goto_line().is_some());
     assert!(p.is_query_empty());
 }
 

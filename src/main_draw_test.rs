@@ -105,7 +105,7 @@ fn app_draw_with_search_open() {
     assert!(app
         .command_palette
         .as_ref()
-        .and_then(|p| p.route_search.as_ref())
+        .and_then(|p| p.route_search())
         .is_some());
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();

@@ -515,7 +515,7 @@ impl App {
         if let Some(s) = self
             .command_palette
             .as_mut()
-            .and_then(|p| p.route_search.as_mut())
+            .and_then(|p| p.route_search_mut())
         {
             s.reload_files(&root, show_hidden, ignore_gitignore, changed.as_ref());
         }

@@ -90,7 +90,7 @@ impl App {
             }
         }
         if let Some(ref mut p) = self.command_palette {
-            if let Some(ref mut s) = p.route_search {
+            if let Some(s) = p.route_search_mut() {
                 changed |= s.maybe_refresh();
             }
         }
@@ -465,9 +465,9 @@ impl App {
                 .command_palette
                 .as_mut()
                 .filter(|palette| {
-                    palette.route == crate::command_palette::PaletteRoute::Diagnostics
+                    palette.route() == crate::command_palette::PaletteRoute::Diagnostics
                 })
-                .and_then(|palette| palette.route_diagnostics.as_mut())
+                .and_then(|palette| palette.route_diagnostics_mut())
             {
                 picker.set_diagnostics(Vec::new());
             }
@@ -477,7 +477,7 @@ impl App {
     /// Closes diagnostics tied to the previous file after genuine navigation.
     pub(crate) fn close_diagnostics_picker(&mut self) {
         if self.command_palette.as_ref().is_some_and(|palette| {
-            palette.route == crate::command_palette::PaletteRoute::Diagnostics
+            palette.route() == crate::command_palette::PaletteRoute::Diagnostics
         }) {
             self.command_palette = None;
         }

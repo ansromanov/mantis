@@ -77,9 +77,9 @@ impl App {
                 .command_palette
                 .as_mut()
                 .filter(|palette| {
-                    palette.route == crate::command_palette::PaletteRoute::Diagnostics
+                    palette.route() == crate::command_palette::PaletteRoute::Diagnostics
                 })
-                .and_then(|palette| palette.route_diagnostics.as_mut())
+                .and_then(|palette| palette.route_diagnostics_mut())
             {
                 picker.set_diagnostics(diagnostics);
             }

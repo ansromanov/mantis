@@ -317,13 +317,13 @@ fn tick_flushes_palette_content_search_debounce() {
     }
     let mut p = crate::command_palette::CommandPalette::default();
     p.push('#');
-    p.route_search = Some(s);
+    p.enter_route(crate::command_palette::RoutePicker::Search(s));
     app.command_palette = Some(p);
 
     let results = |app: &App| {
         app.command_palette
             .as_ref()
-            .and_then(|p| p.route_search.as_ref())
+            .and_then(|p| p.route_search())
             .map(|s| s.content_results.len())
             .unwrap_or(0)
     };

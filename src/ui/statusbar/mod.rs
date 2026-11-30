@@ -133,7 +133,7 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
         Style::default().bg(theme.selection_bg).fg(theme.text)
     };
 
-    let palette_route = app.command_palette.as_ref().map(|p| p.route);
+    let palette_route = app.command_palette.as_ref().map(|p| p.route());
     let (lines, segments) = if palette_route == Some(crate::command_palette::PaletteRoute::GotoLine)
     {
         (

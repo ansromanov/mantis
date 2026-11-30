@@ -63,8 +63,7 @@ fn clearing_file_diagnostics_removes_results_and_line_markers() {
     }]);
     picker.push('o');
     let mut palette = crate::command_palette::CommandPalette::default();
-    palette.route = crate::command_palette::PaletteRoute::Diagnostics;
-    palette.route_diagnostics = Some(picker);
+    palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(picker));
     app.command_palette = Some(palette);
     app.clear_diagnostics_for_path(&path);
     assert!(!app.file_diagnostics.contains_key(&path));
@@ -72,7 +71,7 @@ fn clearing_file_diagnostics_removes_results_and_line_markers() {
     let picker = app
         .command_palette
         .as_ref()
-        .and_then(|palette| palette.route_diagnostics.as_ref())
+        .and_then(|palette| palette.route_diagnostics())
         .expect("same-file reload keeps the diagnostics picker open");
     assert_eq!(picker.query, "o");
     assert!(picker.filtered.is_empty());

@@ -44,7 +44,7 @@ fn uppercase_o_opens_symbol_outline_when_provider_symbols_exist() {
     app.handle_key(key(KeyCode::Char('O')));
 
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route),
+        app.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Symbols)
     );
     fs::remove_dir_all(&root).ok();
@@ -71,7 +71,7 @@ fn content_exclamation_opens_diagnostics_picker() {
     );
     app.handle_key(key(KeyCode::Char('!')));
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route),
+        app.command_palette.as_ref().map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -1850,7 +1850,7 @@ fn ctrl_f_opens_the_palette_in_content_search_and_esc_closes_it() {
     let mut app = app_for(&root);
     app.handle_key(ctrl('f'));
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route),
+        app.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Content)
     );
     // Opened by a shortcut: Esc closes the whole window, not just the route.
