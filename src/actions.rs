@@ -382,11 +382,11 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         id: "search_files",
-        palette: Some("Open file search"),
+        palette: Some("Search in this pane"),
         help: Some("tree filter / in-file search"),
         category: "Tree",
         menu: Some(4),
-        description: Some("Filter the tree by file name"),
+        description: Some("Filter the tree by name, or search inside the open file"),
     },
     ActionSpec {
         id: "search_content",

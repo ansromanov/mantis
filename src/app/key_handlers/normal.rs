@@ -13,9 +13,8 @@
 use crossterm::event::KeyEvent;
 
 use crate::config::{pressed_in, static_keys, BindingScope};
-use crate::search::{CommandPalette, InFileSearch, ThemePicker, TreeFilter};
 
-use super::super::{App, Focus, TabAction};
+use super::super::{App, Focus};
 
 impl App {
     /// Handles all key events when no overlay is active. Dispatches global
@@ -74,146 +73,78 @@ impl App {
             Focus::Content => BindingScope::Content,
         };
         let k = &self.keys;
-        if pressed_in(&k.context_menu, &key, scope) {
-            self.open_focused_context_menu();
+        // Which bound action this key triggers. Order matters where two actions
+        // share a key; the action bodies live in `run_action`.
+        let action: Option<&'static str> = if pressed_in(&k.context_menu, &key, scope) {
+            Some("context_menu")
         } else if pressed_in(&k.menu_bar, &key, scope)
             || (key.code == crossterm::event::KeyCode::Null
                 && key.modifiers == crossterm::event::KeyModifiers::ALT)
         {
-            self.open_menu_bar();
-        } else if pressed_in(&k.quit, &key, scope) {
-            self.should_quit = true;
-        } else if pressed_in(&k.help, &key, scope) {
-            self.show_help = !self.show_help;
-        } else if pressed_in(&k.toggle_hidden, &key, scope) {
-            self.show_hidden = !self.show_hidden;
-            self.config.tree.show_hidden = self.show_hidden;
-            self.reload();
-            self.save_config();
-        } else if pressed_in(&k.find_files, &key, scope) {
-            self.open_file_search();
-        } else if pressed_in(&k.search_files, &key, scope) {
-            // A real file (`current_file`) or piped stdin content (pager
-            // mode, which has no backing path but does populate `content`)
-            // both count as "something to search within".
-            let has_content = self.current_file.is_some() || !self.content.is_empty();
-            if self.focus == Focus::Content && has_content && self.config.search.in_file_search {
-                // Content focused with something loaded: open the in-file search bar.
-                self.in_file_search = Some(InFileSearch::new());
-                self.in_file_search_open = true;
-            } else if self.focus == Focus::Tree {
-                // Tree focused: open the inline tree name filter.
-                self.tree_filter = Some(TreeFilter::new());
-            } else {
-                self.open_file_search();
-            }
-        } else if pressed_in(&k.reload, &key, scope) {
-            self.viewing_revision = None;
-            self.reload();
-        } else if pressed_in(&k.search_content, &key, scope) {
-            self.open_content_search();
-        } else if pressed_in(&k.file_history, &key, scope) {
-            self.open_file_history();
-        } else if pressed_in(&k.repo_commit_log, &key, scope) {
-            self.open_repo_log();
-        } else if pressed_in(&k.recent_files, &key, scope) {
-            self.open_recent_files();
-        } else if pressed_in(&k.toggle_bookmark, &key, scope) {
-            self.toggle_bookmark();
-        } else if pressed_in(&k.bookmarks, &key, scope) {
-            self.open_bookmarks();
-        } else if pressed_in(&k.theme_picker, &key, scope) {
-            self.context_menu = None;
-            self.theme_picker = Some(ThemePicker::default());
-        } else if pressed_in(&k.command_palette, &key, scope) {
-            self.last_click = None;
-            let (base_order, base_pinned) = crate::command_palette::ranked_base_order(
-                &self.command_usage,
-                self.config.palette_pin_recent,
-                self.config.palette_frequent_count,
-            );
-            let inapplicability_reasons = crate::command_palette::COMMANDS
-                .iter()
-                .map(|cmd| self.check_applicability(&cmd.action_id).err())
-                .collect();
-            self.command_palette = Some(CommandPalette::new(
-                &self.keys,
-                base_order,
-                base_pinned,
-                inapplicability_reasons,
-            ));
-        } else if pressed_in(&k.symbol_outline, &key, scope) {
-            self.open_symbol_outline();
-        } else if pressed_in(&k.diagnostics_picker, &key, scope) {
-            self.open_diagnostics_picker();
-        } else if pressed_in(&k.switch_panel, &key, scope) {
-            self.focus = match self.focus {
-                Focus::Tree => Focus::Content,
-                Focus::Content => Focus::Tree,
-            };
-        } else if pressed_in(&k.goto_line, &key, scope) {
-            self.open_palette_goto_line();
-        } else if pressed_in(&k.git_mode_toggle, &key, scope) {
-            self.toggle_git_mode();
-        } else if pressed_in(&k.git_mode_flat_toggle, &key, scope) {
-            if self.git_mode {
-                self.git_mode_flat = !self.git_mode_flat;
-                self.rebuild(true);
-                self.try_open_selected();
-                self.save_config();
-            } else {
-                let label = self.keys.label_for_action("git_mode_toggle");
-                self.set_status(format!("flat view: only in git mode ({label})"));
-            }
-        } else if pressed_in(&k.open_in_editor, &key, scope) {
-            self.open_in_editor();
+            Some("menu_bar")
         } else if self.show_blame
             && self.has_text_cursor()
             && pressed_in(&k.blame_open_commit, &key, scope)
         {
             // Must precede `open_external`: both default to 'o', and with the
             // blame pane open the blame action wins.
-            self.open_blame_commit_at_active_line();
-        } else if pressed_in(&k.open_external, &key, scope) {
-            self.open_external_file();
-        } else if pressed_in(&k.toggle_watch, &key, scope) {
-            self.auto_watch = !self.auto_watch;
-            self.config.content.watch = self.auto_watch;
-            self.save_config();
-        } else if pressed_in(&k.tree_width_grow, &key, scope) {
-            self.tree_width = (self.tree_width + 2).min(95);
-            self.config.tree.width = self.tree_width;
-            self.save_config();
-        } else if pressed_in(&k.tree_width_shrink, &key, scope) {
-            self.tree_width = self.tree_width.saturating_sub(2).max(5);
-            self.config.tree.width = self.tree_width;
-            self.save_config();
-        } else if pressed_in(&k.copy_path, &key, scope) {
-            self.copy_path_to_clipboard(false);
-        } else if pressed_in(&k.copy_relative_path, &key, scope) {
-            self.copy_path_to_clipboard(true);
-        } else if pressed_in(&k.new_tab, &key, scope) {
-            self.tab_action_request = Some(TabAction::New);
-        } else if pressed_in(&k.close_tab, &key, scope) {
-            self.tab_action_request = Some(TabAction::Close);
-        } else if pressed_in(&k.next_tab, &key, scope) {
-            self.tab_action_request = Some(TabAction::Next);
-        } else if pressed_in(&k.prev_tab, &key, scope) {
-            self.tab_action_request = Some(TabAction::Prev);
-        } else if pressed_in(&k.move_tab_prev, &key, scope) {
-            self.tab_action_request = Some(TabAction::MovePrev);
-        } else if pressed_in(&k.move_tab_next, &key, scope) {
-            self.tab_action_request = Some(TabAction::MoveNext);
-        } else if pressed_in(&k.tab_picker, &key, scope) {
-            self.tab_action_request = Some(TabAction::Picker);
-        } else if pressed_in(&k.reopen_tab, &key, scope) {
-            self.tab_action_request = Some(TabAction::Reopen);
+            Some("blame_open_commit")
+        } else {
+            [
+                ("quit", &k.quit),
+                ("help", &k.help),
+                ("toggle_hidden", &k.toggle_hidden),
+                ("find_files", &k.find_files),
+                ("search_files", &k.search_files),
+                ("reload", &k.reload),
+                ("search_content", &k.search_content),
+                ("file_history", &k.file_history),
+                ("repo_commit_log", &k.repo_commit_log),
+                ("recent_files", &k.recent_files),
+                ("toggle_bookmark", &k.toggle_bookmark),
+                ("bookmarks", &k.bookmarks),
+                ("theme_picker", &k.theme_picker),
+                ("command_palette", &k.command_palette),
+                ("symbol_outline", &k.symbol_outline),
+                ("diagnostics_picker", &k.diagnostics_picker),
+                ("switch_panel", &k.switch_panel),
+                ("goto_line", &k.goto_line),
+                ("git_mode_toggle", &k.git_mode_toggle),
+                ("git_mode_flat_toggle", &k.git_mode_flat_toggle),
+                ("open_in_editor", &k.open_in_editor),
+                ("open_external", &k.open_external),
+                ("toggle_watch", &k.toggle_watch),
+                ("tree_width_grow", &k.tree_width_grow),
+                ("tree_width_shrink", &k.tree_width_shrink),
+                ("copy_path", &k.copy_path),
+                ("copy_relative_path", &k.copy_relative_path),
+                ("new_tab", &k.new_tab),
+                ("close_tab", &k.close_tab),
+                ("next_tab", &k.next_tab),
+                ("prev_tab", &k.prev_tab),
+                ("move_tab_prev", &k.move_tab_prev),
+                ("move_tab_next", &k.move_tab_next),
+                ("tab_picker", &k.tab_picker),
+                ("reopen_tab", &k.reopen_tab),
+            ]
+            .into_iter()
+            .find(|(_, bindings)| pressed_in(bindings, &key, scope))
+            .map(|(id, _)| id)
+        };
+        if let Some(id) = action {
+            self.run_bound_action(id);
         } else {
             match self.focus {
                 Focus::Tree => self.handle_tree_key(key),
                 Focus::Content => self.handle_content_key(key),
             }
         }
+    }
+
+    /// Runs a key-bound action through the shared `run_action` bodies.
+    fn run_bound_action(&mut self, id: &'static str) {
+        let handled = self.run_action(id);
+        debug_assert!(handled, "key-bound action {id} has no run_action arm");
     }
 
     /// Handles navigation and expand/collapse keys when the tree panel is focused.
@@ -328,11 +259,11 @@ impl App {
                 self.scroll_tree_into_view();
             }
         } else if pressed_in(&k.tree_collapse_all, &key, scope) {
-            self.collapse_all();
+            self.run_bound_action("tree_collapse_all");
         } else if pressed_in(&k.tree_expand_all, &key, scope) {
-            self.expand_all();
+            self.run_bound_action("tree_expand_all");
         } else if pressed_in(&k.tree_up_dir, &key, scope) {
-            self.tree_up_dir();
+            self.run_bound_action("tree_up_dir");
         }
     }
 
@@ -367,72 +298,39 @@ impl App {
         let scroll_before = self.content_scroll;
         let hscroll_before = self.content_hscroll;
         let active_line_before = self.active_line;
-        if pressed_in(&k.toggle_pretty_json, &key, scope) {
-            if self.is_json && !self.json_pretty_lines.is_empty() {
-                self.show_pretty_json = !self.show_pretty_json;
-                self.content_hscroll = 0;
-                self.clamp_content_scroll();
-            } else if !self.is_json {
-                self.set_status("pretty JSON: not a JSON file");
-            } else {
-                self.set_status("pretty JSON: could not parse");
-            }
-        } else if pressed_in(&k.toggle_table_view, &key, scope) {
-            if self.is_csv && !self.csv_table_lines.is_empty() {
-                self.show_csv_table = !self.show_csv_table;
-                self.content_hscroll = 0;
-                self.clamp_content_scroll();
-            } else if !self.is_csv {
-                self.set_status("table view: not a CSV/TSV file");
-            } else {
-                self.set_status("table view: could not parse table");
-            }
-        } else if pressed_in(&k.toggle_raw_markdown, &key, scope) {
-            self.toggle_raw_markdown();
-        } else if pressed_in(&k.toggle_blame, &key, scope) {
-            if self.has_text_cursor() {
-                self.show_blame = !self.show_blame;
-            } else {
-                self.set_status("blame: not available in a diff");
-            }
-        } else if self.is_diff && pressed_in(&k.toggle_diff_side_by_side, &key, scope) {
-            self.diff_side_by_side = !self.diff_side_by_side;
-            self.config.git.diff.side_by_side = self.diff_side_by_side;
-            self.save_config();
-            self.content_hscroll = 0;
-            self.clamp_content_scroll();
-        } else if self.is_diff && pressed_in(&k.toggle_diff_staged, &key, scope) {
-            self.diff_mode = self.diff_mode.next();
-            self.config.git.diff.mode = self.diff_mode;
-            self.save_config();
-            if let Some(path) = self.current_file.clone() {
-                self.show_working_tree_diff(&path);
-            }
-        } else if (self.is_diff || self.file_at_revision.is_some())
-            && pressed_in(&k.toggle_file_revision, &key, scope)
-        {
-            self.toggle_file_revision();
-        } else if self.is_diff && pressed_in(&k.diff_hunk_next, &key, scope) {
-            self.diff_next_hunk();
-        } else if self.is_diff && pressed_in(&k.diff_hunk_prev, &key, scope) {
-            self.diff_prev_hunk();
-        } else if !self.fold_regions.is_empty() && pressed_in(&k.fold_toggle, &key, scope) {
-            // Toggle the fold region whose header is at the current scroll position.
-            let phys = self.display_to_physical(self.content_scroll);
-            if let Some(ri) = self.region_idx_at(phys) {
-                self.toggle_fold_region(ri);
-                self.mark_content_scrolled();
-            }
-        } else if pressed_in(&k.toggle_wrap, &key, scope) {
-            self.toggle_word_wrap();
-        } else if pressed_in(&k.toggle_line_numbers, &key, scope) {
-            self.show_line_numbers = !self.show_line_numbers;
-            self.config.content.line_numbers = self.show_line_numbers;
-            self.save_config();
-        } else if pressed_in(&k.follow_tail, &key, scope) {
-            self.toggle_follow_mode();
-        } else if pressed_in(&k.filter_lines, &key, scope) {
-            self.filter_bar = Some(crate::search::FilterBarState::new());
+        let has_folds = !self.fold_regions.is_empty() || (self.is_jsonl && self.has_text_cursor());
+        let viewing_revision = self.is_diff || self.file_at_revision.is_some();
+        // Content-pane actions, with the context each key needs; the bodies
+        // live in `run_action`.
+        let action = [
+            ("toggle_pretty_json", &k.toggle_pretty_json, true),
+            ("toggle_table_view", &k.toggle_table_view, true),
+            ("toggle_raw_markdown", &k.toggle_raw_markdown, true),
+            ("toggle_blame", &k.toggle_blame, true),
+            (
+                "toggle_diff_side_by_side",
+                &k.toggle_diff_side_by_side,
+                self.is_diff,
+            ),
+            ("toggle_diff_staged", &k.toggle_diff_staged, self.is_diff),
+            (
+                "toggle_file_revision",
+                &k.toggle_file_revision,
+                viewing_revision,
+            ),
+            ("diff_hunk_next", &k.diff_hunk_next, self.is_diff),
+            ("diff_hunk_prev", &k.diff_hunk_prev, self.is_diff),
+            ("fold_toggle", &k.fold_toggle, has_folds),
+            ("toggle_wrap", &k.toggle_wrap, true),
+            ("toggle_line_numbers", &k.toggle_line_numbers, true),
+            ("follow_tail", &k.follow_tail, true),
+            ("filter_lines", &k.filter_lines, true),
+        ]
+        .into_iter()
+        .find(|(_, bindings, enabled)| *enabled && pressed_in(bindings, &key, scope))
+        .map(|(id, _, _)| id);
+        if let Some(id) = action {
+            self.run_bound_action(id);
         } else if self.has_text_cursor() && pressed_in(&k.nav_up, &key, scope) {
             // Move active line up (non-diff content).
             if self.active_line > 0 {
@@ -498,11 +396,11 @@ impl App {
         } else if !self.word_wrap && pressed_in(&k.content_reset_col, &key, scope) {
             self.content_hscroll = 0;
         } else if pressed_in(&k.copy_line, &key, scope) {
-            self.copy_line_or_selection();
+            self.run_bound_action("copy_line");
         } else if pressed_in(&k.copy_file, &key, scope) {
-            self.copy_file_content();
+            self.run_bound_action("copy_file");
         } else if self.has_text_cursor() && pressed_in(&k.blame_line, &key, scope) {
-            self.show_line_blame = !self.show_line_blame;
+            self.run_bound_action("blame_line");
         }
         if self.follow_mode && self.active_line < active_line_before {
             self.follow_pinned = false;
