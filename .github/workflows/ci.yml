@@ -85,3 +85,17 @@ jobs:
         run: python3 scripts/require-tests.py "origin/${{ github.base_ref }}"
         env:
           PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
+
+  issue-linked:
+    name: large PR links an issue
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: A large pull request links an issue
+        run: python3 scripts/require-issue.py "origin/${{ github.base_ref }}"
+        env:
+          PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
