@@ -1,0 +1,28 @@
+[package]
+name = "mantis-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+mantis = { path = ".." }
+
+[workspace]
+
+[[bin]]
+name = "ansi"
+path = "fuzz_targets/ansi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "csv_table"
+path = "fuzz_targets/csv_table.rs"
+test = false
+doc = false
+bench = false
