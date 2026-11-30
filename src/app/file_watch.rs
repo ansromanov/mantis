@@ -11,6 +11,12 @@ impl App {
     /// `drain_file_watch` can detect external edits. Clears any previous watch.
     /// Watches the parent directory (not the file) to catch atomic-save renames.
     pub(super) fn set_file_watch(&mut self, path: Option<&Path>) {
+        // Reopening the same file (a reload) keeps its watcher.
+        if path.is_some() && path == self.file_watch_path.as_deref() && self.file_watch_rx.is_some()
+        {
+            return;
+        }
+        self.file_reload_pending = false;
         self.file_watcher = None;
         self.file_watch_rx = None;
         self.file_watch_path = None;
@@ -175,3 +181,7 @@ impl App {
         changed
     }
 }
+
+#[cfg(test)]
+#[path = "file_reload_test.rs"]
+mod reload_tests;

@@ -23,6 +23,12 @@ impl App {
     /// How long the content scrollbar stays visible after the last scroll.
     pub(crate) const SCROLLBAR_FADE: Duration = Duration::from_millis(2000);
 
+    /// Shortest gap between two watcher-driven reloads of the open file. The
+    /// first change reloads at once; changes inside the interval are applied
+    /// when it ends, so a file written many times a second (a log) is re-read
+    /// a few times a second instead of on every write.
+    pub(crate) const FILE_RELOAD_INTERVAL: Duration = Duration::from_millis(300);
+
     /// Longest the event loop sleeps between ticks while idle.
     pub const IDLE_FRAME: Duration = Duration::from_millis(100);
 
@@ -86,8 +92,18 @@ impl App {
                     }
                 }
             } else if self.config.content.watch {
-                self.reload_content();
+                self.file_reload_pending = true;
             }
+        }
+        if self.file_reload_pending
+            && self
+                .last_file_reload
+                .is_none_or(|t| t.elapsed() >= Self::FILE_RELOAD_INTERVAL)
+        {
+            self.file_reload_pending = false;
+            self.last_file_reload = Some(self.now());
+            self.reload_content();
+            changed = true;
         }
         if let Some(ref mut p) = self.command_palette {
             if let Some(s) = p.route_search_mut() {

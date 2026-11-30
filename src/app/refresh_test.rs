@@ -171,6 +171,8 @@ fn create_base_app() -> App {
         file_watcher: None,
         file_watch_rx: None,
         file_watch_path: None,
+        file_reload_pending: false,
+        last_file_reload: None,
         root_watcher: None,
         root_watch_rx: None,
         config_watcher: None,
