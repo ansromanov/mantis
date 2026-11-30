@@ -221,11 +221,11 @@ fn app_new_git_show_flags_reflect_config() {
     };
     let app = new_app(&root, cfg);
     assert!(
-        !app.git_show_untracked,
+        !app.config.git.show_untracked,
         "git_show_untracked must come from config"
     );
     assert!(
-        app.git_show_ignored,
+        app.config.git.show_ignored,
         "git_show_ignored must come from config"
     );
     fs::remove_dir_all(&root).ok();
@@ -259,7 +259,7 @@ fn app_new_diff_mode_defaults_to_all() {
     let root = temp_dir();
     fs::write(root.join("f.txt"), "x\n").unwrap();
     let app = new_app(&root, Config::default());
-    assert_eq!(app.diff_mode, DiffMode::All);
+    assert_eq!(app.config.git.diff.mode, DiffMode::All);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -278,7 +278,7 @@ fn app_new_diff_mode_honours_config_staged() {
         ..Config::default()
     };
     let app = new_app(&root, cfg);
-    assert_eq!(app.diff_mode, DiffMode::Staged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Staged);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -297,7 +297,7 @@ fn app_new_diff_mode_honours_config_unstaged() {
         ..Config::default()
     };
     let app = new_app(&root, cfg);
-    assert_eq!(app.diff_mode, DiffMode::Unstaged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -310,7 +310,7 @@ fn app_new_diff_mode_invalid_falls_back_to_all() {
         ..Config::default()
     };
     let app = new_app(&root, cfg);
-    assert_eq!(app.diff_mode, DiffMode::All);
+    assert_eq!(app.config.git.diff.mode, DiffMode::All);
     fs::remove_dir_all(&root).ok();
 }
 

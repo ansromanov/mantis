@@ -231,14 +231,9 @@ impl App {
     /// Applies reloaded config fields to active App state, re-resolves the theme,
     /// and triggers a reload.
     pub(crate) fn apply_reloaded_config(&mut self, cfg: crate::config::Config) {
-        self.show_hidden = cfg.tree.show_hidden;
-        self.ignore_gitignore = cfg.git.ignore_gitignore;
         self.tree_width = cfg.tree.width;
         self.set_word_wrap(cfg.content.word_wrap);
         self.git_status_enabled = cfg.git.status;
-        self.git_show_deleted = cfg.git.show_deleted;
-        self.git_show_untracked = cfg.git.show_untracked;
-        self.git_show_ignored = cfg.git.show_ignored;
         self.keys = cfg.keys.clone();
 
         let theme_name = cfg.theme.name.as_deref().unwrap_or("default").to_string();
@@ -375,7 +370,7 @@ impl App {
             seq,
             root: self.root.clone(),
             path: path.to_path_buf(),
-            diff_mode: self.diff_mode,
+            diff_mode: self.config.git.diff.mode,
             compare_base: self.compare_base.clone(),
         });
     }
@@ -394,12 +389,13 @@ impl App {
     /// Enqueues a git-status refresh via the background worker. Bumps
     /// `git_seq` so earlier in-flight results are ignored.
     pub(super) fn request_git_status_refresh(&mut self) {
-        let effective_show_ignored = self.git_show_ignored || self.ignore_gitignore;
+        let effective_show_ignored =
+            self.config.git.show_ignored || self.config.git.ignore_gitignore;
         self.git_seq = self.git_seq.wrapping_add(1);
         self.loader.request(LoadRequest::GitStatus {
             seq: self.git_seq,
             root: self.root.clone(),
-            include_untracked: self.git_show_untracked,
+            include_untracked: self.config.git.show_untracked,
             include_ignored: effective_show_ignored,
         });
     }

@@ -31,8 +31,10 @@ impl App {
         let prev = self.nodes.get(self.tree_selected).map(|n| n.path.clone());
         // Git mode is a change review surface: deleted tracked files must be
         // visible there even when ghost rows are disabled in the normal tree.
-        let deleted =
-            super::deleted_set(&self.git_status_map, self.git_show_deleted || self.git_mode);
+        let deleted = super::deleted_set(
+            &self.git_status_map,
+            self.config.git.show_deleted || self.git_mode,
+        );
 
         if self.git_mode {
             if self.git_mode_flat {
@@ -42,8 +44,8 @@ impl App {
                 let (all, errs) = build_visible(
                     &self.root,
                     &self.expanded,
-                    self.show_hidden,
-                    self.ignore_gitignore,
+                    self.config.tree.show_hidden,
+                    self.config.git.ignore_gitignore,
                     &deleted,
                 );
                 self.walk_errors = errs;
@@ -57,8 +59,8 @@ impl App {
             let (nodes, errs) = build_visible(
                 &self.root,
                 &self.expanded,
-                self.show_hidden,
-                self.ignore_gitignore,
+                self.config.tree.show_hidden,
+                self.config.git.ignore_gitignore,
                 &deleted,
             );
             self.walk_errors = errs;
@@ -457,8 +459,11 @@ impl App {
     /// Expands every directory in the tree so all files are visible. The
     /// selection is preserved by path across the rebuild.
     pub(super) fn expand_all(&mut self) {
-        let dirs =
-            crate::tree::collect_all_dirs(&self.root, self.show_hidden, self.ignore_gitignore);
+        let dirs = crate::tree::collect_all_dirs(
+            &self.root,
+            self.config.tree.show_hidden,
+            self.config.git.ignore_gitignore,
+        );
         for dir in dirs {
             self.expanded.insert(dir);
         }

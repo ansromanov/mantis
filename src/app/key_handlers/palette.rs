@@ -28,8 +28,8 @@ impl App {
         let changed = self.git_changed_files_set();
         let mut search = crate::search::SearchState::new(
             &self.root,
-            self.show_hidden,
-            self.ignore_gitignore,
+            self.config.tree.show_hidden,
+            self.config.git.ignore_gitignore,
             self.config.search.context_lines,
             changed.as_ref(),
         );

@@ -276,7 +276,7 @@ fn build_normal_lines(
     let mut segs: Vec<(Span<'static>, StatusSegment, u8)> = Vec::new();
 
     // -- Priority 2: active-mode badges --
-    if matches!(app.focus, Focus::Tree) && app.show_hidden {
+    if matches!(app.focus, Focus::Tree) && app.config.tree.show_hidden {
         segs.push((
             Span::styled(" [hidden]", badge),
             StatusSegment::Badges,
@@ -356,13 +356,19 @@ fn build_normal_lines(
         let key = app.keys().label_for_action("toggle_diff_staged");
         if key.is_empty() {
             segs.push((
-                Span::styled(format!(" [diff: {}]", app.diff_mode.label()), badge),
+                Span::styled(
+                    format!(" [diff: {}]", app.config.git.diff.mode.label()),
+                    badge,
+                ),
                 StatusSegment::Badges,
                 P_INFO,
             ));
         } else {
             segs.push((
-                Span::styled(format!(" [diff: {} · {key}]", app.diff_mode.label()), badge),
+                Span::styled(
+                    format!(" [diff: {} · {key}]", app.config.git.diff.mode.label()),
+                    badge,
+                ),
                 StatusSegment::Badges,
                 P_INFO,
             ));

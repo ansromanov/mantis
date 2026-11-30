@@ -29,8 +29,6 @@ impl App {
         let expanded = HashSet::new();
         let git_status_enabled = cfg.git.status;
         let git_show_deleted = cfg.git.show_deleted;
-        let git_show_untracked = cfg.git.show_untracked;
-        let git_show_ignored = cfg.git.show_ignored;
         let effective_show_ignored = cfg.git.show_ignored || cfg.git.ignore_gitignore;
         let git_details = if git_status_enabled {
             crate::git::repo_status_details(&root, cfg.git.show_untracked, effective_show_ignored)
@@ -98,7 +96,6 @@ impl App {
             current_file: None,
             current_syntax: None,
             is_diff: false,
-            diff_mode: cfg.git.diff.mode,
             diff_side_by_side: cfg.git.diff.side_by_side,
             viewing_revision: None,
             viewing_revision_hash: None,
@@ -124,8 +121,6 @@ impl App {
             geo: Default::default(),
             context_menu: None,
             menu_bar_state: None,
-            show_hidden: cfg.tree.show_hidden,
-            ignore_gitignore: cfg.git.ignore_gitignore,
             tree_revision: 0,
             tree_width: cfg.tree.width,
             show_help: false,
@@ -135,9 +130,6 @@ impl App {
             tab_action_request: None,
             theme,
             git_status_enabled,
-            git_show_deleted,
-            git_show_untracked,
-            git_show_ignored,
             git_info,
             worktree_count,
             git_status_map,
@@ -178,6 +170,7 @@ impl App {
             last_file_reload: None,
             root_watcher: None,
             root_watch_rx: None,
+            root_ignore: None,
             config_watcher: None,
             config_watch_rx: None,
             config_dirty: false,

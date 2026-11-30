@@ -32,7 +32,7 @@ pub(crate) fn draw_diff_info_bar(f: &mut Frame, app: &App, area: Rect) {
     let badge_style = base_style.fg(theme.accent).add_modifier(Modifier::BOLD);
     let dim_style = base_style.fg(theme.dim);
 
-    let mode_label = format!(" Diff: {} ", app.diff_mode.label());
+    let mode_label = format!(" Diff: {} ", app.config.git.diff.mode.label());
     let hunks = app.diff_hunk_rows().len();
     let hunk_str = if hunks == 1 {
         " 1 hunk ".to_string()

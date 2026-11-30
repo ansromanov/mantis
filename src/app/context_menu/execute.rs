@@ -342,8 +342,8 @@ impl App {
                     };
                     let mut search = crate::search::SearchState::new(
                         &root,
-                        self.show_hidden,
-                        self.ignore_gitignore,
+                        self.config.tree.show_hidden,
+                        self.config.git.ignore_gitignore,
                         self.config.search.context_lines,
                         None,
                     );
