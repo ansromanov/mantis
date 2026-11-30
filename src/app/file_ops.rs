@@ -128,7 +128,6 @@ impl App {
         self.content_title = Some(load.content_title);
         self.highlighted = load.highlighted;
         self.diff_rows = load.diff_rows;
-        self.content_image = None;
         self.content = load.content;
         if self.secret_masked && !self.config.content.mask_secrets {
             self.content = self.secret_original.clone();
