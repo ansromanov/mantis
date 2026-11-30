@@ -400,3 +400,19 @@ fn workspace_load_returns_none_when_every_root_is_gone() {
     save_workspace(&state);
     assert!(load_workspace().is_none());
 }
+
+#[test]
+fn tests_never_resolve_the_real_state_directory() {
+    let _guard = STATE_DIR_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let saved = std::env::var_os("MANTIS_STATE_DIR");
+    std::env::remove_var("MANTIS_STATE_DIR");
+    let dir = state_dir_raw();
+    if let Some(value) = saved {
+        std::env::set_var("MANTIS_STATE_DIR", value);
+    }
+    let dir = dir.expect("a state dir");
+    assert!(
+        dir.starts_with(std::env::temp_dir()),
+        "tests must not write the user's state: {dir:?}"
+    );
+}

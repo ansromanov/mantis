@@ -52,6 +52,7 @@ pub mod theme;
 pub mod tree;
 pub mod ui;
 pub mod update;
+pub mod user_dirs;
 pub mod virtual_file;
 pub mod workspace;
 pub mod yaml_fold;

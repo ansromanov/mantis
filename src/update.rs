@@ -144,7 +144,7 @@ fn parse_tag_from_json(json_str: &str) -> Option<String> {
 pub fn check_for_updates(
     check_enabled: bool,
 ) -> (Option<String>, Option<std::sync::mpsc::Receiver<String>>) {
-    if cfg!(test) || !check_enabled {
+    if crate::user_dirs::running_under_test_harness() || !check_enabled {
         return (None, None);
     }
     let Some(cache_path) = get_cache_path() else {

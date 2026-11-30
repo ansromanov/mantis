@@ -702,3 +702,15 @@ fn save_changes_preserves_the_checked_in_project_config() {
     assert!(changed[0].1.contains("status"), "{changed:?}");
     fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn tests_never_resolve_the_real_config_directory() {
+    let _guard = CONFIG_HOME_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let dir = config_dir().expect("a config dir");
+    assert!(
+        dir.starts_with(std::env::temp_dir()),
+        "tests must not write the user's config: {dir:?}"
+    );
+}
