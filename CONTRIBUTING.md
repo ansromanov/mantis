@@ -28,6 +28,21 @@ just check        # fmt --check, 800-line file limit, clippy -D warnings, lib te
 CI additionally runs the full test suite and an end-to-end smoke test
 (`python3 scripts/ci-e2e.py`).
 
+## Fuzzing
+
+The ANSI and CSV parsers have `cargo-fuzz` targets in `fuzz/` (`ansi`, `csv_table`). They need
+nightly Rust and `cargo install cargo-fuzz`:
+
+```sh
+cargo +nightly fuzz run ansi -- -max_total_time=60
+cargo +nightly fuzz run csv_table -- -max_total_time=60
+```
+
+CI runs them for 60 s on pull requests touching `src/ansi.rs`, `src/csv_table.rs` or `fuzz/`, and
+for 10 min each week (`.github/workflows/fuzz.yml`; not a required check). A panic, hang or huge
+allocation is a bug: open an issue, add the failing input as a regression test next to the
+parser, then fix it. Seed inputs live in `fuzz/corpus/<target>/seed-*`.
+
 ## Pull requests
 
 - Use Conventional Commit messages (`feat:`, `fix:`, `refactor:`, …); release notes and

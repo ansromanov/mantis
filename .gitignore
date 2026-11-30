@@ -9,3 +9,7 @@
 /bench-results/
 __pycache__/
 *.pyc
+/fuzz/target
+/fuzz/artifacts
+/fuzz/corpus/*/*
+!/fuzz/corpus/*/seed-*
