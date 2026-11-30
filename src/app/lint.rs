@@ -38,15 +38,19 @@ impl App {
     }
 
     /// Applies completed lint runs. Stale replies (superseded by a newer
-    /// request for the same file) are ignored.
-    pub(crate) fn drain_diagnostics(&mut self) {
+    /// request for the same file) are ignored. Returns `true` when a reply was
+    /// applied.
+    pub(crate) fn drain_diagnostics(&mut self) -> bool {
+        let mut applied = false;
         while let Ok((id, path, diagnostics)) = self.diagnostics_rx.try_recv() {
             if self.latest_diagnostic_requests.get(&path) != Some(&id) {
                 continue;
             }
             self.latest_diagnostic_requests.remove(&path);
             self.apply_diagnostics(path, diagnostics);
+            applied = true;
         }
+        applied
     }
 
     fn apply_diagnostics(&mut self, path: PathBuf, diagnostics: Vec<Diagnostic>) {

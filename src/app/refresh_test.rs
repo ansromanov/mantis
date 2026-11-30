@@ -483,3 +483,79 @@ fn log_auto_follow_scrolls_to_bottom_on_grow() {
     assert_eq!(app.line_count(), 3);
     assert_eq!(app.active_line, 2);
 }
+
+// -- redraw signalling ----------------------------------------------------------
+
+/// A fully initialised app (loader worker, watchers) on a temp dir.
+fn real_app() -> (tempfile::TempDir, App) {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.txt"), "a\n").unwrap();
+    let app = App::new(
+        dir.path().to_path_buf(),
+        crate::config::Config::default(),
+        None,
+        None,
+    )
+    .unwrap();
+    (dir, app)
+}
+
+/// Ticks until the startup work (initial git status, loads) has settled.
+fn settle(app: &mut App) {
+    app.content_scrolled_at = Instant::now() - Duration::from_secs(60);
+    for _ in 0..200 {
+        if !app.tick() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("tick() kept reporting changes on an idle app");
+}
+
+#[test]
+fn tick_reports_no_change_when_nothing_happened() {
+    let (_dir, mut app) = real_app();
+    settle(&mut app);
+    assert!(!app.tick(), "an idle tick needs no redraw");
+}
+
+#[test]
+fn tick_reports_a_change_when_the_status_message_expires() {
+    let (_dir, mut app) = real_app();
+    settle(&mut app);
+    app.status_message = Some(crate::app::types::StatusMessage::new(
+        "done",
+        Instant::now() - Duration::from_secs(60),
+    ));
+    assert!(
+        app.tick(),
+        "the expired message must be erased from the screen"
+    );
+    assert!(app.status_message.is_none());
+}
+
+#[test]
+fn tick_reports_a_change_while_the_scrollbar_is_fading() {
+    let (_dir, mut app) = real_app();
+    settle(&mut app);
+    app.content_scrolled_at = Instant::now();
+    assert!(app.tick(), "the scrollbar must disappear on time");
+}
+
+#[test]
+fn tick_reports_a_change_when_a_file_load_arrives() {
+    let (_dir, mut app) = real_app();
+    settle(&mut app);
+    let file = app.root.join("loaded.txt");
+    fs::write(&file, "x\n").unwrap();
+    app.request_open_file(&file);
+    let mut changed = false;
+    for _ in 0..200 {
+        if app.tick() {
+            changed = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(changed, "an applied load needs a redraw");
+}

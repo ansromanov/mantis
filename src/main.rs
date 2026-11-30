@@ -538,28 +538,31 @@ fn run_event_loop(
     tabs: &mut Tabs,
     events: &mut dyn EventSource,
 ) -> anyhow::Result<()> {
-    // Idle throttling: right after input we wake and redraw every ~16 ms (~60
-    // fps) so scrolling and animations stay smooth; once the UI has been quiet
-    // for `ACTIVE_WINDOW` we sleep in the input wait for a whole `IDLE_FRAME`
-    // and redraw once per wake, which still picks up async results (loader,
-    // watcher, git) within 100 ms but costs ~10 wakeups a second, not 60.
-    const ACTIVE_WINDOW: Duration = Duration::from_millis(500);
-    const ACTIVE_FRAME: Duration = Duration::from_millis(16);
-    const IDLE_FRAME: Duration = Duration::from_millis(100);
+    // Right after input we wake every ~16 ms (~60 fps) and redraw each frame so
+    // scrolling stays smooth. Once the UI has been quiet for `ACTIVE_WINDOW` we
+    // sleep in the input wait for a whole idle frame and redraw only when
+    // `tick()` reports a change (a background result, a timer, a fading
+    // scrollbar), plus a heartbeat frame as a safety net.
     let mut last_input = std::time::Instant::now();
     let mut last_render: Option<std::time::Instant> = None;
+    let mut dirty = true;
     loop {
         let now = std::time::Instant::now();
         let active = now.duration_since(last_input) < ACTIVE_WINDOW;
-        let due = last_render.is_none_or(|t| now.duration_since(t) >= IDLE_FRAME);
-        if active || due {
+        if should_render(dirty, active, last_render, now) {
             with_synchronized_update(|| render_frame(terminal, tabs))?;
             last_render = Some(std::time::Instant::now());
+            dirty = false;
         }
 
-        let wait = if active { ACTIVE_FRAME } else { IDLE_FRAME };
+        let wait = if active {
+            ACTIVE_FRAME
+        } else {
+            App::IDLE_FRAME
+        };
         if let Some(event) = events.next_event(wait)? {
             last_input = std::time::Instant::now();
+            dirty = true;
             dispatch_event(tabs, event);
             // Drain a burst (e.g. mouse-wheel) so it applies in one frame.
             let mut drained = 0;
@@ -576,9 +579,29 @@ fn run_event_loop(
             break;
         }
 
-        tabs.active_app_mut().tick();
+        dirty |= tabs.active_app_mut().tick();
     }
     Ok(())
+}
+
+/// How long after the last input every frame is redrawn (~60 fps).
+const ACTIVE_WINDOW: Duration = Duration::from_millis(500);
+/// Input wait while active.
+const ACTIVE_FRAME: Duration = Duration::from_millis(16);
+/// Longest an idle screen goes without a redraw, as a safety net for state
+/// that changes without `tick()` reporting it.
+const IDLE_HEARTBEAT: Duration = Duration::from_secs(1);
+
+/// Whether the event loop should draw a frame now: always for the first frame,
+/// after input or a reported change, every frame while active, and at least
+/// once per `IDLE_HEARTBEAT`.
+fn should_render(
+    dirty: bool,
+    active: bool,
+    last_render: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    dirty || active || last_render.is_none_or(|t| now.duration_since(t) >= IDLE_HEARTBEAT)
 }
 
 /// Set by the SIGHUP/SIGTERM handler installed in `install_termination_handlers`.

@@ -863,6 +863,21 @@ fn redirect_stdin_to_tty_reports_missing_controlling_terminal() {
     assert!(err.to_string().contains("failed to open /dev/tty"));
 }
 
+#[test]
+fn should_render_skips_an_unchanged_idle_screen() {
+    let now = std::time::Instant::now();
+    let just_now = Some(now);
+    // Idle, nothing changed, rendered a moment ago: no frame.
+    assert!(!should_render(false, false, just_now, now));
+    // First frame, a change, or recent input: draw.
+    assert!(should_render(false, false, None, now));
+    assert!(should_render(true, false, just_now, now));
+    assert!(should_render(false, true, just_now, now));
+    // Heartbeat: an idle screen is still redrawn once per IDLE_HEARTBEAT.
+    let long_ago = Some(now - IDLE_HEARTBEAT);
+    assert!(should_render(false, false, long_ago, now));
+}
+
 #[cfg(unix)]
 #[test]
 fn detaching_a_dead_output_makes_later_writes_succeed() {

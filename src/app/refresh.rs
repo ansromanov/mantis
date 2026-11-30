@@ -20,26 +20,40 @@ impl App {
     /// How long a status message lingers before auto-expiring (3 seconds).
     const STATUS_TTL: Duration = Duration::from_secs(3);
 
+    /// How long the content scrollbar stays visible after the last scroll.
+    pub(crate) const SCROLLBAR_FADE: Duration = Duration::from_millis(2000);
+
+    /// Longest the event loop sleeps between ticks while idle.
+    pub const IDLE_FRAME: Duration = Duration::from_millis(100);
+
     /// Per-frame update. Refreshes the open file from its watcher, advances the
     /// debounced content search, and drives the tree/git refresh: when the root
     /// watcher is installed this is event-driven (reload only after the tree has
     /// been quiet for `TREE_RELOAD_DEBOUNCE`); otherwise it falls back to a
     /// periodic reload so the view never goes permanently stale.
-    pub fn tick(&mut self) {
+    ///
+    /// Returns `true` when something visible may have changed (a background
+    /// result arrived, a timer fired, or a time-based visual such as the
+    /// scrollbar fade is in progress), so the event loop can skip redrawing an
+    /// unchanged screen.
+    pub fn tick(&mut self) -> bool {
+        let mut changed = false;
         if let Some(picker) = &mut self.worktree_picker {
-            picker.poll_changed_counts();
+            changed |= picker.poll_changed_counts();
         }
-        self.drain_loads();
-        self.drain_diagnostics();
+        changed |= self.drain_loads();
+        changed |= self.drain_diagnostics();
         if let Some(latest) = self.update_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.new_version_available = Some(latest);
             self.update_rx = None;
+            changed = true;
         }
         if self.drain_config_watch() {
             self.config_dirty = true;
             self.config_dirty_at = Some(self.now());
         }
         let file_changed = self.drain_file_watch();
+        changed |= file_changed;
         if file_changed {
             if self.follow_mode {
                 if let Some(ref path) = self.current_file.clone() {
@@ -77,7 +91,7 @@ impl App {
         }
         if let Some(ref mut p) = self.command_palette {
             if let Some(ref mut s) = p.route_search {
-                s.maybe_refresh();
+                changed |= s.maybe_refresh();
             }
         }
         let (root_changed, follow_path) = self.drain_root_watch();
@@ -106,6 +120,7 @@ impl App {
             .is_some_and(|sm| sm.expired(Self::STATUS_TTL))
         {
             self.status_message = None;
+            changed = true;
         }
         if self.config_dirty {
             // Wait for the config file to go quiet before reloading so an atomic
@@ -117,6 +132,7 @@ impl App {
                 self.config_dirty = false;
                 self.config_dirty_at = None;
                 self.handle_config_change();
+                changed = true;
             }
         }
         if self.tree_dirty {
@@ -129,6 +145,7 @@ impl App {
                 self.tree_dirty = false;
                 self.tree_dirty_at = None;
                 self.reload_tree();
+                changed = true;
                 if self.follow_mode {
                     self.follow_latest_candidate();
                 }
@@ -136,7 +153,12 @@ impl App {
         } else if self.root_watcher.is_none() && self.last_refresh.elapsed().as_secs() >= 30 {
             // No watcher (install failed): fall back to a blind periodic reload.
             self.reload();
+            changed = true;
         }
+        // The scrollbar hides a while after the last scroll; keep frames coming
+        // until then so it disappears on time.
+        changed |= self.content_scrolled_at.elapsed() < Self::SCROLLBAR_FADE + Self::IDLE_FRAME;
+        changed
     }
 
     /// Opens the newest file observed by the root watcher when follow mode is
@@ -222,17 +244,18 @@ impl App {
 
     /// Drains all pending worker responses, applying those matching the most
     /// recent sequence numbers and discarding superseded results. Returns
-    /// `true` if a file/diff load was applied (so the caller knows to redraw).
+    /// `true` if any response arrived (a file, diff or git-status load may have
+    /// changed what is on screen, so the caller should redraw).
     pub(super) fn drain_loads(&mut self) -> bool {
         // Collect first so the immutable borrow of `self.loader` is released
         // before `apply_response` takes `&mut self`.
         let responses: Vec<LoadResponse> =
             std::iter::from_fn(|| self.loader.rx.try_recv().ok()).collect();
-        let mut applied = false;
+        let arrived = !responses.is_empty();
         for resp in responses {
-            applied |= self.apply_response(resp);
+            self.apply_response(resp);
         }
-        applied
+        arrived
     }
 
     /// Applies a single worker response, checking seq/root for staleness.
