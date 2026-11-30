@@ -146,3 +146,29 @@ fn fold_toggle_expands_a_jsonl_row_on_both_paths() {
         |app, path| assert!(app.line_count() > 1, "{path}: the row expanded"),
     );
 }
+
+#[test]
+fn toggling_a_setting_changes_and_saves_the_config_itself() {
+    let root = temp_tree();
+    let config_path = root.join("mantis.toml");
+    fs::write(&config_path, "").unwrap();
+    let mut app = App::new(
+        root.clone(),
+        Config::default(),
+        Some(config_path.clone()),
+        None,
+    )
+    .unwrap();
+    let before = app.config.content.line_numbers;
+    assert!(app.run_action("toggle_line_numbers"));
+    assert_eq!(
+        app.config.content.line_numbers, !before,
+        "the config is the setting"
+    );
+    let saved = fs::read_to_string(&config_path).unwrap();
+    assert!(
+        saved.contains("line_numbers"),
+        "the change is saved: {saved}"
+    );
+    fs::remove_dir_all(root).ok();
+}

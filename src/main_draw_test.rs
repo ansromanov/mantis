@@ -165,7 +165,7 @@ fn app_draw_with_history_and_git_info() {
         staged: 1,
         untracked: 2,
     });
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(dir.join("a.txt"));
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();

@@ -656,10 +656,13 @@ fn toggle_word_wrap_via_command_persists_to_config() {
 fn toggle_line_numbers_via_command_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    let initial = app.show_line_numbers;
+    let initial = app.config.content.line_numbers;
     app.command_palette = Some(palette_with_query("Toggle line numbers"));
     app.dispatch_command();
-    assert_eq!(app.show_line_numbers, !initial, "app field should toggle");
+    assert_eq!(
+        app.config.content.line_numbers, !initial,
+        "app field should toggle"
+    );
     assert_eq!(
         app.config.content.line_numbers, !initial,
         "config.content.line_numbers should persist the toggle"

@@ -209,14 +209,17 @@ impl App {
             }
         } else if pressed_in(&k.tree_expand, &key, scope) {
             self.activate_selected_and_focus();
-        } else if self.tree_independent_scroll && pressed_in(&k.content_page_up, &key, scope) {
+        } else if self.config.tree.independent_scroll && pressed_in(&k.content_page_up, &key, scope)
+        {
             let page = self.tree_page_size();
             self.tree_scroll = self.tree_scroll.saturating_sub(page);
-        } else if self.tree_independent_scroll && pressed_in(&k.content_page_down, &key, scope) {
+        } else if self.config.tree.independent_scroll
+            && pressed_in(&k.content_page_down, &key, scope)
+        {
             let page = self.tree_page_size();
             self.tree_scroll = (self.tree_scroll + page).min(self.tree_scroll_max());
         } else if pressed_in(&k.content_top, &key, scope) {
-            if self.tree_independent_scroll {
+            if self.config.tree.independent_scroll {
                 // Move only the viewport; leave the selection where it is.
                 self.tree_scroll = 0;
             } else if self.tree_selected != 0 {
@@ -225,7 +228,7 @@ impl App {
                 self.try_open_selected();
             }
         } else if pressed_in(&k.content_bottom, &key, scope) {
-            if self.tree_independent_scroll {
+            if self.config.tree.independent_scroll {
                 self.tree_scroll = self.tree_scroll_max();
             } else {
                 let last = self.nodes.len().saturating_sub(1);

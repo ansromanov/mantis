@@ -561,7 +561,7 @@ impl App {
         let row_inside = row >= ca.y && row < ca.y.saturating_add(ca.height);
         let right_cell = ca.x.saturating_add(ca.width.saturating_sub(1));
         let adjacent_border = ca.x.saturating_add(ca.width);
-        self.show_scrollbar
+        self.config.content.scrollbar
             && self.display_line_count() > ca.height as usize
             && row_inside
             && (column == right_cell || column == adjacent_border)

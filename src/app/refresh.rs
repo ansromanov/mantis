@@ -85,7 +85,7 @@ impl App {
                         }
                     }
                 }
-            } else if self.auto_watch {
+            } else if self.config.content.watch {
                 self.reload_content();
             }
         }
@@ -218,19 +218,11 @@ impl App {
         self.show_hidden = cfg.tree.show_hidden;
         self.ignore_gitignore = cfg.git.ignore_gitignore;
         self.tree_width = cfg.tree.width;
-        self.tree_independent_scroll = cfg.tree.independent_scroll;
         self.set_word_wrap(cfg.content.word_wrap);
         self.git_status_enabled = cfg.git.status;
         self.git_show_deleted = cfg.git.show_deleted;
         self.git_show_untracked = cfg.git.show_untracked;
         self.git_show_ignored = cfg.git.show_ignored;
-        self.show_scrollbar = cfg.content.scrollbar;
-        self.show_scroll_percentage = cfg.content.scroll_percentage;
-        self.show_line_numbers = cfg.content.line_numbers;
-        self.auto_watch = cfg.content.watch;
-        self.show_file_info = cfg.content.show_file_info;
-        self.indent_guides = cfg.tree.indent_guides;
-        self.icons_enabled = cfg.tree.icons;
         self.keys = cfg.keys.clone();
 
         let theme_name = cfg.theme.name.as_deref().unwrap_or("default").to_string();

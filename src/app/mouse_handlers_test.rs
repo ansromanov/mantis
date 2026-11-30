@@ -367,7 +367,7 @@ fn wheel_over_tree_scrolls_without_moving_cursor() {
         fs::write(root.join(format!("extra{i}.txt")), "").unwrap();
     }
     let mut app = app_for(&root);
-    assert!(!app.tree_independent_scroll); // default is false
+    assert!(!app.config.tree.independent_scroll); // default is false
     assert!(
         app.nodes.len() > 2,
         "temp_tree must have >2 nodes for this test; got {}",
@@ -984,7 +984,7 @@ fn scrollbar_border_drag_does_not_start_text_selection() {
         width: 40,
         height: 10,
     };
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
 
     app.handle_mouse(left_down_at(80, 5));
 

@@ -337,7 +337,7 @@ fn build_normal_lines(
         StatusSegment::Badges,
         P_INFO,
     ));
-    if app.auto_watch {
+    if app.config.content.watch {
         segs.push((
             Span::styled(" [watch]", badge),
             StatusSegment::Badges,
@@ -389,7 +389,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: scroll percentage --
-    if app.show_scroll_percentage && app.current_file.is_some() {
+    if app.config.content.scroll_percentage && app.current_file.is_some() {
         let max = app.content_scroll_max();
         if max > 0 {
             let at_end = app.content_scroll >= max;
@@ -463,7 +463,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: file encoding info --
-    if app.show_file_info {
+    if app.config.content.show_file_info {
         if let Some(ref enc) = app.file_encoding {
             let (label, style) = if let Some(ref le) = app.file_line_ending {
                 let s = if le == "mixed" { err_style } else { dim };

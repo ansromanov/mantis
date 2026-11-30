@@ -135,7 +135,7 @@ fn statusbar_ranges_follow_elision_at_narrow_widths() {
     app.current_syntax = Some("Rust".to_string());
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 4 }];
     app.file_encoding = Some("UTF-8".to_string());
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
 
     for width in [10, 20, 40, 80, 140] {
         let (line, ranges) = build_normal_line(&app, Style::default(), width);
@@ -374,7 +374,7 @@ fn content_focus_no_keybinding_hint() {
 #[test]
 fn scroll_percentage_shown() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -391,7 +391,7 @@ fn scroll_percentage_shown() {
 #[test]
 fn status_bar_labels_viewport_and_cursor_positions() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -412,7 +412,7 @@ fn status_bar_labels_viewport_and_cursor_positions() {
 #[test]
 fn scroll_percentage_no_file() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = None;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("%"));
@@ -421,7 +421,7 @@ fn scroll_percentage_no_file() {
 #[test]
 fn scroll_percentage_labels_the_end_as_bottom() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -592,7 +592,7 @@ fn git_info_str_behind_only() {
 #[test]
 fn watch_badge_shown_when_active() {
     let mut app = make_app();
-    app.auto_watch = true;
+    app.config.content.watch = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[watch]"));
 }
@@ -607,7 +607,7 @@ fn watch_badge_hidden_when_inactive() {
 #[test]
 fn file_info_shows_encoding_and_line_ending() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
@@ -617,7 +617,7 @@ fn file_info_shows_encoding_and_line_ending() {
 #[test]
 fn file_info_shows_encoding_without_line_ending() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("ASCII".to_string());
     app.file_line_ending = None;
     let text = render_bar_width(&app, 120);
@@ -628,7 +628,7 @@ fn file_info_shows_encoding_without_line_ending() {
 #[test]
 fn file_info_hidden_when_toggled_off() {
     let mut app = make_app();
-    app.show_file_info = false;
+    app.config.content.show_file_info = false;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
@@ -638,7 +638,7 @@ fn file_info_hidden_when_toggled_off() {
 #[test]
 fn file_info_mixed_endings_shown() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("mixed".to_string());
     let text = render_bar_width(&app, 120);
@@ -918,7 +918,7 @@ fn bar_never_overflows_various_widths() {
     let mut app = make_app();
     app.show_hidden = true;
     app.git_mode = true;
-    app.auto_watch = true;
+    app.config.content.watch = true;
     app.walk_errors = 2;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),

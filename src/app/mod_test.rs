@@ -2544,11 +2544,11 @@ fn normal_key_reload_does_not_crash() {
 fn normal_key_toggle_watch_flips_auto_watch() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(!app.auto_watch);
+    assert!(!app.config.content.watch);
     app.handle_key(KeyEvent::new(KeyCode::Char('W'), KeyModifiers::SHIFT));
-    assert!(app.auto_watch);
+    assert!(app.config.content.watch);
     app.handle_key(KeyEvent::new(KeyCode::Char('W'), KeyModifiers::SHIFT));
-    assert!(!app.auto_watch);
+    assert!(!app.config.content.watch);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2687,7 +2687,7 @@ fn tree_independent_scroll_page_keys_move_viewport_not_cursor() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    app.tree_independent_scroll = true;
+    app.config.tree.independent_scroll = true;
     // Small viewport so the 4 top-level nodes overflow it.
     app.geo.tree_area = Rect {
         x: 0,
@@ -2714,7 +2714,7 @@ fn tree_independent_scroll_home_end_move_viewport_only() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    app.tree_independent_scroll = true;
+    app.config.tree.independent_scroll = true;
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -2740,7 +2740,7 @@ fn tree_independent_scroll_disabled_ignores_page_keys() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    assert!(!app.tree_independent_scroll); // default
+    assert!(!app.config.tree.independent_scroll); // default
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -2761,7 +2761,7 @@ fn tree_independent_scroll_up_down_still_move_cursor_and_follow() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    app.tree_independent_scroll = true;
+    app.config.tree.independent_scroll = true;
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -2797,7 +2797,7 @@ fn tree_independent_scroll_reveal_keeps_selection_in_viewport() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    app.tree_independent_scroll = true;
+    app.config.tree.independent_scroll = true;
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -2938,12 +2938,12 @@ fn content_key_toggle_line_numbers_toggles() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    assert!(app.show_line_numbers);
+    assert!(app.config.content.line_numbers);
     app.keys.toggle_line_numbers = global_char_binding('L');
     app.handle_key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
-    assert!(!app.show_line_numbers);
+    assert!(!app.config.content.line_numbers);
     app.handle_key(KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT));
-    assert!(app.show_line_numbers);
+    assert!(app.config.content.line_numbers);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3268,7 +3268,7 @@ fn mouse_content_click_on_scrollbar_sets_drag() {
         width: 15,
         height: 10,
     };
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
     // Click on the last column of the content area (scrollbar)
     app.handle_mouse(click(5 + 14, 6));
     assert!(app.scrollbar_drag);
@@ -3286,7 +3286,7 @@ fn mouse_scrollbar_drag_updates_scroll() {
         width: 15,
         height: 10,
     };
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
     app.scrollbar_drag = true;
     app.handle_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), 5 + 14, 8));
     // drag should mark content as scrolled
@@ -4713,7 +4713,7 @@ fn set_scroll_from_mouse_y_track_range_zero() {
         width: 50,
         height: 10,
     };
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
     // Click on the scrollbar column to trigger set_scroll_from_mouse_y
     // But display_line_count (2) < height (10), so set_scroll_from_mouse_y returns early.
     let before = app.content_scroll;
@@ -4735,7 +4735,7 @@ fn icons_enabled_true_when_config_says_so() {
         ..Config::default()
     };
     let app = App::new(root.to_path_buf(), cfg, None, None).unwrap();
-    assert!(app.icons_enabled);
+    assert!(app.config.tree.icons);
     fs::remove_dir_all(&root).ok();
 }
 

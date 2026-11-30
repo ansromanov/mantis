@@ -500,7 +500,10 @@ fn tree_end_then_home_keeps_selection_in_view() {
     }
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    assert!(!app.tree_independent_scroll, "default mode under test");
+    assert!(
+        !app.config.tree.independent_scroll,
+        "default mode under test"
+    );
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -818,11 +821,14 @@ fn toggle_line_numbers_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    let initial = app.show_line_numbers;
+    let initial = app.config.content.line_numbers;
     // toggle_line_numbers ships unbound (palette-only); bind a key.
     app.keys.toggle_line_numbers = crate::config::bind(&["L"]);
     app.handle_key(key(KeyCode::Char('L')));
-    assert_eq!(app.show_line_numbers, !initial, "app field should toggle");
+    assert_eq!(
+        app.config.content.line_numbers, !initial,
+        "app field should toggle"
+    );
     assert_eq!(
         app.config.content.line_numbers, !initial,
         "config.content.line_numbers should persist the toggle"

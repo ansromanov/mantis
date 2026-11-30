@@ -361,7 +361,10 @@ fn tree_filter_jump_scrolls_match_into_view() {
     }
     fs::write(root.join("zzz_target.txt"), "").unwrap();
     let mut app = app_for(&root);
-    assert!(!app.tree_independent_scroll, "default mode under test");
+    assert!(
+        !app.config.tree.independent_scroll,
+        "default mode under test"
+    );
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,

@@ -38,17 +38,15 @@ fn tick_debounce_clears_dirty_after_quiet_period() {
 
 #[test]
 fn config_reload_applies_icons_default_when_no_plugin_owns_icon_map() {
-    let mut app = App {
-        icons_enabled: true,
-        ..create_base_app()
-    };
-    // No plugin_contributions entry with has_icon_map: icons_enabled came
-    // from somewhere else (or stale state), so the config default should win.
+    let mut app = create_base_app();
+    app.config.tree.icons = true;
+    // No plugin owns the icon map, so the reloaded config's default wins over
+    // the value set before the reload.
     let cfg = crate::config::Config::default();
     app.apply_reloaded_config(cfg);
 
     assert!(
-        !app.icons_enabled,
+        !app.config.tree.icons,
         "reload must apply cfg.tree.icons default when no plugin owns the icon map"
     );
 }
@@ -74,7 +72,6 @@ fn create_base_app() -> App {
         expanded: HashSet::new(),
         tree_selected: 0,
         tree_scroll: 0,
-        tree_independent_scroll: false,
         content: Vec::new(),
         highlighted: Vec::new(),
         virtual_file: None,
@@ -151,19 +148,12 @@ fn create_base_app() -> App {
         revision_picker: None,
         worktree_picker: None,
         bug_report: None,
-        show_scrollbar: false,
-        show_scroll_percentage: false,
-        show_line_numbers: false,
         show_blame: false,
         blame_before_commit: false,
         show_about: false,
         show_welcome: false,
         walk_errors: 0,
         config_error: None,
-        auto_watch: false,
-        show_file_info: false,
-        indent_guides: false,
-        icons_enabled: false,
         keys: crate::config::Keymap::default(),
         config: Config::default(),
         config_baseline: Config::default(),
@@ -287,9 +277,9 @@ show_file_info = true
     assert!(app.show_hidden);
     assert_eq!(app.tree_width, 42);
     assert!(app.word_wrap);
-    assert!(!app.show_line_numbers);
-    assert!(!app.show_scrollbar);
-    assert!(app.auto_watch);
+    assert!(!app.config.content.line_numbers);
+    assert!(!app.config.content.scrollbar);
+    assert!(app.config.content.watch);
 
     // Status message should indicate config is reloaded
     let status = app.status_message.as_ref().expect("status message");
