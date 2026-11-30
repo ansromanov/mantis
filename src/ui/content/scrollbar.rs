@@ -22,7 +22,7 @@ use ratatui::{
 
 use crate::app::App;
 
-const SCROLLBAR_FADE: Duration = Duration::from_millis(2000);
+pub(crate) const SCROLLBAR_FADE: Duration = crate::app::App::SCROLLBAR_FADE;
 
 /// Draws the transient scrollbar thumb on the content pane's right border.
 pub(crate) fn draw_content_scrollbar(

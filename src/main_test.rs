@@ -855,3 +855,18 @@ fn csv_table_module_accessible() {
     let path = Path::new("data.csv");
     assert!(csv_table::is_csv_file(path));
 }
+
+#[test]
+fn should_render_skips_an_unchanged_idle_screen() {
+    let now = std::time::Instant::now();
+    let just_now = Some(now);
+    // Idle, nothing changed, rendered a moment ago: no frame.
+    assert!(!should_render(false, false, just_now, now));
+    // First frame, a change, or recent input: draw.
+    assert!(should_render(false, false, None, now));
+    assert!(should_render(true, false, just_now, now));
+    assert!(should_render(false, true, just_now, now));
+    // Heartbeat: an idle screen is still redrawn once per IDLE_HEARTBEAT.
+    let long_ago = Some(now - IDLE_HEARTBEAT);
+    assert!(should_render(false, false, long_ago, now));
+}

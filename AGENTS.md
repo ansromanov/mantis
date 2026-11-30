@@ -27,7 +27,9 @@ Single crate: library in `src/lib.rs`, binary in `src/main.rs`.
 Conventions worth knowing:
 
 1. **Sync event loop.** `crossterm` poll with a 16 ms timeout; no async runtime.
-   The loop redraws at full rate only while input is recent and throttles when idle.
+   The loop redraws at full rate only while input is recent; when idle it redraws only
+   when `App::tick()` returns `true` (plus a 1 s heartbeat). Anything that changes the
+   screen without input must make `tick()` report it.
 2. **Overlay chain.** Key, mouse and draw dispatch all walk the same ordered list of
    overlays before falling through to tree/content. Keep the three in the same order.
 3. **Fuzzy-filterable pickers** share a shape (query, items, filtered+scored, selected).

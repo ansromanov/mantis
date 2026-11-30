@@ -117,16 +117,16 @@ impl WorktreePicker {
     }
 
     /// Applies any completed background changed-file count scan.
-    pub(crate) fn poll_changed_counts(&mut self) {
+    pub(crate) fn poll_changed_counts(&mut self) -> bool {
         let Some(rx) = &self.changed_rx else {
-            return;
+            return false;
         };
         let updates = match rx.try_recv() {
             Ok(updates) => updates,
-            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Empty) => return false,
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.changed_rx = None;
-                return;
+                return false;
             }
         };
         self.changed_rx = None;
@@ -150,6 +150,7 @@ impl WorktreePicker {
                 },
             );
         self.refresh();
+        true
     }
 
     fn refresh(&mut self) {

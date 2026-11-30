@@ -242,13 +242,16 @@ impl SearchState {
 
     /// If a debounced content refresh is pending and 100ms have elapsed since
     /// the last keystroke, run it now. Called from every frame tick.
-    pub fn maybe_refresh(&mut self) {
+    /// Runs a debounced refresh once it is due. Returns `true` when it ran.
+    pub fn maybe_refresh(&mut self) -> bool {
         if let Some(t) = self.pending_refresh {
             if t.elapsed() >= std::time::Duration::from_millis(100) {
                 self.pending_refresh = None;
                 self.refresh();
+                return true;
             }
         }
+        false
     }
 
     /// Force an immediate refresh, bypassing any debounce.
