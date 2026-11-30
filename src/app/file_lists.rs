@@ -265,9 +265,6 @@ impl App {
         self.invalidate_pending_load();
         self.in_file_search = None;
         self.reset_content_view();
-        self.clear_fold_state();
-        self.file_encoding = None;
-        self.file_line_ending = None;
         self.set_content_scroll(0);
         self.content_hscroll = 0;
         self.active_line = 0;
