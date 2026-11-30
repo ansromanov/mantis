@@ -199,9 +199,7 @@ impl App {
                             self.toggle_git_mode();
                             return;
                         } else if text.contains("diff:") {
-                            self.diff_mode = self.diff_mode.next();
-                            self.config.git.diff.mode = self.diff_mode;
-                            self.save_config();
+                            self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                             if let Some(path) = self.current_file.clone() {
                                 self.show_working_tree_diff(&path);
                             }
@@ -275,9 +273,7 @@ impl App {
                         self.content_hscroll = 0;
                         self.clamp_content_scroll();
                     } else {
-                        self.diff_mode = self.diff_mode.next();
-                        self.config.git.diff.mode = self.diff_mode;
-                        self.save_config();
+                        self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                         if let Some(path) = self.current_file.clone() {
                             self.show_working_tree_diff(&path);
                         }

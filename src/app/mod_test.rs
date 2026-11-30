@@ -1122,9 +1122,9 @@ fn normal_key_help_toggles() {
 fn normal_key_toggle_hidden_reloads() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    let before = app.show_hidden;
+    let before = app.config.tree.show_hidden;
     app.handle_key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::empty()));
-    assert_ne!(app.show_hidden, before);
+    assert_ne!(app.config.tree.show_hidden, before);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3000,10 +3000,10 @@ fn dispatch_command_toggle_hidden_toggles_and_reloads() {
             p.push(c);
         }
     }
-    let before = app.show_hidden;
+    let before = app.config.tree.show_hidden;
     app.dispatch_command();
     assert!(app.command_palette.is_none());
-    assert_ne!(app.show_hidden, before);
+    assert_ne!(app.config.tree.show_hidden, before);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4816,14 +4816,18 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     app.handle_key(ctrl_d());
     app.pump_loads();
     assert!(app.is_diff, "git mode should show a diff");
-    assert_eq!(app.diff_mode, DiffMode::All, "default mode should be All");
+    assert_eq!(
+        app.config.git.diff.mode,
+        DiffMode::All,
+        "default mode should be All"
+    );
 
     app.focus = Focus::Content;
 
     // First s: All → Staged
     app.handle_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::empty()));
     app.pump_loads();
-    assert_eq!(app.diff_mode, DiffMode::Staged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Staged);
     assert!(
         app.is_diff,
         "content pane must still show a diff after mode switch"
@@ -4840,7 +4844,7 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     // Second s: Staged → Unstaged
     app.handle_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::empty()));
     app.pump_loads();
-    assert_eq!(app.diff_mode, DiffMode::Unstaged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     assert!(
         app.content_title
             .as_deref()
@@ -4853,7 +4857,7 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     // Third s: Unstaged → All (full cycle)
     app.handle_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::empty()));
     app.pump_loads();
-    assert_eq!(app.diff_mode, DiffMode::All);
+    assert_eq!(app.config.git.diff.mode, DiffMode::All);
     assert!(
         app.content_title.as_deref().unwrap_or("").contains("[all]"),
         "title should reflect all mode, was: {:?}",
@@ -4873,7 +4877,11 @@ fn s_key_outside_diff_view_is_noop() {
 
     // S should not change anything outside a diff view.
     app.handle_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::SHIFT));
-    assert_eq!(app.diff_mode, DiffMode::All, "mode unchanged outside diff");
+    assert_eq!(
+        app.config.git.diff.mode,
+        DiffMode::All,
+        "mode unchanged outside diff"
+    );
     assert!(!app.is_diff);
     fs::remove_dir_all(&root).ok();
 }
