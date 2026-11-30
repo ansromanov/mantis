@@ -13,12 +13,6 @@ pub fn is_close(key: &KeyEvent) -> bool {
     key.code == KeyCode::Esc
 }
 
-/// Modal-only. Activates the selected item (Enter).
-#[allow(dead_code)]
-pub fn is_activate(key: &KeyEvent) -> bool {
-    key.code == KeyCode::Enter
-}
-
 /// Modal list pagination: page up (PageUp).
 pub fn is_page_up(key: &KeyEvent) -> bool {
     key.code == KeyCode::PageUp
@@ -42,12 +36,6 @@ pub fn is_prev_match(key: &KeyEvent) -> bool {
 /// In-file search navigation: next match (Down, n, Tab).
 pub fn is_next_match(key: &KeyEvent) -> bool {
     matches!(key.code, KeyCode::Down | KeyCode::Char('n') | KeyCode::Tab)
-}
-
-/// Modal-only. Deletes character or closes on empty (Backspace).
-#[allow(dead_code)]
-pub fn is_delete_char(key: &KeyEvent) -> bool {
-    key.code == KeyCode::Backspace
 }
 
 /// Modal overlay toggle (Tab for search: file/content mode toggle).

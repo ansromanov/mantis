@@ -10,7 +10,7 @@
 /// restoring whatever the terminal's mode was before mantis started (that
 /// requires a synchronous DECRQM query/response round-trip). If the ambient
 /// terminal had it disabled, exiting mantis will leave it enabled.
-pub(crate) fn set_alternate_scroll(enabled: bool) {
+pub fn set_alternate_scroll(enabled: bool) {
     use std::io::Write;
     let sequence = if enabled {
         "\x1b[?1007h"
@@ -27,7 +27,7 @@ pub(crate) fn set_alternate_scroll(enabled: bool) {
 /// and idempotent — each operation is silently ignored on error so this can be
 /// called from a panic hook or from regular teardown.
 #[cfg_attr(not(unix), allow(unused_imports))]
-pub(crate) fn restore_terminal() {
+pub fn restore_terminal() {
     use std::io;
 
     use crossterm::cursor::Show;

@@ -31,8 +31,7 @@ mod types;
 pub(crate) mod validate;
 
 // Used by test helpers across modules to inject bindings.
-#[cfg_attr(not(test), allow(unused_imports))]
-pub(crate) use keymap::bind;
+pub use keymap::bind;
 pub use keymap::{pressed, pressed_in, BindingScope, Keymap};
 #[allow(unused_imports)]
 pub use types::UiConfig;
