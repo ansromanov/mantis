@@ -4095,7 +4095,7 @@ fn dispatch_command_toggle_help_toggles() {
 fn dispatch_command_open_file_search_creates_search() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    setup_command(&mut app, "search_files");
+    setup_command(&mut app, "find_files");
     assert!(app.palette_search().is_none());
     app.dispatch_command();
     // The palette re-opens straight into its file-search route.
@@ -4110,7 +4110,7 @@ fn dispatch_command_open_file_search_with_keep_query() {
     let mut app = app_for(&root);
     app.config.search.keep_query = true;
     app.last_search_query = "test".to_string();
-    setup_command(&mut app, "search_files");
+    setup_command(&mut app, "find_files");
     app.dispatch_command();
     assert!(app.palette_search().is_some());
     assert_eq!(app.palette_search().unwrap().query, "test");

@@ -377,7 +377,7 @@ fn open_file_search_command_scoped_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git_mode = true;
-    app.command_palette = Some(palette_with_query("Open file search"));
+    app.command_palette = Some(palette_with_query("Find files"));
     app.dispatch_command();
     assert!(
         app.palette_search().unwrap().scoped,
@@ -390,7 +390,7 @@ fn open_file_search_command_scoped_in_git_mode() {
 fn open_file_search_command_not_scoped_outside_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Open file search"));
+    app.command_palette = Some(palette_with_query("Find files"));
     app.dispatch_command();
     assert!(
         !app.palette_search().unwrap().scoped,

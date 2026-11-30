@@ -18,8 +18,12 @@ mod normal;
 mod overlay;
 mod palette;
 mod pickers;
+mod run_action;
 mod tree_filter;
 
+#[cfg(test)]
+#[path = "action_parity_test.rs"]
+mod action_parity_tests;
 #[cfg(test)]
 #[path = "editor_test.rs"]
 mod editor_tests;
