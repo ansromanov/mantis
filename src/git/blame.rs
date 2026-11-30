@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::core::git_cmd;
@@ -14,7 +14,10 @@ const BLAME_CACHE_CAPACITY: usize = 16;
 
 struct CachedBlame {
     mtime: SystemTime,
-    lines: Vec<BlameLine>,
+    /// Shared so callers (the renderer asks every frame) get a cheap clone.
+    /// Empty when `git blame` failed, so a failure is not retried until the
+    /// file changes.
+    lines: Arc<[BlameLine]>,
 }
 
 /// Bounded LRU cache for blame results. Evicts the least-recently-used entry
@@ -75,19 +78,20 @@ fn blame_cache() -> &'static Mutex<BlameCache> {
 }
 
 /// Returns per-line git blame annotations for `file` in the repository at
-/// `repo_dir`. Returns an empty `Vec` if the file is untracked, not in a git
-/// repo, or git is unavailable.
-pub fn file_blame(repo_dir: &Path, file: &Path) -> Vec<BlameLine> {
+/// `repo_dir`. Empty if the file is untracked, not in a git repo, or git is
+/// unavailable. Results, failures included, are cached per file mtime and
+/// shared, so calling this on every frame costs one `stat`.
+pub fn file_blame(repo_dir: &Path, file: &Path) -> Arc<[BlameLine]> {
     let mtime = match std::fs::metadata(file).and_then(|m| m.modified()) {
         Ok(t) => t,
-        Err(_) => return Vec::new(),
+        Err(_) => return Arc::from([]),
     };
 
     {
         let mut guard = blame_cache().lock().unwrap_or_else(|p| p.into_inner());
         if let Some(cached) = guard.get(file) {
             if cached.mtime == mtime {
-                return cached.lines.clone();
+                return Arc::clone(&cached.lines);
             }
         }
     }
@@ -99,13 +103,12 @@ pub fn file_blame(repo_dir: &Path, file: &Path) -> Vec<BlameLine> {
         .arg(file)
         .output();
 
-    let output = match output {
-        Ok(o) if o.status.success() => o,
-        _ => return Vec::new(),
+    let lines: Arc<[BlameLine]> = match output {
+        Ok(o) if o.status.success() => {
+            parse_blame_porcelain(&String::from_utf8_lossy(&o.stdout)).into()
+        }
+        _ => Arc::from([]),
     };
-
-    let text = String::from_utf8_lossy(&output.stdout);
-    let lines = parse_blame_porcelain(&text);
 
     {
         let mut guard = blame_cache().lock().unwrap_or_else(|p| p.into_inner());
@@ -113,7 +116,7 @@ pub fn file_blame(repo_dir: &Path, file: &Path) -> Vec<BlameLine> {
             file.to_path_buf(),
             CachedBlame {
                 mtime,
-                lines: lines.clone(),
+                lines: Arc::clone(&lines),
             },
         );
     }

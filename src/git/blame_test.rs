@@ -137,7 +137,7 @@ fn blame_cache_evicts_oldest_when_full() {
             p.clone(),
             CachedBlame {
                 mtime: SystemTime::UNIX_EPOCH + Duration::from_secs(i as u64),
-                lines: Vec::new(),
+                lines: std::sync::Arc::from([]),
             },
         );
     }
@@ -171,21 +171,21 @@ fn blame_cache_re_get_promotes_entry() {
         a.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH,
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
     cache.insert(
         b.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH + Duration::from_secs(1),
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
     cache.insert(
         c.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH + Duration::from_secs(2),
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
 
@@ -209,14 +209,14 @@ fn blame_cache_update_promotes_entry() {
         a.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH,
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
     cache.insert(
         b.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH + Duration::from_secs(1),
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
 
@@ -225,11 +225,37 @@ fn blame_cache_update_promotes_entry() {
         a.clone(),
         CachedBlame {
             mtime: SystemTime::UNIX_EPOCH + Duration::from_secs(10),
-            lines: Vec::new(),
+            lines: std::sync::Arc::from([]),
         },
     );
 
     // 'a' should be promoted to the back (most recent).
     assert_eq!(cache.order[0], b);
     assert_eq!(cache.order[1], a);
+}
+
+#[test]
+fn file_blame_caches_a_failure_so_git_is_not_rerun_every_frame() {
+    // Not a git repository: `git blame` fails. The failure must be cached for
+    // this mtime, otherwise drawing with blame on spawns git on every frame.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("untracked.txt");
+    std::fs::write(&file, "hello\n").unwrap();
+    assert!(file_blame(dir.path(), &file).is_empty());
+    let guard = blame_cache().lock().unwrap_or_else(|p| p.into_inner());
+    let cached = guard.map.get(&file).expect("a failed blame is remembered");
+    assert!(cached.lines.is_empty());
+}
+
+#[test]
+fn file_blame_hands_out_the_cached_lines_without_copying() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shared.txt");
+    std::fs::write(&file, "x\n").unwrap();
+    let a = file_blame(dir.path(), &file);
+    let b = file_blame(dir.path(), &file);
+    assert!(
+        std::sync::Arc::ptr_eq(&a, &b),
+        "repeat calls share one allocation"
+    );
 }
