@@ -24,53 +24,10 @@ use crossterm::{
 };
 use ratatui::{backend::Backend, backend::CrosstermBackend, Terminal};
 
-use crate::app::App;
-use crate::session::WorkspaceState;
-use crate::workspace::Tabs;
-
-mod actions;
-mod ansi;
-mod app;
-mod code_intel;
-mod command_palette;
-mod command_usage;
-mod config;
-mod csv_table;
-mod diagnostics;
-mod diff;
-mod event_source;
-mod file;
-mod fold;
-#[allow(dead_code)] // detectors are used via the lib; the bin only needs the loader's subset
-mod fold_detectors;
-mod git;
-mod graphics;
-mod highlight;
-mod icons;
-mod json_path;
-#[allow(dead_code)]
-mod json_query;
-mod jsonl;
-mod k8s_facts;
-mod lint;
-mod list_picker;
-mod markdown;
-mod pager;
-mod release_info;
-mod scroll;
-mod search;
-mod secret_mask;
-mod selection;
-mod session;
-mod sys_info;
-mod text_width;
-mod theme;
-mod tree;
-mod ui;
-mod update;
-mod virtual_file;
-mod workspace;
-mod yaml_fold;
+use mantis::app::App;
+use mantis::session::WorkspaceState;
+use mantis::workspace::Tabs;
+use mantis::{config, event_source, pager, ui};
 
 // ---------------------------------------------------------------------------
 // CLI definition
@@ -357,7 +314,7 @@ fn main() -> anyhow::Result<()> {
         return print_man_page();
     }
     if cli.update {
-        return crate::update::run_self_update();
+        return mantis::update::run_self_update();
     }
 
     let stdin_piped = pager::is_piped_stdin();
@@ -396,7 +353,7 @@ fn load_restorable_workspace() -> Option<WorkspaceState> {
     if !cfg.tabs.restore_on_launch {
         return None;
     }
-    crate::session::load_workspace()
+    mantis::session::load_workspace()
 }
 
 /// What the content pane should show right after startup: nothing (default),
@@ -422,7 +379,7 @@ struct TerminalGuard;
 
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
-        crate::app::restore_terminal();
+        mantis::app::restore_terminal();
     }
 }
 
@@ -453,14 +410,14 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
 
     install_termination_handlers();
     enable_raw_mode()?;
-    crate::theme::detect_terminal_background();
+    mantis::theme::detect_terminal_background();
     // Probe Kitty graphics support before the alternate screen is entered, same
     // as the background query above; the terminal replies land on stdin.
-    crate::graphics::detect::detect();
+    mantis::graphics::detect::detect();
     let _guard = TerminalGuard;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
-    crate::app::set_alternate_scroll(false);
+    mantis::app::set_alternate_scroll(false);
 
     // Enable kitty keyboard protocol on terminals that support it.
     let keyboard_enhanced = event_source::push_keyboard_enhancement_flags().unwrap_or(false);
@@ -473,7 +430,7 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
     // abort in release builds) restores the terminal to a usable state.
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        crate::app::restore_terminal();
+        mantis::app::restore_terminal();
         prev(info);
     }));
 
@@ -529,7 +486,7 @@ fn run_app(
     let mut tabs = Tabs::new(apps, active);
 
     // Show the first-run welcome overlay (once ever) on the starting tab.
-    if !crate::session::is_welcome_shown() {
+    if !mantis::session::is_welcome_shown() {
         tabs.active_app_mut().show_welcome = true;
     }
 
@@ -688,12 +645,12 @@ fn render_frame(terminal: &mut Terminal<impl AppBackend>, tabs: &mut Tabs) -> an
         tabs.active_app_mut().needs_clear = false;
         // A full clear wipes any inline image too; drop our record of it so the
         // overlay re-transmits on the next frame instead of only re-placing.
-        crate::graphics::clear_all(&mut io::stdout());
+        mantis::graphics::clear_all(&mut io::stdout());
     }
     terminal.draw(|f| ui::draw_workspace(f, tabs))?;
     // Inline images are written straight to the terminal on top of the region
     // the content pane reserved for them, after ratatui has painted the frame.
-    crate::graphics::render_overlay(tabs.active_app_mut(), &mut io::stdout());
+    mantis::graphics::render_overlay(tabs.active_app_mut(), &mut io::stdout());
     Ok(())
 }
 

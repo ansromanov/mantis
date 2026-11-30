@@ -48,7 +48,6 @@ impl ThemeConfig {
     /// won't do: its fields are all `None`, which TOML omits. The explicit
     /// struct literal means adding a field forces updating this, so the
     /// validation schema can't silently drift out of sync.
-    #[allow(dead_code)]
     pub(crate) fn schema() -> Self {
         ThemeConfig {
             name: Some(String::new()),

@@ -82,7 +82,6 @@ pub struct Commit {
 /// Per-line git blame annotation.
 #[derive(Clone, Debug)]
 pub struct BlameLine {
-    #[allow(dead_code)]
     pub commit_hash: String,
     pub short_hash: String,
     pub author: String,

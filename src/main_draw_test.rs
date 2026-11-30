@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 
-use crate::app::App;
-use crate::config::{bind, Config, Keymap};
-use crate::ui;
+use mantis::app::App;
+use mantis::config::{bind, Config, Keymap};
+use mantis::ui;
 
 fn temp_dir() -> PathBuf {
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -39,7 +39,7 @@ fn app_draw_content_focus_does_not_panic() {
     fs::write(&file_path, "hello\nworld\nline3\n").unwrap();
     let mut app = app_for(&dir);
     app.open_file(&file_path);
-    app.focus = crate::app::Focus::Content;
+    app.focus = mantis::app::Focus::Content;
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
@@ -98,11 +98,15 @@ fn app_draw_with_search_open() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
-    app.focus = crate::app::Focus::Content;
+    app.focus = mantis::app::Focus::Content;
     app.current_file = None;
     // ctrl+f opens the full-text content search overlay.
     app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
-    assert!(app.palette_search().is_some());
+    assert!(app
+        .command_palette
+        .as_ref()
+        .and_then(|p| p.route_search.as_ref())
+        .is_some());
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
@@ -153,8 +157,8 @@ fn app_draw_with_history_and_git_info() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
-    app.git_info = Some(crate::git::GitRepoInfo {
-        head: crate::git::GitHead::Branch("main".into()),
+    app.git_info = Some(mantis::git::GitRepoInfo {
+        head: mantis::git::GitHead::Branch("main".into()),
         ahead: 2,
         behind: 1,
         total_changed: 3,
@@ -176,7 +180,7 @@ fn app_draw_with_in_file_search() {
     fs::write(&file_path, "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
     app.open_file(&file_path);
-    app.focus = crate::app::Focus::Content;
+    app.focus = mantis::app::Focus::Content;
     // search_files is `/`: with content focused and a file open it becomes
     // the in-file search bar.
     app.handle_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));

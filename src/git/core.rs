@@ -309,7 +309,6 @@ fn parse_repo_info(text: &str) -> GitRepoInfo {
 ///
 /// Uses `git status --porcelain -z` so paths are never C-quoted (safe for
 /// non-ASCII, spaces, quotes, and control characters).
-#[allow(dead_code)]
 pub fn repo_status(
     dir: &Path,
     include_untracked: bool,

@@ -607,7 +607,7 @@ pub(crate) fn apply_macos_defaults(map: &mut Keymap) {
 
 /// Build a list of bindings from string specs. Panics on an invalid spec, so
 /// it must only be used for the hardcoded defaults above.
-pub(crate) fn bind(specs: &[&str]) -> Vec<KeyBinding> {
+pub fn bind(specs: &[&str]) -> Vec<KeyBinding> {
     specs
         .iter()
         .map(|s| parse_binding(s).expect("invalid default key binding"))
