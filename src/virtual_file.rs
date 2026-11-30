@@ -69,6 +69,8 @@ impl VirtualFile {
     ///
     /// Returns `None` if the file cannot be opened, is empty, is binary, or
     /// is not valid UTF-8.
+    // SAFETY: the file is opened read-only here; a truncation by another process can still raise SIGBUS, which this module accepts for large files.
+    #[allow(unsafe_code)]
     pub fn open(path: &Path) -> Option<Self> {
         let mut file = File::open(path).ok()?;
         let metadata = file.metadata().ok()?;
@@ -140,6 +142,8 @@ impl VirtualFile {
     /// Check if the file grew on disk, and if so, extend the index for the appended range only.
     /// Returns `Some(true)` if the file grew or stayed same, and `Some(false)` if the file was
     /// truncated (requires full reload). Returns `None` if an error occurs.
+    // SAFETY: the file is opened read-only here; a truncation by another process can still raise SIGBUS, which this module accepts for large files.
+    #[allow(unsafe_code)]
     pub fn update_growth(&mut self, path: &Path) -> Option<bool> {
         let old_len = self.data.as_bytes().len();
         let file = File::open(path).ok()?;

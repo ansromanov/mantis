@@ -52,6 +52,8 @@ fn env_hint_from(
     })
 }
 
+// SAFETY: plain libc calls on a descriptor this code owns, with pointers to live local buffers.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn query_terminal() -> bool {
     use std::io::{IsTerminal, Write};

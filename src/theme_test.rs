@@ -298,6 +298,8 @@ static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 /// duration of `f`, then restores the original value and removes the temp dir.
 /// On Windows this is APPDATA; everywhere else it is XDG_CONFIG_HOME.
 /// Serialised by `CONFIG_HOME_ENV_LOCK`.
+// SAFETY: test-only environment change; tests that touch this variable hold a lock or run in their own process.
+#[allow(unsafe_code)]
 fn with_isolated_config_home<F: FnOnce(&std::path::Path)>(f: F) {
     let _guard: MutexGuard<()> = crate::config::CONFIG_HOME_ENV_LOCK
         .lock()
