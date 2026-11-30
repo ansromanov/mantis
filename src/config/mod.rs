@@ -418,17 +418,7 @@ pub(crate) static CONFIG_HOME_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex:
 /// The per-user mantis config directory (`$XDG_CONFIG_HOME/mantis`, `~/.config/mantis`
 /// or `%APPDATA%\mantis`), without creating it.
 pub fn config_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("mantis"))
-    }
-    #[cfg(not(windows))]
-    {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|base| base.join("mantis"))
-    }
+    crate::user_dirs::config_base().map(|base| base.join("mantis"))
 }
 
 /// One-time migration from the legacy `tree-viewer` config directory to `mantis`.
@@ -467,17 +457,7 @@ fn migrate_legacy_dir(old: &Path, new: &Path) {
 /// Returns the legacy config directory path (`tree-viewer`). Used only for
 /// one-time migration.
 fn legacy_config_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("tree-viewer"))
-    }
-    #[cfg(not(windows))]
-    {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|base| base.join("tree-viewer"))
-    }
+    crate::user_dirs::config_base().map(|base| base.join("tree-viewer"))
 }
 
 #[cfg(test)]

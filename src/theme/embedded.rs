@@ -47,16 +47,9 @@ pub(super) fn all_embedded() -> &'static HashMap<&'static str, Theme> {
 // ---------------------------------------------------------------------------
 
 pub(super) fn user_themes_dir() -> Option<PathBuf> {
-    let is_test_env = cfg!(test)
-        || std::env::current_exe()
-            .map(|p| {
-                p.parent()
-                    .and_then(|parent| parent.file_name())
-                    .map(|name| name == "deps")
-                    .unwrap_or(false)
-            })
-            .unwrap_or(false);
-    if is_test_env {
+    // Tests only get a themes dir when they opted in with an isolated one, so
+    // ordinary tests don't copy every bundled theme into a temp dir.
+    if crate::user_dirs::running_under_test_harness() {
         #[cfg(windows)]
         let env_key = "APPDATA";
         #[cfg(not(windows))]
@@ -73,17 +66,7 @@ pub(super) fn user_themes_dir() -> Option<PathBuf> {
         }
     }
 
-    #[cfg(windows)]
-    {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("mantis").join("themes"))
-    }
-    #[cfg(not(windows))]
-    {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-        Some(base.join("mantis").join("themes"))
-    }
+    crate::config::config_dir().map(|dir| dir.join("themes"))
 }
 
 /// Copies every bundled theme to the user themes directory if it doesn't

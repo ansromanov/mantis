@@ -291,19 +291,7 @@ fn state_dir_raw() -> Option<PathBuf> {
     if let Some(val) = std::env::var_os("MANTIS_STATE_DIR") {
         return Some(PathBuf::from(val));
     }
-    #[cfg(windows)]
-    {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("mantis"))
-    }
-    #[cfg(not(windows))]
-    {
-        std::env::var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("state"))
-            })
-            .map(|base| base.join("mantis"))
-    }
+    crate::user_dirs::state_base().map(|base| base.join("mantis"))
 }
 
 #[cfg(test)]
