@@ -91,11 +91,16 @@ impl App {
                     .map(|spans| spans.iter().map(|(_, text)| text.width()).sum());
             }
         }
-        if let Some(vf) = &self.virtual_file {
-            vf.line_width(index)
-        } else {
-            self.line_text(index)
-                .map(unicode_width::UnicodeWidthStr::width)
+        let derived_view =
+            (self.is_json && self.show_pretty_json && !self.json_pretty_text.is_empty())
+                || (self.is_csv && self.show_csv_table && !self.csv_table_text.is_empty());
+        match &self.virtual_file {
+            // The pretty-JSON and CSV views replace the file's lines; measure
+            // what is shown, as `line_count` / `line_text` do.
+            Some(vf) if !derived_view => vf.line_width(index),
+            _ => self
+                .line_text(index)
+                .map(unicode_width::UnicodeWidthStr::width),
         }
     }
 

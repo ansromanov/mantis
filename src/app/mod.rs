@@ -590,19 +590,9 @@ impl App {
         self.current_file = None;
         self.current_syntax = None;
         self.content = Vec::new();
-        self.content_image = None;
         self.highlighted = Vec::new();
-        self.virtual_file = None;
-        self.is_json = false;
-        self.is_jsonl = false;
-        self.jsonl_source.clear();
+        self.reset_content_view();
         self.jsonl_expanded.clear();
-        self.jsonl_display_map.clear();
-        self.file_encoding = None;
-        self.file_line_ending = None;
-        self.show_pretty_json = false;
-        self.json_pretty_text = Vec::new();
-        self.json_pretty_lines = Vec::new();
         self.secret_original.clear();
         self.secret_masked = false;
         self.secret_revealed = false;
@@ -613,25 +603,14 @@ impl App {
         self.content_hscroll = 0;
         self.active_line = 0;
         self.show_line_blame = false;
-        self.is_diff = false;
         self.diff_side_by_side = false;
-        self.diff_rows = Vec::new();
         self.content_title = None;
         self.selection = None;
         self.drag_start = None;
-        self.fold_regions = Vec::new();
-        self.folded = HashSet::new();
-        self.fold_display_map = Vec::new();
-        self.yaml_error = None;
-        self.yaml_anchor_count = 0;
-        self.yaml_alias_count = 0;
         self.in_file_search = None;
         self.in_file_search_open = false;
         self.json_query = None;
         self.json_query_original.clear();
-        self.rendered_active = false;
-        self.rendered_content.clear();
-        self.rendered_text.clear();
     }
 }
 
