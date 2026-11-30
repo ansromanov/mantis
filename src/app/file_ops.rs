@@ -105,24 +105,12 @@ impl App {
         }
 
         self.viewing_revision = None;
-        self.virtual_file = None;
         self.current_file = Some(path.to_path_buf());
         self.clear_diagnostics_for_path(path);
         self.current_syntax = None;
         self.mark_session_dirty();
-        self.rendered_active = false;
-        self.is_json = false;
-        self.show_pretty_json = false;
-        self.json_pretty_text = Vec::new();
-        self.json_pretty_lines = Vec::new();
-        self.is_csv = false;
-        self.show_csv_table = false;
-        self.csv_table_text = Vec::new();
-        self.csv_table_lines = Vec::new();
+        self.reset_content_view();
         self.is_diff = true;
-        self.clear_fold_state();
-        self.file_encoding = None;
-        self.file_line_ending = None;
         if is_new_file {
             self.in_file_search = None;
             self.json_query = None;
@@ -156,6 +144,38 @@ impl App {
         self.set_file_watch(Some(path));
     }
 
+    /// Clears everything that describes how the current content is presented:
+    /// the JSON / JSONL / CSV views, rendered markdown, diff rows, the inline
+    /// image, the mmap'd file, folds and encoding. Every switch to a different
+    /// kind of content (another file, a diff, a revision, a placeholder, piped
+    /// input) calls this first and then sets the fields of the view it opens, so
+    /// no view inherits another's mode. Navigation state (scroll, cursor,
+    /// selection) and the remembered markdown preference are left to callers.
+    pub(super) fn reset_content_view(&mut self) {
+        self.is_json = false;
+        self.show_pretty_json = false;
+        self.json_pretty_text = Vec::new();
+        self.json_pretty_lines = Vec::new();
+        self.json_path_map.clear();
+        self.is_jsonl = false;
+        self.jsonl_source.clear();
+        self.jsonl_display_map.clear();
+        self.is_csv = false;
+        self.show_csv_table = false;
+        self.csv_table_text = Vec::new();
+        self.csv_table_lines = Vec::new();
+        self.rendered_active = false;
+        self.rendered_content.clear();
+        self.rendered_text.clear();
+        self.is_diff = false;
+        self.diff_rows = Vec::new();
+        self.content_image = None;
+        self.virtual_file = None;
+        self.clear_fold_state();
+        self.file_encoding = None;
+        self.file_line_ending = None;
+    }
+
     /// Shows a "[deleted]" placeholder for a file that was removed from the
     /// working tree but is tracked by git.
     pub(super) fn show_deleted(&mut self, path: &Path) {
@@ -167,22 +187,9 @@ impl App {
         self.current_file = Some(path.to_path_buf());
         self.current_syntax = None;
         self.mark_session_dirty();
-        self.rendered_active = false;
+        self.reset_content_view();
         self.rendered_active_path = None;
-        self.is_diff = false;
-        self.diff_rows = Vec::new();
-        self.is_json = false;
-        self.show_pretty_json = false;
-        self.json_pretty_text = Vec::new();
-        self.json_pretty_lines = Vec::new();
-        self.is_csv = false;
-        self.show_csv_table = false;
-        self.csv_table_text = Vec::new();
-        self.csv_table_lines = Vec::new();
-        self.clear_fold_state();
-        self.file_encoding = None;
-        self.file_line_ending = None;
-        self.virtual_file = None;
+        self.jsonl_expanded.clear();
         self.content = vec!["[deleted]".into()];
         self.highlighted = Vec::new();
         self.content_title = None;
@@ -306,6 +313,7 @@ impl App {
             self.show_line_blame = false;
             self.clear_selection();
             self.rendered_active_path = None;
+            self.jsonl_expanded.clear();
         } else {
             self.clear_selection();
         }
@@ -434,3 +442,7 @@ impl App {
 #[cfg(test)]
 #[path = "file_ops_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "content_reset_test.rs"]
+mod content_reset_tests;
