@@ -105,7 +105,7 @@ fn line_prefix_width_zero_for_plugin_content() {
     let mut app = app_for(&root);
     let path = root.join("doc.md");
     seed_plugin(&mut app, path, &["x", "y"]);
-    app.show_line_numbers = true;
+    app.config.content.line_numbers = true;
     assert_eq!(app.line_prefix_width(), 0);
     fs::remove_dir_all(&root).ok();
 }
@@ -484,7 +484,7 @@ fn wrapped_content_uses_visual_rows_for_scroll_bounds() {
     app.virtual_file = None;
     app.content = vec!["x".repeat(100), "tail".into()];
     app.word_wrap = true;
-    app.show_line_numbers = false;
+    app.config.content.line_numbers = false;
     app.geo.content_area = Rect::new(0, 0, 20, 4);
 
     assert_eq!(app.wrapped_content_rows(), 7);
@@ -499,7 +499,7 @@ fn wrapped_scroll_into_view_accounts_for_rows_before_cursor() {
     app.virtual_file = None;
     app.content = vec!["x".repeat(100), "tail".into()];
     app.word_wrap = true;
-    app.show_line_numbers = false;
+    app.config.content.line_numbers = false;
     app.geo.content_area = Rect::new(0, 0, 20, 4);
     app.scroll_line_into_view(1);
 

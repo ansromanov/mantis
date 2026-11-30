@@ -1,3 +1,18 @@
+## [0.27.0] - 2026-11-30
+
+### Bug Fixes
+
+- *(deps)* Update crates with RustSec advisories (#913)
+- *(terminal)* Exit instead of spinning at 100% CPU when the terminal is closed (#940)
+- *(dirs)* Tests and benches never touch the user's config or state; empty XDG vars count as unset (#938)
+- *(content)* Every content switch resets the view mode through one helper (#942)
+- *(mouse)* Overlays above the menu bar come from the overlay stack, so the theme picker blocks it (#947)
+
+### Performance
+
+- *(search)* In-file search reads borrowed lines and finds a line's matches by binary search (#936)
+- *(blame)* Cache failures and share blame lines instead of cloning them every frame (#934)
+- *(loop)* Redraw an idle screen only when tick() reports a change (#937)
 ## [0.26.0] - 2026-11-29
 
 ### Features

@@ -179,12 +179,8 @@ fn files_route_renders_title_prefix_and_results() {
     let mut app = make_app(dir.path());
     let mut palette = CommandPalette::default();
     palette.push('/');
-    palette.route_search = Some(crate::search::SearchState::new(
-        &app.root.clone(),
-        false,
-        false,
-        0,
-        None,
+    palette.enter_route(crate::command_palette::RoutePicker::Search(
+        crate::search::SearchState::new(&app.root.clone(), false, false, 0, None),
     ));
     app.command_palette = Some(palette);
 
@@ -205,7 +201,9 @@ fn goto_line_route_renders_hint() {
     let mut app = make_app(dir.path());
     let mut palette = CommandPalette::default();
     palette.push(':');
-    palette.route_goto_line = Some(crate::search::GotoLineState::new());
+    palette.enter_route(crate::command_palette::RoutePicker::GotoLine(
+        crate::search::GotoLineState::new(),
+    ));
     app.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
@@ -230,15 +228,17 @@ fn symbols_route_renders_symbol_name_and_source_line() {
     let mut app = make_app(dir.path());
     let mut palette = CommandPalette::default();
     palette.push('@');
-    palette.route_symbols = Some(crate::search::SymbolPicker::new(
-        vec![crate::code_intel::Symbol {
-            name: "render_tree".into(),
-            kind: "function".into(),
-            line: 4,
-            end_line: Some(8),
-            parent: Some("App".into()),
-        }],
-        None,
+    palette.enter_route(crate::command_palette::RoutePicker::Symbols(
+        crate::search::SymbolPicker::new(
+            vec![crate::code_intel::Symbol {
+                name: "render_tree".into(),
+                kind: "function".into(),
+                line: 4,
+                end_line: Some(8),
+                parent: Some("App".into()),
+            }],
+            None,
+        ),
     ));
     app.command_palette = Some(palette);
 
@@ -260,8 +260,8 @@ fn diagnostics_route_renders_message_and_source_line() {
     let mut app = make_app(dir.path());
     let mut palette = CommandPalette::default();
     palette.push('!');
-    palette.route_diagnostics = Some(crate::search::DiagnosticPicker::new(vec![
-        crate::code_intel::Diagnostic {
+    palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(
+        crate::search::DiagnosticPicker::new(vec![crate::code_intel::Diagnostic {
             line: 4,
             column: 1,
             end_line: None,
@@ -269,8 +269,8 @@ fn diagnostics_route_renders_message_and_source_line() {
             severity: crate::code_intel::DiagnosticSeverity::Error,
             message: "bad token".into(),
             source: "ruff:E999".into(),
-        },
-    ]));
+        }]),
+    ));
     app.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);

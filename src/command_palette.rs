@@ -128,6 +128,18 @@ pub static COMMANDS: LazyLock<Vec<CommandEntry>> = LazyLock::new(|| {
         .collect()
 });
 
+/// The picker behind a routed palette mode.
+pub enum RoutePicker {
+    /// `/` file names or `#` contents (the search's mode says which).
+    Search(SearchState),
+    /// `:` go to line.
+    GotoLine(GotoLineState),
+    /// `@` symbols of the current file.
+    Symbols(SymbolPicker),
+    /// `!` diagnostics of the current file.
+    Diagnostics(DiagnosticPicker),
+}
+
 pub struct CommandPalette {
     pub query: String,
     pub filtered: Vec<usize>,
@@ -148,16 +160,14 @@ pub struct CommandPalette {
     matcher: SkimMatcherV2,
     /// Inapplicability reason for each command index, if any.
     pub inapplicability_reasons: Vec<Option<&'static str>>,
-    /// Current routing mode determined by the first character typed.
-    pub route: PaletteRoute,
-    /// Sub-picker for file/content routes. `None` in Commands mode.
-    pub route_search: Option<SearchState>,
-    /// Sub-picker for the go-to-line route. `None` outside that route.
-    pub route_goto_line: Option<GotoLineState>,
-    /// Sub-picker for symbols from the current file's language provider.
-    pub route_symbols: Option<SymbolPicker>,
-    /// Sub-picker for diagnostics returned for the current file.
-    pub route_diagnostics: Option<DiagnosticPicker>,
+    /// The picker of the routed mode, if any; `None` lists commands. The
+    /// current route is derived from it (see [`CommandPalette::route`]), so a
+    /// route can never exist without its picker.
+    route_picker: Option<RoutePicker>,
+    /// A route prefix the user just typed (`/`, `#`, `:`, `@`, `!`). The key
+    /// handler builds that route's picker from app state in the same key event
+    /// and hands it to [`CommandPalette::enter_route`].
+    requested_route: Option<PaletteRoute>,
     /// True when a shortcut opened the palette straight into a route (file
     /// search, content search, go-to-line, symbols, diagnostics). Esc then
     /// closes the whole palette instead of falling back to the command list.
@@ -251,166 +261,173 @@ impl CommandPalette {
             match_positions: vec![Vec::new(); len],
             matcher: SkimMatcherV2::default(),
             inapplicability_reasons,
-            route: PaletteRoute::Commands,
-            route_search: None,
-            route_goto_line: None,
-            route_symbols: None,
-            route_diagnostics: None,
+            route_picker: None,
+            requested_route: None,
             opened_in_route: false,
             all_commands,
         }
     }
 
+    /// The current mode, derived from the routed picker.
+    pub fn route(&self) -> PaletteRoute {
+        match &self.route_picker {
+            None => PaletteRoute::Commands,
+            Some(RoutePicker::Search(search)) => match search.mode {
+                crate::search::SearchMode::Files => PaletteRoute::Files,
+                crate::search::SearchMode::Content => PaletteRoute::Content,
+            },
+            Some(RoutePicker::GotoLine(_)) => PaletteRoute::GotoLine,
+            Some(RoutePicker::Symbols(_)) => PaletteRoute::Symbols,
+            Some(RoutePicker::Diagnostics(_)) => PaletteRoute::Diagnostics,
+        }
+    }
+
+    /// Switches to a routed mode with its picker.
+    pub fn enter_route(&mut self, picker: RoutePicker) {
+        self.requested_route = None;
+        self.route_picker = Some(picker);
+    }
+
+    /// Returns to the command list.
+    pub fn leave_route(&mut self) {
+        self.route_picker = None;
+        self.requested_route = None;
+        self.selected = 0;
+        self.filtered = self.base_order.clone();
+        self.match_positions = vec![Vec::new(); self.filtered.len()];
+    }
+
+    /// Takes the route prefix typed since the last call, if any.
+    pub fn take_requested_route(&mut self) -> Option<PaletteRoute> {
+        self.requested_route.take()
+    }
+
+    /// The file/content search, in the `/` and `#` routes.
+    pub fn route_search(&self) -> Option<&SearchState> {
+        match &self.route_picker {
+            Some(RoutePicker::Search(search)) => Some(search),
+            _ => None,
+        }
+    }
+
+    /// Mutable [`route_search`](Self::route_search).
+    pub fn route_search_mut(&mut self) -> Option<&mut SearchState> {
+        match &mut self.route_picker {
+            Some(RoutePicker::Search(search)) => Some(search),
+            _ => None,
+        }
+    }
+
+    /// The go-to-line input, in the `:` route.
+    pub fn route_goto_line(&self) -> Option<&GotoLineState> {
+        match &self.route_picker {
+            Some(RoutePicker::GotoLine(goto)) => Some(goto),
+            _ => None,
+        }
+    }
+
+    /// Mutable [`route_goto_line`](Self::route_goto_line).
+    pub fn route_goto_line_mut(&mut self) -> Option<&mut GotoLineState> {
+        match &mut self.route_picker {
+            Some(RoutePicker::GotoLine(goto)) => Some(goto),
+            _ => None,
+        }
+    }
+
+    /// The symbol outline, in the `@` route.
+    pub fn route_symbols(&self) -> Option<&SymbolPicker> {
+        match &self.route_picker {
+            Some(RoutePicker::Symbols(symbols)) => Some(symbols),
+            _ => None,
+        }
+    }
+
+    /// Mutable [`route_symbols`](Self::route_symbols).
+    pub fn route_symbols_mut(&mut self) -> Option<&mut SymbolPicker> {
+        match &mut self.route_picker {
+            Some(RoutePicker::Symbols(symbols)) => Some(symbols),
+            _ => None,
+        }
+    }
+
+    /// The diagnostics list, in the `!` route.
+    pub fn route_diagnostics(&self) -> Option<&DiagnosticPicker> {
+        match &self.route_picker {
+            Some(RoutePicker::Diagnostics(diagnostics)) => Some(diagnostics),
+            _ => None,
+        }
+    }
+
+    /// Mutable [`route_diagnostics`](Self::route_diagnostics).
+    pub fn route_diagnostics_mut(&mut self) -> Option<&mut DiagnosticPicker> {
+        match &mut self.route_picker {
+            Some(RoutePicker::Diagnostics(diagnostics)) => Some(diagnostics),
+            _ => None,
+        }
+    }
+
     pub fn push(&mut self, c: char) {
-        match self.route {
-            PaletteRoute::Commands => {
-                // Detect prefix on the first character of the query.
+        match &mut self.route_picker {
+            None => {
+                // A prefix as the first character asks for a routed mode;
+                // `>` (commands) is already the current one.
                 if self.query.is_empty() {
                     if let Some(route) = PaletteRoute::from_char(c) {
-                        self.route = route;
+                        if route != PaletteRoute::Commands {
+                            self.requested_route = Some(route);
+                        }
                         return;
                     }
                 }
                 self.query.push(c);
                 self.refilter();
             }
-            PaletteRoute::Files | PaletteRoute::Content => {
-                if let Some(ref mut s) = self.route_search {
-                    s.push(c);
-                }
-            }
-            PaletteRoute::GotoLine => {
-                if let Some(ref mut g) = self.route_goto_line {
-                    g.push(c);
-                }
-            }
-            PaletteRoute::Symbols => {
-                if let Some(ref mut symbols) = self.route_symbols {
-                    symbols.push(c);
-                }
-            }
-            PaletteRoute::Diagnostics => {
-                if let Some(ref mut diagnostics) = self.route_diagnostics {
-                    diagnostics.push(c);
-                }
-            }
+            Some(RoutePicker::Search(search)) => search.push(c),
+            Some(RoutePicker::GotoLine(goto)) => goto.push(c),
+            Some(RoutePicker::Symbols(symbols)) => symbols.push(c),
+            Some(RoutePicker::Diagnostics(diagnostics)) => diagnostics.push(c),
         }
     }
 
     pub fn pop(&mut self) {
-        match self.route {
-            PaletteRoute::Commands => {
+        // Popping the last routed-query char keeps the route; only a further
+        // backspace on the now-empty query (the dispatcher's empty-backspace
+        // Close) returns to commands mode.
+        match &mut self.route_picker {
+            None => {
                 self.query.pop();
                 self.refilter();
             }
-            // Popping the last routed-query char keeps the route; only a
-            // further backspace on the now-empty query (the dispatcher's
-            // empty-backspace Close) returns to commands mode.
-            PaletteRoute::Files | PaletteRoute::Content => {
-                match self.route_search {
-                    Some(ref mut s) => s.pop(),
-                    None => {
-                        // No sub-picker yet (prefix just typed, no chars after
-                        // it); return to commands mode.
-                        self.route = PaletteRoute::Commands;
-                        self.selected = 0;
-                        self.filtered = self.base_order.clone();
-                        self.match_positions = vec![Vec::new(); self.filtered.len()];
-                    }
-                }
-            }
-            PaletteRoute::GotoLine => match self.route_goto_line {
-                Some(ref mut g) => g.pop(),
-                None => {
-                    self.route = PaletteRoute::Commands;
-                    self.selected = 0;
-                    self.filtered = self.base_order.clone();
-                    self.match_positions = vec![Vec::new(); self.filtered.len()];
-                }
-            },
-            PaletteRoute::Symbols => {
-                if let Some(ref mut symbols) = self.route_symbols {
-                    symbols.pop();
-                }
-            }
-            PaletteRoute::Diagnostics => {
-                if let Some(ref mut diagnostics) = self.route_diagnostics {
-                    diagnostics.pop();
-                }
-            }
+            Some(RoutePicker::Search(search)) => search.pop(),
+            Some(RoutePicker::GotoLine(goto)) => goto.pop(),
+            Some(RoutePicker::Symbols(symbols)) => symbols.pop(),
+            Some(RoutePicker::Diagnostics(diagnostics)) => diagnostics.pop(),
         }
     }
 
     pub fn results_len(&self) -> usize {
-        match self.route {
-            PaletteRoute::Commands => self.filtered.len(),
-            PaletteRoute::Files | PaletteRoute::Content => {
-                self.route_search.as_ref().map_or(0, |s| s.results_len())
-            }
-            PaletteRoute::GotoLine => self.route_goto_line.as_ref().map_or(0, |g| g.results_len()),
-            PaletteRoute::Symbols => self.route_symbols.as_ref().map_or(0, |s| s.results_len()),
-            PaletteRoute::Diagnostics => self
-                .route_diagnostics
-                .as_ref()
-                .map_or(0, |diagnostics| diagnostics.results_len()),
+        match &self.route_picker {
+            None => self.filtered.len(),
+            Some(RoutePicker::Search(search)) => search.results_len(),
+            Some(RoutePicker::GotoLine(goto)) => goto.results_len(),
+            Some(RoutePicker::Symbols(symbols)) => symbols.results_len(),
+            Some(RoutePicker::Diagnostics(diagnostics)) => diagnostics.results_len(),
         }
     }
 
     /// Returns `true` when the effective query (commands or routed) is empty.
     pub fn is_query_empty(&self) -> bool {
-        match self.route {
-            PaletteRoute::Commands => self.query.is_empty(),
-            PaletteRoute::Files | PaletteRoute::Content => self
-                .route_search
-                .as_ref()
-                .is_none_or(|s| s.query.is_empty()),
-            PaletteRoute::GotoLine => self
-                .route_goto_line
-                .as_ref()
-                .is_none_or(|g| g.query.is_empty()),
-            PaletteRoute::Symbols => self
-                .route_symbols
-                .as_ref()
-                .is_none_or(|symbols| symbols.query.is_empty()),
-            PaletteRoute::Diagnostics => self
-                .route_diagnostics
-                .as_ref()
-                .is_none_or(|diagnostics| diagnostics.query.is_empty()),
-        }
+        self.active_query().is_empty()
     }
 
     /// Returns the effective query string for the active route.
     pub fn active_query(&self) -> &str {
-        match self.route {
-            PaletteRoute::Commands => &self.query,
-            PaletteRoute::Files | PaletteRoute::Content => {
-                static EMPTY: &str = "";
-                self.route_search
-                    .as_ref()
-                    .map(|s| s.query.as_str())
-                    .unwrap_or(EMPTY)
-            }
-            PaletteRoute::GotoLine => {
-                static EMPTY: &str = "";
-                self.route_goto_line
-                    .as_ref()
-                    .map(|g| g.query.as_str())
-                    .unwrap_or(EMPTY)
-            }
-            PaletteRoute::Symbols => {
-                static EMPTY: &str = "";
-                self.route_symbols
-                    .as_ref()
-                    .map(|symbols| symbols.query.as_str())
-                    .unwrap_or(EMPTY)
-            }
-            PaletteRoute::Diagnostics => {
-                static EMPTY: &str = "";
-                self.route_diagnostics
-                    .as_ref()
-                    .map(|diagnostics| diagnostics.query.as_str())
-                    .unwrap_or(EMPTY)
-            }
+        match &self.route_picker {
+            None => &self.query,
+            Some(RoutePicker::Search(search)) => &search.query,
+            Some(RoutePicker::GotoLine(goto)) => &goto.query,
+            Some(RoutePicker::Symbols(symbols)) => &symbols.query,
+            Some(RoutePicker::Diagnostics(diagnostics)) => &diagnostics.query,
         }
     }
 
@@ -514,41 +531,22 @@ impl ListPicker for CommandPalette {
         self.results_len()
     }
     fn selected(&self) -> usize {
-        match self.route {
-            PaletteRoute::Commands => self.selected,
-            PaletteRoute::Files | PaletteRoute::Content => {
-                self.route_search.as_ref().map_or(0, |s| s.selected)
-            }
-            PaletteRoute::GotoLine => 0,
-            PaletteRoute::Symbols => self.route_symbols.as_ref().map_or(0, |s| s.selected),
-            PaletteRoute::Diagnostics => self
-                .route_diagnostics
-                .as_ref()
-                .map_or(0, |diagnostics| diagnostics.selected),
+        match &self.route_picker {
+            None => self.selected,
+            Some(RoutePicker::Search(search)) => search.selected,
+            // Go-to-line has no selectable list.
+            Some(RoutePicker::GotoLine(_)) => 0,
+            Some(RoutePicker::Symbols(symbols)) => symbols.selected,
+            Some(RoutePicker::Diagnostics(diagnostics)) => diagnostics.selected,
         }
     }
     fn set_selected(&mut self, i: usize) {
-        match self.route {
-            PaletteRoute::Commands => self.selected = i,
-            PaletteRoute::Files | PaletteRoute::Content => {
-                if let Some(ref mut s) = self.route_search {
-                    s.selected = i;
-                }
-            }
-            PaletteRoute::GotoLine => {
-                // GotoLine has no selectable list; ignore.
-                let _ = i;
-            }
-            PaletteRoute::Symbols => {
-                if let Some(ref mut symbols) = self.route_symbols {
-                    symbols.set_selected(i);
-                }
-            }
-            PaletteRoute::Diagnostics => {
-                if let Some(ref mut diagnostics) = self.route_diagnostics {
-                    diagnostics.set_selected(i);
-                }
-            }
+        match &mut self.route_picker {
+            None => self.selected = i,
+            Some(RoutePicker::Search(search)) => search.selected = i,
+            Some(RoutePicker::GotoLine(_)) => {}
+            Some(RoutePicker::Symbols(symbols)) => symbols.set_selected(i),
+            Some(RoutePicker::Diagnostics(diagnostics)) => diagnostics.set_selected(i),
         }
     }
 }

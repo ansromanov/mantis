@@ -408,7 +408,10 @@ fn rebuild_scrolls_restored_selection_into_view() {
         fs::write(root.join(format!("f{i:02}.txt")), "").unwrap();
     }
     let mut app = app_for(&root);
-    assert!(!app.tree_independent_scroll, "default mode under test");
+    assert!(
+        !app.config.tree.independent_scroll,
+        "default mode under test"
+    );
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -681,7 +684,7 @@ fn git_mode_shows_deleted_files_even_when_ghost_rows_are_disabled() {
     let mut app = app_for(&root);
     let deleted = root.join("removed.txt");
     app.git_mode = true;
-    app.git_show_deleted = false;
+    app.config.git.show_deleted = false;
     app.git_status_map
         .insert(deleted.clone(), crate::git::GitStatus::Deleted);
     app.rebuild(false);

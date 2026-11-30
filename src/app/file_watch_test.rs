@@ -1,0 +1,64 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+
+use notify::event::{CreateKind, ModifyKind};
+use notify::{Event, EventKind};
+
+use crate::app::App;
+use crate::config::Config;
+
+/// An app over a repository-like tree whose `.gitignore` ignores `target/`,
+/// with its root watch fed from the returned channel instead of the OS.
+fn app_with_fake_root_watch(
+    config: Config,
+) -> (tempfile::TempDir, App, Sender<notify::Result<Event>>) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("target/debug")).unwrap();
+    fs::write(root.join(".gitignore"), "target/\n*.log\n").unwrap();
+    fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
+    let mut app = App::new(root, config, None, None).unwrap();
+    app.watch_root();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.root_watch_rx = Some(rx);
+    (dir, app, tx)
+}
+
+fn send(tx: &Sender<notify::Result<Event>>, path: PathBuf) {
+    let event = Event::new(EventKind::Create(CreateKind::File)).add_path(path);
+    tx.send(Ok(event)).unwrap();
+}
+
+fn changed(app: &App) -> bool {
+    app.drain_root_watch().0
+}
+
+#[test]
+fn changes_inside_gitignored_paths_do_not_invalidate_the_tree() {
+    let (_dir, app, tx) = app_with_fake_root_watch(Config::default());
+    let root: &Path = &app.root.clone();
+    send(&tx, root.join("target/debug/build.o"));
+    send(&tx, root.join("target"));
+    send(&tx, root.join("src/debug.log"));
+    assert!(
+        !changed(&app),
+        "a build in target/ must not reload the tree"
+    );
+    let modify = Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join("src/a.rs"));
+    tx.send(Ok(modify)).unwrap();
+    assert!(changed(&app), "a tracked file still reloads the tree");
+}
+
+#[test]
+fn ignored_paths_still_count_when_the_tree_shows_ignored_files() {
+    let mut config = Config::default();
+    config.git.ignore_gitignore = true;
+    let (_dir, app, tx) = app_with_fake_root_watch(config);
+    send(&tx, app.root.join("target/debug/build.o"));
+    assert!(
+        changed(&app),
+        "ignored files are visible, so their changes matter"
+    );
+}

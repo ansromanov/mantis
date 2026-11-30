@@ -104,14 +104,11 @@ impl App {
         self.pause_follow_for_input();
         let top = self.top_overlay();
         // Overlays that sit above the menu bar swallow its clicks; below them a
-        // click on the bar (or an open dropdown) goes to the bar.
-        let above_menu_bar = matches!(
-            top,
-            Some(Overlay::Welcome | Overlay::Help | Overlay::About | Overlay::ContextMenu)
-        );
+        // click on the bar goes to the bar. `menu_bar_area` is empty whenever
+        // the bar is not drawn (config or the workspace shell turned it off).
+        let above_menu_bar = top.is_some_and(Overlay::blocks_menu_bar);
         if !above_menu_bar
             && top != Some(Overlay::MenuBar)
-            && self.config.ui.menu_bar
             && rect_contains(self.geo.menu_bar_area, ev.column, ev.row)
         {
             self.handle_menu_bar_mouse(ev);
@@ -202,9 +199,7 @@ impl App {
                             self.toggle_git_mode();
                             return;
                         } else if text.contains("diff:") {
-                            self.diff_mode = self.diff_mode.next();
-                            self.config.git.diff.mode = self.diff_mode;
-                            self.save_config();
+                            self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                             if let Some(path) = self.current_file.clone() {
                                 self.show_working_tree_diff(&path);
                             }
@@ -278,9 +273,7 @@ impl App {
                         self.content_hscroll = 0;
                         self.clamp_content_scroll();
                     } else {
-                        self.diff_mode = self.diff_mode.next();
-                        self.config.git.diff.mode = self.diff_mode;
-                        self.save_config();
+                        self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                         if let Some(path) = self.current_file.clone() {
                             self.show_working_tree_diff(&path);
                         }
@@ -564,7 +557,7 @@ impl App {
         let row_inside = row >= ca.y && row < ca.y.saturating_add(ca.height);
         let right_cell = ca.x.saturating_add(ca.width.saturating_sub(1));
         let adjacent_border = ca.x.saturating_add(ca.width);
-        self.show_scrollbar
+        self.config.content.scrollbar
             && self.display_line_count() > ca.height as usize
             && row_inside
             && (column == right_cell || column == adjacent_border)

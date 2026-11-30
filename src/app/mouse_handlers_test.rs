@@ -68,10 +68,8 @@ fn double_clicking_symbol_result_jumps_to_declaration() {
         }],
     );
     let mut palette = crate::command_palette::CommandPalette::default();
-    palette.route = crate::command_palette::PaletteRoute::Symbols;
-    palette.route_symbols = Some(crate::search::SymbolPicker::new(
-        app.symbols.get(&path).unwrap().clone(),
-        None,
+    palette.enter_route(crate::command_palette::RoutePicker::Symbols(
+        crate::search::SymbolPicker::new(app.symbols.get(&path).unwrap().clone(), None),
     ));
     app.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(10, 5, 40, 8);
@@ -369,7 +367,7 @@ fn wheel_over_tree_scrolls_without_moving_cursor() {
         fs::write(root.join(format!("extra{i}.txt")), "").unwrap();
     }
     let mut app = app_for(&root);
-    assert!(!app.tree_independent_scroll); // default is false
+    assert!(!app.config.tree.independent_scroll); // default is false
     assert!(
         app.nodes.len() > 2,
         "temp_tree must have >2 nodes for this test; got {}",
@@ -986,7 +984,7 @@ fn scrollbar_border_drag_does_not_start_text_selection() {
         width: 40,
         height: 10,
     };
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
 
     app.handle_mouse(left_down_at(80, 5));
 
@@ -1573,8 +1571,8 @@ fn double_click_palette_file_route_opens_file_not_command() {
     let mut app = app_for(&root);
     let mut p = crate::command_palette::CommandPalette::default();
     p.push('/');
-    p.route_search = Some(crate::search::SearchState::new(
-        &root, false, false, 0, None,
+    p.enter_route(crate::command_palette::RoutePicker::Search(
+        crate::search::SearchState::new(&root, false, false, 0, None),
     ));
     app.command_palette = Some(p);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
@@ -1600,9 +1598,8 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
     app.current_file = Some(root.join("long.txt"));
     app.content = (0..20).map(|line| format!("line {line}")).collect();
     let mut palette = crate::command_palette::CommandPalette::default();
-    palette.route = crate::command_palette::PaletteRoute::Diagnostics;
-    palette.route_diagnostics = Some(crate::search::DiagnosticPicker::new(vec![
-        crate::code_intel::Diagnostic {
+    palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(
+        crate::search::DiagnosticPicker::new(vec![crate::code_intel::Diagnostic {
             line: 8,
             column: 0,
             end_line: None,
@@ -1610,8 +1607,8 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
             severity: crate::code_intel::DiagnosticSeverity::Error,
             message: "broken".into(),
             source: "test".into(),
-        },
-    ]));
+        }]),
+    ));
     app.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
 
@@ -1925,12 +1922,12 @@ fn clicking_diff_header_area_cycles_mode_and_toggles_side_by_side() {
     let mut app = app_for(&root);
     app.is_diff = true;
     app.geo.diff_header_area = Rect::new(30, 1, 60, 1);
-    app.diff_mode = crate::app::DiffMode::All;
+    app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;
 
     // Click diff mode badge (rel_x < 20) -> cycles to Staged
     app.handle_mouse(left_down_at(35, 1));
-    assert_eq!(app.diff_mode, crate::app::DiffMode::Staged);
+    assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 
     // Click layout toggle (rel_x in 20..36) -> toggles side-by-side
     app.handle_mouse(left_down_at(55, 1));
@@ -1973,7 +1970,7 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
 
     app.is_diff = true;
     app.git_mode = true;
-    app.diff_mode = crate::app::DiffMode::All;
+    app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;
 
     let mut diff_mode_col = None;
@@ -1991,11 +1988,55 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
     }
     let diff_col = diff_mode_col.expect("diff mode badge should be rendered");
     app.handle_mouse(left_down_at(diff_col, 23));
-    assert_eq!(app.diff_mode, crate::app::DiffMode::Staged);
+    assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 
     let s_col = sxs_col.expect("unified/sxs badge should be rendered");
     app.handle_mouse(left_down_at(s_col, 23));
     assert!(app.diff_side_by_side);
 
     fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_menu_bar_click_does_not_pass_through_an_open_theme_picker() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
+    app.theme_picker = Some(crate::search::ThemePicker::default());
+    app.handle_mouse(left_down_at(2, 0));
+    assert!(
+        app.menu_bar_state.is_none(),
+        "the theme picker sits above the menu bar and takes the click"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_menu_bar_click_works_below_non_modal_overlays() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
+    app.recent_files = Some(crate::search::RecentFilesState::new(Vec::new()));
+    app.handle_mouse(left_down_at(2, 0));
+    assert!(app.menu_bar_state.is_some(), "the bar is reachable");
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn every_overlay_from_about_up_blocks_the_menu_bar() {
+    use crate::app::Overlay;
+    let about = Overlay::STACK
+        .iter()
+        .position(|o| *o == Overlay::About)
+        .unwrap();
+    for (i, overlay) in Overlay::STACK.iter().enumerate() {
+        if *overlay == Overlay::MenuBar {
+            continue;
+        }
+        assert_eq!(
+            overlay.blocks_menu_bar(),
+            i >= about,
+            "{overlay:?}: modal overlays above the bar take its clicks"
+        );
+    }
 }

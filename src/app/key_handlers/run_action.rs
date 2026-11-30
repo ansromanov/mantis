@@ -46,10 +46,8 @@ impl App {
                 true
             }
             "toggle_hidden" => {
-                self.show_hidden = !self.show_hidden;
-                self.config.tree.show_hidden = self.show_hidden;
+                self.update_config(|c| c.tree.show_hidden = !c.tree.show_hidden);
                 self.reload();
-                self.save_config();
                 true
             }
             "search_files" => {
@@ -137,9 +135,7 @@ impl App {
                 true
             }
             "toggle_line_numbers" => {
-                self.show_line_numbers = !self.show_line_numbers;
-                self.config.content.line_numbers = self.show_line_numbers;
-                self.save_config();
+                self.update_config(|c| c.content.line_numbers = !c.content.line_numbers);
                 true
             }
             "toggle_pretty_json" => {
@@ -222,9 +218,7 @@ impl App {
             }
             "toggle_diff_staged" => {
                 if self.is_diff {
-                    self.diff_mode = self.diff_mode.next();
-                    self.config.git.diff.mode = self.diff_mode;
-                    self.save_config();
+                    self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                     if let Some(path) = self.current_file.clone() {
                         self.show_working_tree_diff(&path);
                     }
@@ -370,9 +364,7 @@ impl App {
                 true
             }
             "toggle_watch" => {
-                self.auto_watch = !self.auto_watch;
-                self.config.content.watch = self.auto_watch;
-                self.save_config();
+                self.update_config(|c| c.content.watch = !c.content.watch);
                 true
             }
             "goto_line" => {

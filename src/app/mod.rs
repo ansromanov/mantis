@@ -105,9 +105,6 @@ pub struct App {
     /// as the first visible row; keyboard cursor movement calls
     /// `scroll_tree_into_view` to keep the selection visible.
     pub tree_scroll: usize,
-    /// When `true`, PageUp/PageDown and Home/End scroll the tree viewport
-    /// without moving the selection (cursor). Up/Down still move the cursor.
-    pub tree_independent_scroll: bool,
     pub content: Vec<String>,
     pub highlighted: Vec<Vec<(ratatui::style::Style, String)>>,
     pub virtual_file: Option<VirtualFile>,
@@ -143,8 +140,6 @@ pub struct App {
     /// or diffs. Set by `apply_file_load`; used by the status bar.
     pub current_syntax: Option<String>,
     pub is_diff: bool,
-    /// Active diff variant: all changes vs HEAD, staged only, or unstaged only.
-    pub diff_mode: DiffMode,
     /// When `true`, diffs render in a split old|new layout instead of unified.
     pub diff_side_by_side: bool,
     /// When `Some(short_hash)`, the content pane shows an immutable historical
@@ -193,8 +188,6 @@ pub struct App {
     pub context_menu: Option<ContextMenuState>,
     /// Keyboard or pointer-opened action menu dropdown state.
     pub(crate) menu_bar_state: Option<menu_bar::MenuBarState>,
-    pub show_hidden: bool,
-    pub ignore_gitignore: bool,
     /// Monotonically increasing counter bumped every time the tree is rebuilt.
     /// Used to invalidate the tree-filter cache.
     pub tree_revision: u64,
@@ -209,9 +202,6 @@ pub struct App {
     pub tab_action_request: Option<TabAction>,
     pub theme: Theme,
     pub git_status_enabled: bool,
-    pub git_show_deleted: bool,
-    pub git_show_untracked: bool,
-    pub git_show_ignored: bool,
     pub git_info: Option<crate::git::GitRepoInfo>,
     /// Number of worktrees in the containing repository, used for discovery.
     pub worktree_count: usize,
@@ -233,9 +223,6 @@ pub struct App {
     /// State for the git worktree switcher overlay.
     pub worktree_picker: Option<WorktreePicker>,
     pub bug_report: Option<BugReportState>,
-    pub show_scrollbar: bool,
-    pub show_scroll_percentage: bool,
-    pub show_line_numbers: bool,
     pub show_blame: bool,
     /// Whether the full-file blame pane was visible before opening a blame
     /// commit snapshot, so Esc can restore the originating view.
@@ -248,15 +235,7 @@ pub struct App {
     pub walk_errors: usize,
     /// Warning describing a malformed config that was ignored at startup, if any.
     pub config_error: Option<String>,
-    /// Whether to automatically reload file content on disk change.
-    pub auto_watch: bool,
-    pub show_file_info: bool,
-    pub indent_guides: bool,
 
-    /// Whether to show file-type icon glyphs in the tree. The glyphs come from
-    /// the static table in `crate::icons`; off by default because they
-    /// require a Nerd Font in the terminal.
-    pub icons_enabled: bool,
     keys: Keymap,
     pub config: Config,
     /// The config as last loaded from or written to `config_path`. Saves write
@@ -301,6 +280,10 @@ pub struct App {
     /// which case `tick` falls back to the periodic reload.
     root_watcher: Option<RecommendedWatcher>,
     root_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
+    /// The root's ignore rules (`.gitignore`, `.git/info/exclude`), built with
+    /// the root watcher so events from ignored paths (a build in `target/`)
+    /// do not reload the tree. `None` when ignored files are shown.
+    root_ignore: Option<ignore::gitignore::Gitignore>,
     /// Watcher on the config file (`mantis.toml`) so that edits to keybindings,
     /// theme, or other settings are detected and hot-reloaded (or a restart
     /// hint is shown). `None` when no config path was provided.
@@ -439,6 +422,13 @@ impl App {
     /// Persists the current config to disk if a config path was provided.
     /// Surfaces a status message on failure so the user isn't silently
     /// reverted on next launch.
+    /// Changes a setting and saves it. The config is the only copy of a
+    /// setting; nothing mirrors it on `App`.
+    pub(crate) fn update_config(&mut self, change: impl FnOnce(&mut config::Config)) {
+        change(&mut self.config);
+        self.save_config();
+    }
+
     fn save_config(&mut self) {
         if let Some(path) = &self.config_path {
             let result = config::save_changes(&self.config_baseline, &self.config, path);
@@ -509,13 +499,13 @@ impl App {
             }
         }
         let root = self.root.clone();
-        let show_hidden = self.show_hidden;
-        let ignore_gitignore = self.ignore_gitignore;
+        let show_hidden = self.config.tree.show_hidden;
+        let ignore_gitignore = self.config.git.ignore_gitignore;
         let changed = self.git_changed_files_set();
         if let Some(s) = self
             .command_palette
             .as_mut()
-            .and_then(|p| p.route_search.as_mut())
+            .and_then(|p| p.route_search_mut())
         {
             s.reload_files(&root, show_hidden, ignore_gitignore, changed.as_ref());
         }

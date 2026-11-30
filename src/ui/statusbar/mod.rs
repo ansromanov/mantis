@@ -133,7 +133,7 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
         Style::default().bg(theme.selection_bg).fg(theme.text)
     };
 
-    let palette_route = app.command_palette.as_ref().map(|p| p.route);
+    let palette_route = app.command_palette.as_ref().map(|p| p.route());
     let (lines, segments) = if palette_route == Some(crate::command_palette::PaletteRoute::GotoLine)
     {
         (
@@ -276,7 +276,7 @@ fn build_normal_lines(
     let mut segs: Vec<(Span<'static>, StatusSegment, u8)> = Vec::new();
 
     // -- Priority 2: active-mode badges --
-    if matches!(app.focus, Focus::Tree) && app.show_hidden {
+    if matches!(app.focus, Focus::Tree) && app.config.tree.show_hidden {
         segs.push((
             Span::styled(" [hidden]", badge),
             StatusSegment::Badges,
@@ -337,7 +337,7 @@ fn build_normal_lines(
         StatusSegment::Badges,
         P_INFO,
     ));
-    if app.auto_watch {
+    if app.config.content.watch {
         segs.push((
             Span::styled(" [watch]", badge),
             StatusSegment::Badges,
@@ -356,13 +356,19 @@ fn build_normal_lines(
         let key = app.keys().label_for_action("toggle_diff_staged");
         if key.is_empty() {
             segs.push((
-                Span::styled(format!(" [diff: {}]", app.diff_mode.label()), badge),
+                Span::styled(
+                    format!(" [diff: {}]", app.config.git.diff.mode.label()),
+                    badge,
+                ),
                 StatusSegment::Badges,
                 P_INFO,
             ));
         } else {
             segs.push((
-                Span::styled(format!(" [diff: {} · {key}]", app.diff_mode.label()), badge),
+                Span::styled(
+                    format!(" [diff: {} · {key}]", app.config.git.diff.mode.label()),
+                    badge,
+                ),
                 StatusSegment::Badges,
                 P_INFO,
             ));
@@ -389,7 +395,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: scroll percentage --
-    if app.show_scroll_percentage && app.current_file.is_some() {
+    if app.config.content.scroll_percentage && app.current_file.is_some() {
         let max = app.content_scroll_max();
         if max > 0 {
             let at_end = app.content_scroll >= max;
@@ -463,7 +469,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: file encoding info --
-    if app.show_file_info {
+    if app.config.content.show_file_info {
         if let Some(ref enc) = app.file_encoding {
             let (label, style) = if let Some(ref le) = app.file_line_ending {
                 let s = if le == "mixed" { err_style } else { dim };

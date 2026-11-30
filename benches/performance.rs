@@ -463,7 +463,7 @@ fn bench_tree_redraw(c: &mut Criterion) {
         let area = Rect::new(0, 0, 25, 38);
 
         // Guides off (most common case)
-        app.indent_guides = false;
+        app.config.tree.indent_guides = false;
         group.bench_with_input(
             BenchmarkId::new("draw/no_guides", node_count),
             &(),
@@ -478,7 +478,7 @@ fn bench_tree_redraw(c: &mut Criterion) {
         );
 
         // Guides on
-        app.indent_guides = true;
+        app.config.tree.indent_guides = true;
         group.bench_with_input(
             BenchmarkId::new("draw/with_guides", node_count),
             &(),
@@ -493,7 +493,7 @@ fn bench_tree_redraw(c: &mut Criterion) {
         );
 
         // Filter active (guides off)
-        app.indent_guides = false;
+        app.config.tree.indent_guides = false;
         app.tree_filter = Some(mantis::search::TreeFilter::new());
         app.tree_filter.as_mut().unwrap().push('f');
         group.bench_with_input(

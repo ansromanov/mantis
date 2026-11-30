@@ -85,12 +85,12 @@ impl App {
                         }
                     }
                 }
-            } else if self.auto_watch {
+            } else if self.config.content.watch {
                 self.reload_content();
             }
         }
         if let Some(ref mut p) = self.command_palette {
-            if let Some(ref mut s) = p.route_search {
+            if let Some(s) = p.route_search_mut() {
                 changed |= s.maybe_refresh();
             }
         }
@@ -215,22 +215,9 @@ impl App {
     /// Applies reloaded config fields to active App state, re-resolves the theme,
     /// and triggers a reload.
     pub(crate) fn apply_reloaded_config(&mut self, cfg: crate::config::Config) {
-        self.show_hidden = cfg.tree.show_hidden;
-        self.ignore_gitignore = cfg.git.ignore_gitignore;
         self.tree_width = cfg.tree.width;
-        self.tree_independent_scroll = cfg.tree.independent_scroll;
         self.set_word_wrap(cfg.content.word_wrap);
         self.git_status_enabled = cfg.git.status;
-        self.git_show_deleted = cfg.git.show_deleted;
-        self.git_show_untracked = cfg.git.show_untracked;
-        self.git_show_ignored = cfg.git.show_ignored;
-        self.show_scrollbar = cfg.content.scrollbar;
-        self.show_scroll_percentage = cfg.content.scroll_percentage;
-        self.show_line_numbers = cfg.content.line_numbers;
-        self.auto_watch = cfg.content.watch;
-        self.show_file_info = cfg.content.show_file_info;
-        self.indent_guides = cfg.tree.indent_guides;
-        self.icons_enabled = cfg.tree.icons;
         self.keys = cfg.keys.clone();
 
         let theme_name = cfg.theme.name.as_deref().unwrap_or("default").to_string();
@@ -367,7 +354,7 @@ impl App {
             seq,
             root: self.root.clone(),
             path: path.to_path_buf(),
-            diff_mode: self.diff_mode,
+            diff_mode: self.config.git.diff.mode,
             compare_base: self.compare_base.clone(),
         });
     }
@@ -386,12 +373,13 @@ impl App {
     /// Enqueues a git-status refresh via the background worker. Bumps
     /// `git_seq` so earlier in-flight results are ignored.
     pub(super) fn request_git_status_refresh(&mut self) {
-        let effective_show_ignored = self.git_show_ignored || self.ignore_gitignore;
+        let effective_show_ignored =
+            self.config.git.show_ignored || self.config.git.ignore_gitignore;
         self.git_seq = self.git_seq.wrapping_add(1);
         self.loader.request(LoadRequest::GitStatus {
             seq: self.git_seq,
             root: self.root.clone(),
-            include_untracked: self.git_show_untracked,
+            include_untracked: self.config.git.show_untracked,
             include_ignored: effective_show_ignored,
         });
     }
@@ -465,9 +453,9 @@ impl App {
                 .command_palette
                 .as_mut()
                 .filter(|palette| {
-                    palette.route == crate::command_palette::PaletteRoute::Diagnostics
+                    palette.route() == crate::command_palette::PaletteRoute::Diagnostics
                 })
-                .and_then(|palette| palette.route_diagnostics.as_mut())
+                .and_then(|palette| palette.route_diagnostics_mut())
             {
                 picker.set_diagnostics(Vec::new());
             }
@@ -477,7 +465,7 @@ impl App {
     /// Closes diagnostics tied to the previous file after genuine navigation.
     pub(crate) fn close_diagnostics_picker(&mut self) {
         if self.command_palette.as_ref().is_some_and(|palette| {
-            palette.route == crate::command_palette::PaletteRoute::Diagnostics
+            palette.route() == crate::command_palette::PaletteRoute::Diagnostics
         }) {
             self.command_palette = None;
         }

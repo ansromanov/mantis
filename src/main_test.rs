@@ -551,7 +551,7 @@ fn event_loop_key_search_toggles_search() {
     assert!(app
         .command_palette
         .as_ref()
-        .and_then(|p| p.route_search.as_ref())
+        .and_then(|p| p.route_search())
         .is_none());
     // ctrl+f opens the full-text content search overlay.
     app.focus = mantis::app::Focus::Content;
@@ -560,13 +560,13 @@ fn event_loop_key_search_toggles_search() {
     assert!(app
         .command_palette
         .as_ref()
-        .and_then(|p| p.route_search.as_ref())
+        .and_then(|p| p.route_search())
         .is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(app
         .command_palette
         .as_ref()
-        .and_then(|p| p.route_search.as_ref())
+        .and_then(|p| p.route_search())
         .is_none());
     fs::remove_dir_all(&dir).ok();
 }

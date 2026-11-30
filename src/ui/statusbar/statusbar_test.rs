@@ -122,7 +122,7 @@ fn statusbar_shows_diagnostic_counts_and_active_line_message() {
 fn statusbar_ranges_follow_elision_at_narrow_widths() {
     let mut app = make_app();
     app.worktree_count = 3;
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 2,
@@ -135,7 +135,7 @@ fn statusbar_ranges_follow_elision_at_narrow_widths() {
     app.current_syntax = Some("Rust".to_string());
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 4 }];
     app.file_encoding = Some("UTF-8".to_string());
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
 
     for width in [10, 20, 40, 80, 140] {
         let (line, ranges) = build_normal_line(&app, Style::default(), width);
@@ -281,7 +281,7 @@ fn tree_focus_no_keybinding_hint() {
 #[test]
 fn tree_focus_hidden() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[hidden]"));
 }
@@ -374,7 +374,7 @@ fn content_focus_no_keybinding_hint() {
 #[test]
 fn scroll_percentage_shown() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -391,7 +391,7 @@ fn scroll_percentage_shown() {
 #[test]
 fn status_bar_labels_viewport_and_cursor_positions() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -412,7 +412,7 @@ fn status_bar_labels_viewport_and_cursor_positions() {
 #[test]
 fn scroll_percentage_no_file() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = None;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("%"));
@@ -421,7 +421,7 @@ fn scroll_percentage_no_file() {
 #[test]
 fn scroll_percentage_labels_the_end_as_bottom() {
     let mut app = make_app();
-    app.show_scroll_percentage = true;
+    app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
     app.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
@@ -592,7 +592,7 @@ fn git_info_str_behind_only() {
 #[test]
 fn watch_badge_shown_when_active() {
     let mut app = make_app();
-    app.auto_watch = true;
+    app.config.content.watch = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[watch]"));
 }
@@ -607,7 +607,7 @@ fn watch_badge_hidden_when_inactive() {
 #[test]
 fn file_info_shows_encoding_and_line_ending() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
@@ -617,7 +617,7 @@ fn file_info_shows_encoding_and_line_ending() {
 #[test]
 fn file_info_shows_encoding_without_line_ending() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("ASCII".to_string());
     app.file_line_ending = None;
     let text = render_bar_width(&app, 120);
@@ -628,7 +628,7 @@ fn file_info_shows_encoding_without_line_ending() {
 #[test]
 fn file_info_hidden_when_toggled_off() {
     let mut app = make_app();
-    app.show_file_info = false;
+    app.config.content.show_file_info = false;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
@@ -638,7 +638,7 @@ fn file_info_hidden_when_toggled_off() {
 #[test]
 fn file_info_mixed_endings_shown() {
     let mut app = make_app();
-    app.show_file_info = true;
+    app.config.content.show_file_info = true;
     app.file_encoding = Some("UTF-8".to_string());
     app.file_line_ending = Some("mixed".to_string());
     let text = render_bar_width(&app, 120);
@@ -701,7 +701,7 @@ fn diff_mode_badge_shown_when_diff_and_git_mode() {
     app.focus = Focus::Content;
     app.is_diff = true;
     app.git_mode = true;
-    app.diff_mode = crate::app::DiffMode::Staged;
+    app.config.git.diff.mode = crate::app::DiffMode::Staged;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[diff: staged"));
 }
@@ -712,7 +712,7 @@ fn diff_mode_badge_uses_diff_mode_label() {
     app.focus = Focus::Content;
     app.is_diff = true;
     app.git_mode = true;
-    app.diff_mode = crate::app::DiffMode::Unstaged;
+    app.config.git.diff.mode = crate::app::DiffMode::Unstaged;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[diff: unstaged"));
 }
@@ -723,7 +723,7 @@ fn diff_mode_badge_hidden_when_not_diff() {
     app.focus = Focus::Content;
     app.is_diff = false;
     app.git_mode = true;
-    app.diff_mode = crate::app::DiffMode::All;
+    app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
 }
@@ -734,7 +734,7 @@ fn diff_mode_badge_hidden_when_not_git_mode() {
     app.focus = Focus::Content;
     app.is_diff = true;
     app.git_mode = false;
-    app.diff_mode = crate::app::DiffMode::All;
+    app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
 }
@@ -775,7 +775,7 @@ fn narrow20_keeps_version() {
 #[test]
 fn narrow_keeps_errors_over_badges() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.walk_errors = 3;
     // Version " vX.Y.Z" (8) + " [!3]" (5) = 13; " [hidden]" (9) = 22 total.
     // At width 19, one must go; [hidden] (P_INFO=2) has lower priority than
@@ -792,7 +792,7 @@ fn narrow_keeps_errors_over_badges() {
 #[test]
 fn narrow_keeps_git_over_badges() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 2,
@@ -854,7 +854,7 @@ fn narrow_keeps_config_error() {
 fn narrow_drops_meta_before_badges() {
     let mut app = make_app();
     app.status_message = Some(StatusMessage::new("hello", std::time::Instant::now()));
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     // Total: [hidden] (9) + hello (6) + version (7) = 22.
     // At width 20: drop hello (P_META=1) → 16 (≤20).
     // [hidden] (P_INFO=2) and version stay.
@@ -916,9 +916,9 @@ fn fold_stats_with_yaml_anchors() {
 #[test]
 fn bar_never_overflows_various_widths() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_mode = true;
-    app.auto_watch = true;
+    app.config.content.watch = true;
     app.walk_errors = 2;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
@@ -982,7 +982,7 @@ fn explicit_left_right_only_listed_segments_render() {
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
     // Enable show_hidden and auto_watch so badges and (unlisted) message
     // segments have content.
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.status_message = Some(StatusMessage::new("hello", std::time::Instant::now()));
     let text = render_bar_width(&app, 200);
     // Badges on left.
@@ -1017,7 +1017,7 @@ fn explicit_elision_still_drops_lowest_priority() {
         };
         App::new(PathBuf::from("."), cfg, None, None).unwrap()
     };
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     // Visible: "[hidden]"(9) + " vX.Y.Z"(~8) = ~17 total.
     // At width 8, neither fits; elision drops [hidden] (P_INFO=2) first,
     // leaving version (P_VER=5) — but version alone is ~8 chars, might barely
@@ -1039,7 +1039,7 @@ fn explicit_elision_still_drops_lowest_priority() {
 #[test]
 fn default_config_left_segment_starts_at_col_0() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     let text = render_bar_width(&app, 200);
     assert!(
         text.starts_with(" [hidden]"),
@@ -1076,7 +1076,7 @@ fn default_config_lnum_right_side() {
 #[test]
 fn wide_bar_left_plus_gap_plus_right_equals_max() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
@@ -1117,7 +1117,7 @@ fn custom_right_only_version() {
         ..Config::default()
     };
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     let text = render_bar_width(&app, 200);
     let version = format!("v{}", env!("CARGO_PKG_VERSION"));
     // Version should be the only right-side segment, at the end.
@@ -1151,7 +1151,7 @@ fn empty_right_all_left() {
         ..Config::default()
     };
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     let text = render_bar_width(&app, 200);
     let version = format!("v{}", env!("CARGO_PKG_VERSION"));
     // In default mode (both None), version is on the right, badges on left.
@@ -1174,7 +1174,7 @@ fn nonexistent_id_ignored() {
         ..Config::default()
     };
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     let text = render_bar_width(&app, 200);
     // "nonexistent" doesn't match any built segment; only badges (left) appear.
     assert!(text.starts_with(" [hidden]"));
@@ -1324,7 +1324,7 @@ fn two_row_mode_spreads_left_and_right_groups_on_separate_rows() {
     // the bottom row instead of sharing one elided line.
     let mut app = make_app();
     app.config.statusbar.height = 2;
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
@@ -1401,7 +1401,7 @@ fn single_row_default_unchanged_with_height_2_in_narrow_width() {
 #[test]
 fn custom_separator_replaces_space_between_segments() {
     let mut app = make_app();
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,

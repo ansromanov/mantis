@@ -42,7 +42,7 @@ fn diagnostics_picker_opens_the_diagnostics_palette_route() {
     );
     app.open_diagnostics_picker();
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route),
+        app.command_palette.as_ref().map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -439,11 +439,11 @@ fn app_git_show_fields_default_matches_config() {
     let app = app_for(&root);
     let cfg = Config::default();
     assert_eq!(
-        app.git_show_untracked, cfg.git.show_untracked,
+        app.config.git.show_untracked, cfg.git.show_untracked,
         "git_show_untracked must match Config::default()"
     );
     assert_eq!(
-        app.git_show_ignored, cfg.git.show_ignored,
+        app.config.git.show_ignored, cfg.git.show_ignored,
         "git_show_ignored must match Config::default()"
     );
     fs::remove_dir_all(&root).ok();
@@ -656,10 +656,13 @@ fn toggle_word_wrap_via_command_persists_to_config() {
 fn toggle_line_numbers_via_command_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    let initial = app.show_line_numbers;
+    let initial = app.config.content.line_numbers;
     app.command_palette = Some(palette_with_query("Toggle line numbers"));
     app.dispatch_command();
-    assert_eq!(app.show_line_numbers, !initial, "app field should toggle");
+    assert_eq!(
+        app.config.content.line_numbers, !initial,
+        "app field should toggle"
+    );
     assert_eq!(
         app.config.content.line_numbers, !initial,
         "config.content.line_numbers should persist the toggle"
@@ -1225,7 +1228,7 @@ fn outline_opens_with_cursor_symbol_selected_and_enter_jumps_to_declaration() {
     let selected = app
         .command_palette
         .as_ref()
-        .and_then(|palette| palette.route_symbols.as_ref())
+        .and_then(|palette| palette.route_symbols())
         .and_then(crate::search::SymbolPicker::selected_symbol)
         .map(|symbol| symbol.name.as_str());
     assert_eq!(selected, Some("run"));
@@ -1261,7 +1264,9 @@ fn dispatch_palette_goto_line_jumps_and_closes_palette() {
 
     let mut p = CommandPalette::default();
     p.push(':');
-    p.route_goto_line = Some(crate::search::GotoLineState::new());
+    p.enter_route(crate::command_palette::RoutePicker::GotoLine(
+        crate::search::GotoLineState::new(),
+    ));
     p.push('2');
     p.push('0');
     app.command_palette = Some(p);

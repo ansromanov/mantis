@@ -450,7 +450,7 @@ fn draw_tree_file_node_has_no_arrow() {
 
 fn make_app_with_icons() -> App {
     let mut app = make_app(false, HashMap::new());
-    app.icons_enabled = true;
+    app.config.tree.icons = true;
     app
 }
 
@@ -492,7 +492,7 @@ fn draw_tree_expanded_dir_hides_arrow_when_icons_active() {
 #[test]
 fn draw_tree_dirs_still_show_arrows_when_icons_disabled() {
     let mut app = make_app_with_icons();
-    app.icons_enabled = false;
+    app.config.tree.icons = false;
     let node = make_node("src", true, false);
     app.nodes = vec![node];
     let rows = render_tree(&mut app, 40, 5);
@@ -623,7 +623,7 @@ fn draw_tree_records_tree_offset_zero_on_first_render() {
 #[test]
 fn draw_tree_independent_scroll_preserves_scroll_position() {
     let mut app = make_app(false, HashMap::new());
-    app.tree_independent_scroll = true;
+    app.config.tree.independent_scroll = true;
     app.nodes = (0..20)
         .map(|i| {
             let mut n = make_node(&format!("file{i}.rs"), false, false);

@@ -283,7 +283,7 @@ fn draw_short_terminal_names_height_requirement() {
 fn draw_two_row_statusbar_reserves_last_two_rows() {
     let mut app = make_app();
     app.config.statusbar.height = 2;
-    app.show_hidden = true;
+    app.config.tree.show_hidden = true;
     app.git_info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".into()),
         ahead: 0,

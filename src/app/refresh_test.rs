@@ -38,17 +38,15 @@ fn tick_debounce_clears_dirty_after_quiet_period() {
 
 #[test]
 fn config_reload_applies_icons_default_when_no_plugin_owns_icon_map() {
-    let mut app = App {
-        icons_enabled: true,
-        ..create_base_app()
-    };
-    // No plugin_contributions entry with has_icon_map: icons_enabled came
-    // from somewhere else (or stale state), so the config default should win.
+    let mut app = create_base_app();
+    app.config.tree.icons = true;
+    // No plugin owns the icon map, so the reloaded config's default wins over
+    // the value set before the reload.
     let cfg = crate::config::Config::default();
     app.apply_reloaded_config(cfg);
 
     assert!(
-        !app.icons_enabled,
+        !app.config.tree.icons,
         "reload must apply cfg.tree.icons default when no plugin owns the icon map"
     );
 }
@@ -74,7 +72,6 @@ fn create_base_app() -> App {
         expanded: HashSet::new(),
         tree_selected: 0,
         tree_scroll: 0,
-        tree_independent_scroll: false,
         content: Vec::new(),
         highlighted: Vec::new(),
         virtual_file: None,
@@ -124,8 +121,6 @@ fn create_base_app() -> App {
         geo: Default::default(),
         context_menu: None,
         menu_bar_state: None,
-        show_hidden: false,
-        ignore_gitignore: false,
         tree_revision: 0,
         tree_width: 28,
         show_help: false,
@@ -135,9 +130,6 @@ fn create_base_app() -> App {
         tab_action_request: None,
         theme,
         git_status_enabled: false,
-        git_show_deleted: false,
-        git_show_untracked: true,
-        git_show_ignored: false,
         git_info: None,
         worktree_count: 0,
         git_status_map: HashMap::new(),
@@ -151,19 +143,12 @@ fn create_base_app() -> App {
         revision_picker: None,
         worktree_picker: None,
         bug_report: None,
-        show_scrollbar: false,
-        show_scroll_percentage: false,
-        show_line_numbers: false,
         show_blame: false,
         blame_before_commit: false,
         show_about: false,
         show_welcome: false,
         walk_errors: 0,
         config_error: None,
-        auto_watch: false,
-        show_file_info: false,
-        indent_guides: false,
-        icons_enabled: false,
         keys: crate::config::Keymap::default(),
         config: Config::default(),
         config_baseline: Config::default(),
@@ -183,6 +168,7 @@ fn create_base_app() -> App {
         file_watch_path: None,
         root_watcher: None,
         root_watch_rx: None,
+        root_ignore: None,
         config_watcher: None,
         config_watch_rx: None,
         config_dirty: false,
@@ -226,7 +212,6 @@ fn create_base_app() -> App {
         session_last_save: std::time::Instant::now(),
         clipboard_capture: Vec::new(),
         command_usage: crate::command_usage::UsageStats::default(),
-        diff_mode: crate::app::DiffMode::default(),
         tree_filter: None,
         is_log: false,
         is_jsonl: false,
@@ -284,12 +269,12 @@ show_file_info = true
     app.handle_config_change();
 
     // Verify that safe settings are hot-reloaded
-    assert!(app.show_hidden);
+    assert!(app.config.tree.show_hidden);
     assert_eq!(app.tree_width, 42);
     assert!(app.word_wrap);
-    assert!(!app.show_line_numbers);
-    assert!(!app.show_scrollbar);
-    assert!(app.auto_watch);
+    assert!(!app.config.content.line_numbers);
+    assert!(!app.config.content.scrollbar);
+    assert!(app.config.content.watch);
 
     // Status message should indicate config is reloaded
     let status = app.status_message.as_ref().expect("status message");
@@ -317,13 +302,13 @@ fn tick_flushes_palette_content_search_debounce() {
     }
     let mut p = crate::command_palette::CommandPalette::default();
     p.push('#');
-    p.route_search = Some(s);
+    p.enter_route(crate::command_palette::RoutePicker::Search(s));
     app.command_palette = Some(p);
 
     let results = |app: &App| {
         app.command_palette
             .as_ref()
-            .and_then(|p| p.route_search.as_ref())
+            .and_then(|p| p.route_search())
             .map(|s| s.content_results.len())
             .unwrap_or(0)
     };
@@ -558,4 +543,15 @@ fn tick_reports_a_change_when_a_file_load_arrives() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(changed, "an applied load needs a redraw");
+}
+
+#[test]
+fn reloading_the_config_applies_a_changed_diff_mode() {
+    // The diff mode used to be copied into App at startup and was never
+    // refreshed on hot-reload; it is read from the config now.
+    let mut app = create_base_app();
+    let mut cfg = crate::config::Config::default();
+    cfg.git.diff.mode = crate::app::DiffMode::Staged;
+    app.apply_reloaded_config(cfg);
+    assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 }

@@ -1,14 +1,17 @@
-version = "0.26.0"
-date = "2026-11-29"
+version = "0.27.0"
+date = "2026-11-30"
 whats_new = """
-### Features
-
-- *(keys)* Focus follows what you open; consistent rules in popups (#898)
-- *(search)* One search window — shortcuts open the palette in the matching mode (#899)
-- *(ui)* A clickable row of key hints for the current context (#900)
-- *(search)* Opening a result focuses the content pane (#902)
-
 ### Bug Fixes
 
-- *(config)* Migration tests no longer race other tests through XDG_CONFIG_HOME (#912)"""
-release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.26.0"
+- *(deps)* Update crates with RustSec advisories (#913)
+- *(terminal)* Exit instead of spinning at 100% CPU when the terminal is closed (#940)
+- *(dirs)* Tests and benches never touch the user's config or state; empty XDG vars count as unset (#938)
+- *(content)* Every content switch resets the view mode through one helper (#942)
+- *(mouse)* Overlays above the menu bar come from the overlay stack, so the theme picker blocks it (#947)
+
+### Performance
+
+- *(search)* In-file search reads borrowed lines and finds a line's matches by binary search (#936)
+- *(blame)* Cache failures and share blame lines instead of cloning them every frame (#934)
+- *(loop)* Redraw an idle screen only when tick() reports a change (#937)"""
+release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.27.0"

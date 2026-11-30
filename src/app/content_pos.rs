@@ -232,7 +232,7 @@ impl App {
                 return 0;
             }
         }
-        let ln = if self.show_line_numbers {
+        let ln = if self.config.content.line_numbers {
             self.line_count().to_string().len().max(1) + 1
         } else {
             0

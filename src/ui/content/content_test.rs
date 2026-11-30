@@ -39,7 +39,7 @@ fn search_highlight_on_correct_wrapped_row() {
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
         app.virtual_file = None;
-        app.show_line_numbers = false; // content starts flush at inner.x = 1
+        app.config.content.line_numbers = false; // content starts flush at inner.x = 1
         app.active_line = usize::MAX; // disable active-line tint so only search highlights colour cells
         app.word_wrap = true;
         app.content = vec![line.clone()];
@@ -102,7 +102,7 @@ fn search_highlight_spans_wrap_boundary() {
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
         app.virtual_file = None;
-        app.show_line_numbers = false;
+        app.config.content.line_numbers = false;
         app.active_line = usize::MAX; // disable active-line tint so only search highlights colour cells
         app.word_wrap = true;
         app.content = vec![line.clone()];
@@ -256,7 +256,7 @@ fn line_number_gutter_shown_by_default() {
 fn line_number_gutter_hidden_when_disabled() {
     let (mut app, _dir) = render_app();
     let buffer = render_content(&mut app, |app| {
-        app.show_line_numbers = false;
+        app.config.content.line_numbers = false;
         app.current_file = None;
         app.virtual_file = None;
         app.content = vec!["hello".to_string()];
@@ -360,7 +360,7 @@ fn draw_with_selection_highlights_bg() {
 #[test]
 fn draw_scrollbar_visible_when_recently_scrolled() {
     let (mut app, _dir) = render_app();
-    app.show_scrollbar = true;
+    app.config.content.scrollbar = true;
     app.content_scrolled_at = std::time::Instant::now();
     let _buffer = render_content(&mut app, |app| {
         app.current_file = None;

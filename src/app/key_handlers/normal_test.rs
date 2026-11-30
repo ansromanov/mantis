@@ -44,7 +44,7 @@ fn uppercase_o_opens_symbol_outline_when_provider_symbols_exist() {
     app.handle_key(key(KeyCode::Char('O')));
 
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route),
+        app.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Symbols)
     );
     fs::remove_dir_all(&root).ok();
@@ -71,7 +71,7 @@ fn content_exclamation_opens_diagnostics_picker() {
     );
     app.handle_key(key(KeyCode::Char('!')));
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route),
+        app.command_palette.as_ref().map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -500,7 +500,10 @@ fn tree_end_then_home_keeps_selection_in_view() {
     }
     let mut app = app_for(&root);
     app.focus = Focus::Tree;
-    assert!(!app.tree_independent_scroll, "default mode under test");
+    assert!(
+        !app.config.tree.independent_scroll,
+        "default mode under test"
+    );
     app.geo.tree_area = Rect {
         x: 0,
         y: 0,
@@ -702,10 +705,14 @@ fn toggle_diff_staged_persists_to_config() {
     let mut app = app_for(&root);
     app.focus = Focus::Content;
     app.is_diff = true;
-    app.diff_mode = DiffMode::All;
+    app.config.git.diff.mode = DiffMode::All;
     // toggle_diff_staged defaults to "s".
     app.handle_key(key(KeyCode::Char('s')));
-    assert_eq!(app.diff_mode, DiffMode::Staged, "should cycle to Staged");
+    assert_eq!(
+        app.config.git.diff.mode,
+        DiffMode::Staged,
+        "should cycle to Staged"
+    );
     assert_eq!(
         app.config.git.diff.mode,
         DiffMode::Staged,
@@ -713,7 +720,7 @@ fn toggle_diff_staged_persists_to_config() {
     );
     // Cycle again.
     app.handle_key(key(KeyCode::Char('s')));
-    assert_eq!(app.diff_mode, DiffMode::Unstaged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     fs::remove_dir_all(&root).ok();
 }
@@ -818,11 +825,14 @@ fn toggle_line_numbers_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    let initial = app.show_line_numbers;
+    let initial = app.config.content.line_numbers;
     // toggle_line_numbers ships unbound (palette-only); bind a key.
     app.keys.toggle_line_numbers = crate::config::bind(&["L"]);
     app.handle_key(key(KeyCode::Char('L')));
-    assert_eq!(app.show_line_numbers, !initial, "app field should toggle");
+    assert_eq!(
+        app.config.content.line_numbers, !initial,
+        "app field should toggle"
+    );
     assert_eq!(
         app.config.content.line_numbers, !initial,
         "config.content.line_numbers should persist the toggle"
@@ -1850,7 +1860,7 @@ fn ctrl_f_opens_the_palette_in_content_search_and_esc_closes_it() {
     let mut app = app_for(&root);
     app.handle_key(ctrl('f'));
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route),
+        app.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Content)
     );
     // Opened by a shortcut: Esc closes the whole window, not just the route.

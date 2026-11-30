@@ -80,12 +80,15 @@ impl App {
             .as_ref()
             .is_some_and(|f| f.full_paths_cache.is_none())
         {
-            let mut all =
-                crate::tree::collect_all_dirs(&self.root, self.show_hidden, self.ignore_gitignore);
+            let mut all = crate::tree::collect_all_dirs(
+                &self.root,
+                self.config.tree.show_hidden,
+                self.config.git.ignore_gitignore,
+            );
             all.extend(crate::tree::collect_all_files(
                 &self.root,
-                self.show_hidden,
-                self.ignore_gitignore,
+                self.config.tree.show_hidden,
+                self.config.git.ignore_gitignore,
             ));
             // Pair each path with its lowercased file name up front so the
             // per-keystroke matching below is allocation-free.
