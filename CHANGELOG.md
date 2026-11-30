@@ -1,3 +1,8 @@
+## [0.28.0] - 2026-11-30
+
+### Performance
+
+- *(watch)* Ignore watcher events from gitignored paths and stat only in follow mode (#954)
 ## [0.27.0] - 2026-11-30
 
 ### Bug Fixes
