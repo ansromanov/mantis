@@ -121,8 +121,6 @@ fn create_base_app() -> App {
         geo: Default::default(),
         context_menu: None,
         menu_bar_state: None,
-        show_hidden: false,
-        ignore_gitignore: false,
         tree_revision: 0,
         tree_width: 28,
         show_help: false,
@@ -132,9 +130,6 @@ fn create_base_app() -> App {
         tab_action_request: None,
         theme,
         git_status_enabled: false,
-        git_show_deleted: false,
-        git_show_untracked: true,
-        git_show_ignored: false,
         git_info: None,
         worktree_count: 0,
         git_status_map: HashMap::new(),
@@ -216,7 +211,6 @@ fn create_base_app() -> App {
         session_last_save: std::time::Instant::now(),
         clipboard_capture: Vec::new(),
         command_usage: crate::command_usage::UsageStats::default(),
-        diff_mode: crate::app::DiffMode::default(),
         tree_filter: None,
         is_log: false,
         is_jsonl: false,
@@ -274,7 +268,7 @@ show_file_info = true
     app.handle_config_change();
 
     // Verify that safe settings are hot-reloaded
-    assert!(app.show_hidden);
+    assert!(app.config.tree.show_hidden);
     assert_eq!(app.tree_width, 42);
     assert!(app.word_wrap);
     assert!(!app.config.content.line_numbers);
@@ -548,4 +542,15 @@ fn tick_reports_a_change_when_a_file_load_arrives() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(changed, "an applied load needs a redraw");
+}
+
+#[test]
+fn reloading_the_config_applies_a_changed_diff_mode() {
+    // The diff mode used to be copied into App at startup and was never
+    // refreshed on hot-reload; it is read from the config now.
+    let mut app = create_base_app();
+    let mut cfg = crate::config::Config::default();
+    cfg.git.diff.mode = crate::app::DiffMode::Staged;
+    app.apply_reloaded_config(cfg);
+    assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 }

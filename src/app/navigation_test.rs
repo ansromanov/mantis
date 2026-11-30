@@ -684,7 +684,7 @@ fn git_mode_shows_deleted_files_even_when_ghost_rows_are_disabled() {
     let mut app = app_for(&root);
     let deleted = root.join("removed.txt");
     app.git_mode = true;
-    app.git_show_deleted = false;
+    app.config.git.show_deleted = false;
     app.git_status_map
         .insert(deleted.clone(), crate::git::GitStatus::Deleted);
     app.rebuild(false);

@@ -46,10 +46,8 @@ impl App {
                 true
             }
             "toggle_hidden" => {
-                self.show_hidden = !self.show_hidden;
-                self.config.tree.show_hidden = self.show_hidden;
+                self.update_config(|c| c.tree.show_hidden = !c.tree.show_hidden);
                 self.reload();
-                self.save_config();
                 true
             }
             "search_files" => {
@@ -220,9 +218,7 @@ impl App {
             }
             "toggle_diff_staged" => {
                 if self.is_diff {
-                    self.diff_mode = self.diff_mode.next();
-                    self.config.git.diff.mode = self.diff_mode;
-                    self.save_config();
+                    self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                     if let Some(path) = self.current_file.clone() {
                         self.show_working_tree_diff(&path);
                     }

@@ -705,10 +705,14 @@ fn toggle_diff_staged_persists_to_config() {
     let mut app = app_for(&root);
     app.focus = Focus::Content;
     app.is_diff = true;
-    app.diff_mode = DiffMode::All;
+    app.config.git.diff.mode = DiffMode::All;
     // toggle_diff_staged defaults to "s".
     app.handle_key(key(KeyCode::Char('s')));
-    assert_eq!(app.diff_mode, DiffMode::Staged, "should cycle to Staged");
+    assert_eq!(
+        app.config.git.diff.mode,
+        DiffMode::Staged,
+        "should cycle to Staged"
+    );
     assert_eq!(
         app.config.git.diff.mode,
         DiffMode::Staged,
@@ -716,7 +720,7 @@ fn toggle_diff_staged_persists_to_config() {
     );
     // Cycle again.
     app.handle_key(key(KeyCode::Char('s')));
-    assert_eq!(app.diff_mode, DiffMode::Unstaged);
+    assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     fs::remove_dir_all(&root).ok();
 }
