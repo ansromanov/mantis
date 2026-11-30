@@ -241,6 +241,8 @@ impl EventSource for event_source::RawEventSource {
 /// pipe has been drained. Mirrors the Unix `/dev/tty` reopening trick that
 /// `less` and other pagers use.
 #[cfg(windows)]
+// SAFETY: SetStdHandle gets a console handle this process opened and keeps open (it is leaked below).
+#[allow(unsafe_code)]
 fn redirect_stdin_to_console() -> io::Result<()> {
     use std::os::windows::io::AsRawHandle;
 
@@ -291,6 +293,8 @@ fn redirect_stdin_to_tty() -> io::Result<()> {
 
 /// Redirects stdin using an injected terminal opener so failure handling can
 /// be tested without changing the test process's standard input.
+// SAFETY: process-level descriptor and signal setup on descriptors this process owns.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn redirect_stdin_to_tty_with(open: impl FnOnce() -> io::Result<std::fs::File>) -> io::Result<()> {
     use std::os::unix::io::AsRawFd;
@@ -621,6 +625,8 @@ extern "C" fn on_termination_signal(_sig: libc::c_int) {
 /// `TERMINATION_GRACE` after the signal: on a hung-up terminal crossterm's
 /// input reader can loop forever on EOF (for example in the startup keyboard
 /// query), and the event loop never gets to check the flag.
+// SAFETY: process-level descriptor and signal setup on descriptors this process owns.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn install_termination_handlers() {
     let handler = on_termination_signal as extern "C" fn(libc::c_int) as libc::sighandler_t;
@@ -665,6 +671,8 @@ fn install_termination_handlers() {}
 /// True when the terminal has been closed under us: a termination signal was
 /// received, or stdin is a tty whose peer hung up. Without this check the
 /// event loop busy-reads EOF forever after the terminal window disappears.
+// SAFETY: process-level descriptor and signal setup on descriptors this process owns.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn terminal_gone() -> bool {
     if TERMINATION_REQUESTED.load(std::sync::atomic::Ordering::Relaxed) {
@@ -701,6 +709,8 @@ fn detach_from_terminal() {
 fn detach_from_terminal() {}
 
 /// Replaces each of `fds` with a descriptor for `/dev/null`.
+// SAFETY: process-level descriptor and signal setup on descriptors this process owns.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn detach_fds(fds: &[libc::c_int]) -> io::Result<()> {
     use std::os::unix::io::AsRawFd;

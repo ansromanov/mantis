@@ -230,6 +230,8 @@ fn test_diagnostics_palette_actions_registered() {
 /// Regression test for PR #643: the first-run welcome overlay must be
 /// keyed off an isolated, file-based flag so it only appears once, and
 /// must not leak between test runs that isolate `MANTIS_STATE_DIR`.
+// SAFETY: test-only environment change; tests that touch this variable hold a lock or run in their own process.
+#[allow(unsafe_code)]
 #[test]
 fn test_welcome_overlay_shown_once_per_state_dir() {
     let state_dir = std::env::temp_dir().join(format!(

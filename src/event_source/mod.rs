@@ -133,6 +133,8 @@ struct StdinReader {
 
 #[cfg(unix)]
 impl PollReader for StdinReader {
+    // SAFETY: plain libc calls on a descriptor this code owns, with pointers to live local buffers.
+    #[allow(unsafe_code)]
     fn poll(&mut self, timeout_ms: libc::c_int) -> io::Result<bool> {
         loop {
             let mut pfd = libc::pollfd {
@@ -152,6 +154,8 @@ impl PollReader for StdinReader {
         }
     }
 
+    // SAFETY: plain libc calls on a descriptor this code owns, with pointers to live local buffers.
+    #[allow(unsafe_code)]
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         loop {
             let n =

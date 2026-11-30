@@ -1,0 +1,47 @@
+# cargo-deny: what may enter the dependency graph. CI runs `cargo deny check`
+# (licenses, bans, sources on every pull request; advisories in deny.yml).
+
+[graph]
+all-features = true
+
+[advisories]
+# A RustSec advisory fails the check. An unmaintained crate with no maintained
+# replacement yet goes into `ignore` with the reason, and leaves when it can.
+ignore = []
+
+[licenses]
+# Permissive licences only, so the project's own licence terms stay intact.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "MPL-2.0",
+    "BSL-1.0",
+    "Unlicense",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+# The list is shared across repositories; a licence nothing here uses is fine.
+unused-allowed-license = "allow"
+
+# Mantis itself is GPL-3.0-or-later; its dependencies stay permissive.
+[[licenses.exceptions]]
+name = "mantis"
+allow = ["GPL-3.0-or-later"]
+
+[bans]
+# Two versions of one crate are reported, not refused: they come and go with upstream releases.
+multiple-versions = "warn"
+wildcards = "deny"
+# Crates of one workspace depend on each other by path.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

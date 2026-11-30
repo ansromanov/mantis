@@ -38,6 +38,8 @@ pub(super) fn get_colorfgbg_background() -> Option<ThemeMode> {
     None
 }
 
+// SAFETY: plain libc calls on a descriptor this code owns, with pointers to live local buffers.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 fn query_osc_11() -> Option<ThemeMode> {
     use std::io::Write;

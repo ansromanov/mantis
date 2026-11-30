@@ -878,6 +878,8 @@ fn should_render_skips_an_unchanged_idle_screen() {
     assert!(should_render(false, false, long_ago, now));
 }
 
+// SAFETY: plain libc calls on a descriptor this code owns, with pointers to live local buffers.
+#[allow(unsafe_code)]
 #[cfg(unix)]
 #[test]
 fn detaching_a_dead_output_makes_later_writes_succeed() {

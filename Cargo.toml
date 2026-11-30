@@ -57,3 +57,10 @@ criterion = { version = "0.8", features = ["html_reports"] }
 [[bench]]
 name = "performance"
 harness = false
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
