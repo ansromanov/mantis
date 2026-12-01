@@ -26,25 +26,52 @@ impl App {
         config_path: Option<std::path::PathBuf>,
         config_error: Option<String>,
     ) -> anyhow::Result<Self> {
-        let expanded = HashSet::new();
+        // The session's expanded directories are applied before the first
+        // walk, so a restored tree is walked once rather than twice.
+        let session_state = crate::session::load(&root);
+        let expanded: HashSet<PathBuf> = session_state
+            .as_ref()
+            .map(|s| {
+                s.expanded
+                    .iter()
+                    .filter(|dir| dir.starts_with(&root) && dir.is_dir())
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
         let git_status_enabled = cfg.git.status;
         let git_show_deleted = cfg.git.show_deleted;
         let effective_show_ignored = cfg.git.show_ignored || cfg.git.ignore_gitignore;
-        let git_details = if git_status_enabled {
-            crate::git::repo_status_details(&root, cfg.git.show_untracked, effective_show_ignored)
-        } else {
-            crate::git::GitStatusDetails::default()
-        };
+        // The three git queries are independent subprocesses; running them at
+        // once takes as long as the slowest instead of their sum.
+        let (git_details, git_info, worktree_count) = std::thread::scope(|scope| {
+            let status = scope.spawn(|| {
+                if git_status_enabled {
+                    crate::git::repo_status_details(
+                        &root,
+                        cfg.git.show_untracked,
+                        effective_show_ignored,
+                    )
+                } else {
+                    crate::git::GitStatusDetails::default()
+                }
+            });
+            let info = scope.spawn(|| {
+                git_status_enabled
+                    .then(|| crate::git::repo_info(&root))
+                    .flatten()
+            });
+            let worktrees = scope.spawn(|| crate::git::worktree_list(&root).len());
+            (
+                status.join().unwrap_or_default(),
+                info.join().unwrap_or_default(),
+                worktrees.join().unwrap_or_default(),
+            )
+        });
         let git_status_map = git_details.status_map;
         let git_staged_files = git_details.staged;
         let git_unstaged_files = git_details.unstaged;
         let git_untracked_files = git_details.untracked;
-        let git_info = if git_status_enabled {
-            crate::git::repo_info(&root)
-        } else {
-            None
-        };
-        let worktree_count = crate::git::worktree_list(&root).len();
         let deleted = super::deleted_set(&git_status_map, git_show_deleted);
         let (nodes, walk_errors) = build_visible(
             &root,
@@ -233,25 +260,14 @@ impl App {
             update_rx,
         };
 
-        // Load session state and apply it over the config-driven defaults.
-        let session_state = crate::session::load(&app.root);
-        let has_session_override = session_state.is_some();
+        // Apply the rest of the session over the config-driven defaults (its
+        // expanded directories were applied before the walk above).
         if let Some(ref s) = session_state {
-            // Restore expanded directories that still exist.
-            for dir in &s.expanded {
-                if dir.starts_with(&app.root) && dir.is_dir() {
-                    app.expanded.insert(dir.clone());
-                }
-            }
             if let Some(ref ir) = s.initial_root {
                 if ir.exists() && *ir == app.root {
                     app.initial_root = ir.clone();
                 }
             }
-        }
-
-        if has_session_override {
-            app.rebuild(true);
         }
 
         // If the session specifies a file, select it in the tree.

@@ -750,10 +750,43 @@ fn bench_in_file_search(c: &mut Criterion) {
     group.finish();
 }
 
+// ---------------------------------------------------------------------------
+// Benchmarks: startup — App::new on a git repository (git status, repo info,
+// worktrees, the first tree walk and the first file).
+// ---------------------------------------------------------------------------
+
+fn bench_startup(c: &mut Criterion) {
+    let dir = fixture_dir("startup");
+    generate_nested_files(&dir, 40, 25);
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .expect("git");
+    };
+    git(&["init", "-q"]);
+    git(&["-c", "user.name=b", "-c", "user.email=b@b", "add", "."]);
+    git(&[
+        "-c",
+        "user.name=b",
+        "-c",
+        "user.email=b@b",
+        "commit",
+        "-qm",
+        "init",
+    ]);
+    c.bench_function("startup/app_new/git_repo_1000_files", |b| {
+        b.iter(|| black_box(App::new(dir.clone(), Config::default(), None, None).unwrap()))
+    });
+    fs::remove_dir_all(&dir).ok();
+}
+
 criterion_group!(
     benches,
     bench_event_parser,
     bench_tree_walk,
+    bench_startup,
     bench_content_search,
     bench_in_file_search,
     bench_file_open,
