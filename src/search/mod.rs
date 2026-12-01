@@ -143,7 +143,9 @@ pub(crate) fn build_search_regex(
         .ok()
 }
 
-/// Each path relative to `root` as a string, for fuzzy matching.
+/// Each path relative to `root` as a string, for fuzzy matching. Every caller
+/// passes files under `root` (a walk of it, or changed files filtered to it);
+/// a path outside it would fall back to matching its full path.
 fn relative_names(root: &Path, files: &[PathBuf]) -> Vec<String> {
     files
         .iter()
@@ -326,8 +328,8 @@ impl SearchState {
             .collect();
         // Stable sort on score; ties keep the files' walk order.
         scored.sort_by_key(|&(i, score)| (std::cmp::Reverse(score), i));
+        // Order is irrelevant here: results are re-sorted by (score, index).
         self.matched = scored.iter().map(|&(i, _)| i).collect();
-        self.matched.sort_unstable();
         self.matched_query = self.query.clone();
         self.file_results = scored
             .into_iter()

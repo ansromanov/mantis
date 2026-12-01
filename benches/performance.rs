@@ -755,7 +755,8 @@ fn bench_in_file_search(c: &mut Criterion) {
 // ---------------------------------------------------------------------------
 
 fn bench_file_finder(c: &mut Criterion) {
-    let root = std::path::Path::new("/work/project");
+    // Never touched on disk: the file list is built in memory.
+    let root = std::path::Path::new("/nonexistent/bench-project");
     let files: Vec<PathBuf> = (0..20_000)
         .map(|i| {
             root.join(format!(
