@@ -293,6 +293,7 @@ impl App {
             file_watch_rx: None,
             file_watch_path: None,
             file_reload_pending: false,
+            pending_reload: None,
             last_file_reload: None,
             root_watcher: None,
             root_watch_rx: None,

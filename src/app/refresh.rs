@@ -99,11 +99,11 @@ impl App {
             && self
                 .last_file_reload
                 .is_none_or(|t| t.elapsed() >= Self::FILE_RELOAD_INTERVAL)
+            && self.request_reload_content()
         {
+            // The result lands through `drain_loads` on a later tick.
             self.file_reload_pending = false;
             self.last_file_reload = Some(self.now());
-            self.reload_content();
-            changed = true;
         }
         if let Some(ref mut p) = self.command_palette {
             if let Some(s) = p.route_search_mut() {
@@ -286,15 +286,30 @@ impl App {
         match resp {
             LoadResponse::File { seq, path, load } => {
                 if seq == self.load_seq {
+                    let reload = self.pending_reload.take();
+                    // Applying the load resets the watcher's pending flag, but
+                    // a write seen while this reload was in flight may be newer
+                    // than what the worker read: keep it pending.
+                    let write_pending = self.file_reload_pending;
                     self.apply_file_load(&path, *load);
                     self.loading = false;
+                    if let Some(reload) = reload {
+                        self.file_reload_pending = write_pending;
+                        self.finish_reload(reload);
+                    }
                     return true;
                 }
             }
             LoadResponse::Diff { seq, path, load } => {
                 if seq == self.load_seq {
+                    let reload = self.pending_reload.take();
+                    let write_pending = self.file_reload_pending;
                     self.apply_diff_load(&path, *load);
                     self.loading = false;
+                    if let Some(reload) = reload {
+                        self.file_reload_pending = write_pending;
+                        self.finish_reload(reload);
+                    }
                     return true;
                 }
             }
@@ -364,6 +379,7 @@ impl App {
     pub(super) fn invalidate_pending_load(&mut self) -> u64 {
         self.load_seq = self.load_seq.wrapping_add(1);
         self.loading = false;
+        self.pending_reload = None;
         self.load_seq
     }
 

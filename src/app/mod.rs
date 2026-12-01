@@ -281,6 +281,9 @@ pub struct App {
     file_reload_pending: bool,
     /// When the open file was last reloaded by its watcher.
     pub(crate) last_file_reload: Option<std::time::Instant>,
+    /// A watcher-driven reload running on the background loader, with the view
+    /// state to restore once it lands.
+    pending_reload: Option<file_ops::PendingReload>,
     /// Recursive watcher on the view root, used to drive tree/git refreshes from
     /// filesystem events instead of a blind timer. `None` if it could not be
     /// installed (e.g. the OS hit a watch-descriptor limit on a huge tree), in
