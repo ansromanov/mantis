@@ -584,6 +584,7 @@ fn run_event_loop(
         }
 
         dirty |= tabs.active_app_mut().tick();
+        tabs.tick_background();
     }
     Ok(())
 }

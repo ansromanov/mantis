@@ -177,6 +177,25 @@ impl App {
         changed
     }
 
+    /// Light tick for a tab that is not shown. Drains its watcher channels so
+    /// they cannot pile up while the tab is hidden (a build running in its
+    /// root), and only records that the tree, the open file or the config
+    /// changed. The work itself happens in `tick` once the tab is active, so
+    /// switching to a busy tab does one refresh instead of replaying a backlog.
+    pub fn background_tick(&mut self) {
+        if self.drain_root_watch().0 {
+            self.tree_dirty = true;
+            self.tree_dirty_at = Some(self.now());
+        }
+        if self.drain_file_watch() && self.config.content.watch {
+            self.file_reload_pending = true;
+        }
+        if self.drain_config_watch() {
+            self.config_dirty = true;
+            self.config_dirty_at = Some(self.now());
+        }
+    }
+
     /// Opens the newest file observed by the root watcher when follow mode is
     /// active, using a working-tree diff inside a repository and plain content
     /// elsewhere. A paused follow session keeps the candidate for later.
