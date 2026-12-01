@@ -750,11 +750,38 @@ fn bench_in_file_search(c: &mut Criterion) {
     group.finish();
 }
 
+// ---------------------------------------------------------------------------
+// Benchmarks: file finder — typing a query over a large project's file list.
+// ---------------------------------------------------------------------------
+
+fn bench_file_finder(c: &mut Criterion) {
+    let root = std::path::Path::new("/work/project");
+    let files: Vec<PathBuf> = (0..20_000)
+        .map(|i| {
+            root.join(format!(
+                "crate_{}/src/module_{}/file_{i}.rs",
+                i % 40,
+                i % 300
+            ))
+        })
+        .collect();
+    c.bench_function("file_finder/type_query/20k_files", |b| {
+        b.iter(|| {
+            let mut search = SearchState::with_files(root, files.clone(), 0, false);
+            for ch in "modfile12".chars() {
+                search.push(ch);
+            }
+            search.file_results.len()
+        })
+    });
+}
+
 criterion_group!(
     benches,
     bench_event_parser,
     bench_tree_walk,
     bench_content_search,
+    bench_file_finder,
     bench_in_file_search,
     bench_file_open,
     bench_highlight,

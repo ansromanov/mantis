@@ -171,6 +171,7 @@ impl App {
             root_watcher: None,
             root_watch_rx: None,
             root_ignore: None,
+            project_files: std::cell::RefCell::new(None),
             config_watcher: None,
             config_watch_rx: None,
             config_dirty: false,
