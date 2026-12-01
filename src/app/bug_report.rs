@@ -9,8 +9,12 @@ impl App {
     /// report to the clipboard instead. If browser launch fails, falls back
     /// to clipboard copying and status bar instructions.
     pub(crate) fn save_bug_report(&mut self) {
-        let title_text =
-            resolve_bug_report_title(self.bug_report.as_ref().map(|br| br.title.as_str()));
+        let title_text = resolve_bug_report_title(
+            self.overlays
+                .bug_report
+                .as_ref()
+                .map(|br| br.title.as_str()),
+        );
         let report = crate::diagnostics::DiagnosticReport::collect(self);
         let md = report.to_markdown();
         let body_text = report.body.clone();
@@ -82,7 +86,7 @@ impl App {
             }
         }
 
-        self.bug_report = None;
+        self.overlays.bug_report = None;
     }
 }
 

@@ -152,7 +152,7 @@ fn draw_search_overlay() {
 #[test]
 fn draw_history_overlay() {
     let mut app = make_app();
-    app.history = Some(HistoryState::new(
+    app.overlays.history = Some(HistoryState::new(
         PathBuf::from("test.txt"),
         vec![Commit {
             hash: "a".into(),
@@ -171,7 +171,7 @@ fn draw_history_overlay() {
 #[test]
 fn draw_theme_picker_overlay() {
     let mut app = make_app();
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     let rows = render(&mut app);
     let joined = rows.join("\n");
     assert!(joined.contains("Theme"));
@@ -180,12 +180,12 @@ fn draw_theme_picker_overlay() {
 #[test]
 fn draw_help_overlay() {
     let mut app = make_app();
-    app.show_help = true;
+    app.overlays.show_help = true;
     let backend = TestBackend::new(80, 100);
     let mut terminal = Terminal::new(backend).unwrap();
 
     // Tab 0: Getting started
-    app.help_tab = 0;
+    app.overlays.help_tab = 0;
     terminal.draw(|f| super::draw(f, &mut app)).unwrap();
     let rows = buffer_rows(&terminal);
     let joined = rows.join("\n");
@@ -194,11 +194,11 @@ fn draw_help_overlay() {
     assert!(joined.contains("Welcome to mantis!"));
 
     // Tab 1: Navigation
-    app.help_tab = crate::ui::popups::help_tabs()
+    app.overlays.help_tab = crate::ui::popups::help_tabs()
         .iter()
         .position(|&tab| tab == "Navigate")
         .unwrap();
-    app.help_scroll.scroll = usize::MAX;
+    app.overlays.help_scroll.scroll = usize::MAX;
     terminal.draw(|f| super::draw(f, &mut app)).unwrap();
     let rows = buffer_rows(&terminal);
     let joined = rows.join("\n");
@@ -208,7 +208,7 @@ fn draw_help_overlay() {
 #[test]
 fn draw_command_palette_overlay() {
     let mut app = make_app();
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     let rows = render(&mut app);
     let joined = rows.join("\n");
     assert!(joined.contains("Commands"));
@@ -217,7 +217,7 @@ fn draw_command_palette_overlay() {
 #[test]
 fn draw_about_overlay() {
     let mut app = make_app();
-    app.show_about = true;
+    app.overlays.show_about = true;
     let rows = render(&mut app);
     let joined = rows.join("\n");
     assert!(joined.contains("About"));

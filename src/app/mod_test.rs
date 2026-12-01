@@ -4,6 +4,7 @@ use super::*;
 use crate::command_palette::COMMANDS;
 use crate::config::Config;
 use crate::fold::FoldRegion;
+use crate::search::CommandPalette;
 use crate::search::{InFileMatch, SearchMode, TreeFilter};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
@@ -178,12 +179,12 @@ fn file_history_opens_picker_and_shows_diff() {
 
     // H opens the history picker.
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
-    assert!(app.history.is_some());
-    assert!(!app.history.as_ref().unwrap().commits.is_empty());
+    assert!(app.overlays.history.is_some());
+    assert!(!app.overlays.history.as_ref().unwrap().commits.is_empty());
 
     // Enter loads the diff into the content panel.
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.history.is_none());
+    assert!(app.overlays.history.is_none());
     assert!(app.is_diff);
     assert!(app.content_title.is_some());
     assert!(app.content.iter().any(|l| l.starts_with("+one")));
@@ -236,7 +237,7 @@ fn file_history_noop_without_git_history() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
-    assert!(app.history.is_none());
+    assert!(app.overlays.history.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -248,7 +249,7 @@ fn theme_picker_applies_preset() {
 
     // `t` opens the picker.
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    assert!(app.theme_picker.is_some());
+    assert!(app.overlays.theme_picker.is_some());
 
     // Filter to "monokai" and apply it.
     for c in "monokai".chars() {
@@ -256,7 +257,7 @@ fn theme_picker_applies_preset() {
     }
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
 
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     assert_eq!(
         app.theme.accent,
         crate::theme::Theme::load("monokai").unwrap().accent
@@ -271,7 +272,7 @@ fn theme_picker_esc_cancels() {
     let before = app.theme.accent;
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     assert_eq!(app.theme.accent, before); // unchanged
     fs::remove_dir_all(&root).ok();
 }
@@ -359,9 +360,9 @@ fn tree_filter_mouse_click_maps_through_visible_indices_and_closes() {
     let mut app = app_for(&root);
     // a.txt at index 0, subdir/ at index 1, long.txt at index 2+, ...
     // Set up a filter that only shows 'long.txt' (index ~2) and its ancestors.
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     for c in "long".chars() {
-        app.tree_filter.as_mut().unwrap().push(c);
+        app.overlays.tree_filter.as_mut().unwrap().push(c);
     }
     // Simulate the visible_indices that draw_tree would compute.
     let matching: Vec<usize> = (0..app.nodes.len())
@@ -379,7 +380,7 @@ fn tree_filter_mouse_click_maps_through_visible_indices_and_closes() {
         "should select the global index from visible_indices"
     );
     assert!(
-        app.tree_filter.is_none(),
+        app.overlays.tree_filter.is_none(),
         "click should accept (close) the filter"
     );
     fs::remove_dir_all(&root).ok();
@@ -1119,11 +1120,11 @@ fn normal_key_quit_sets_should_quit() {
 fn normal_key_help_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(app.show_help);
+    assert!(app.overlays.show_help);
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1169,9 +1170,9 @@ fn normal_key_esc_clears_selection() {
 fn tree_filter_key_esc_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none());
+    assert!(app.overlays.tree_filter.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1179,10 +1180,10 @@ fn tree_filter_key_esc_closes() {
 fn tree_filter_key_enter_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
-    app.tree_filter.as_mut().unwrap().push('a');
+    app.overlays.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter.as_mut().unwrap().push('a');
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none());
+    assert!(app.overlays.tree_filter.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1190,11 +1191,11 @@ fn tree_filter_key_enter_closes() {
 fn tree_filter_key_backspace_removes_char() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
-    app.tree_filter.as_mut().unwrap().push('a');
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, "a");
+    app.overlays.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter.as_mut().unwrap().push('a');
+    assert_eq!(app.overlays.tree_filter.as_ref().unwrap().query, "a");
     app.handle_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, "");
+    assert_eq!(app.overlays.tree_filter.as_ref().unwrap().query, "");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1202,11 +1203,11 @@ fn tree_filter_key_backspace_removes_char() {
 fn tree_filter_key_char_appends() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::empty()));
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, "x");
+    assert_eq!(app.overlays.tree_filter.as_ref().unwrap().query, "x");
     app.handle_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::empty()));
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, "xy");
+    assert_eq!(app.overlays.tree_filter.as_ref().unwrap().query, "xy");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1215,9 +1216,9 @@ fn tree_filter_key_moves_selection_to_first_match() {
     let root = temp_tree();
     let mut app = app_for(&root);
     // Open the tree filter explicitly (normally done via '/' with tree focus).
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.handle_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::empty()));
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, "l");
+    assert_eq!(app.overlays.tree_filter.as_ref().unwrap().query, "l");
     // tree_selected should move to the first node whose name contains 'l'
     // (long.txt at index ~2, after a.txt, b.txt, and possibly a directory).
     let matching = app
@@ -1233,7 +1234,7 @@ fn tree_filter_key_moves_selection_to_first_match() {
 fn tree_filter_key_moves_selection_to_zero_when_no_match() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.tree_selected = 2;
     app.handle_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::empty()));
     // 'z' matches nothing; selection should fall back to 0
@@ -1245,11 +1246,14 @@ fn tree_filter_key_moves_selection_to_zero_when_no_match() {
 fn tree_filter_key_unrecognized_key_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
-    app.tree_filter.as_mut().unwrap().push('a');
-    let query_before = app.tree_filter.as_ref().unwrap().query.clone();
+    app.overlays.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter.as_mut().unwrap().push('a');
+    let query_before = app.overlays.tree_filter.as_ref().unwrap().query.clone();
     app.handle_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::empty()));
-    assert_eq!(app.tree_filter.as_ref().unwrap().query, query_before);
+    assert_eq!(
+        app.overlays.tree_filter.as_ref().unwrap().query,
+        query_before
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1634,11 +1638,11 @@ fn history_mouse_scroll_down_up() {
     };
     app.geo.history_offset = 0;
 
-    if app.history.as_ref().unwrap().results_len() >= 2 {
+    if app.overlays.history.as_ref().unwrap().results_len() >= 2 {
         app.handle_mouse(mouse(MouseEventKind::ScrollDown, 1, 1));
-        assert_eq!(app.history.as_ref().unwrap().selected, 1);
+        assert_eq!(app.overlays.history.as_ref().unwrap().selected, 1);
         app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-        assert_eq!(app.history.as_ref().unwrap().selected, 0);
+        assert_eq!(app.overlays.history.as_ref().unwrap().selected, 0);
     }
     fs::remove_dir_all(&root).ok();
 }
@@ -1659,9 +1663,9 @@ fn theme_mouse_scroll_down_up() {
     app.geo.theme_offset = 0;
 
     app.handle_mouse(mouse(MouseEventKind::ScrollDown, 1, 1));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 1);
     app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1671,9 +1675,9 @@ fn theme_mouse_scroll_down_up() {
 fn command_palette_ctrl_p_opens() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert!(app.command_palette.is_some());
+    assert!(app.overlays.command_palette.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1682,9 +1686,9 @@ fn command_palette_esc_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert!(app.command_palette.is_some());
+    assert!(app.overlays.command_palette.is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1692,15 +1696,15 @@ fn command_palette_esc_closes() {
 fn command_palette_enter_executes_and_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    let help_before = app.show_help;
+    let help_before = app.overlays.show_help;
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
     // Filter for "help" so "Toggle help" is selected
     for c in "help".chars() {
         app.handle_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.command_palette.is_none());
-    assert_ne!(app.show_help, help_before);
+    assert!(app.overlays.command_palette.is_none());
+    assert_ne!(app.overlays.show_help, help_before);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1709,11 +1713,11 @@ fn command_palette_navigation() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 0);
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 1);
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1722,9 +1726,9 @@ fn command_palette_type_filters() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    let total = app.command_palette.as_ref().unwrap().results_len();
+    let total = app.overlays.command_palette.as_ref().unwrap().results_len();
     app.handle_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::empty()));
-    assert!(app.command_palette.as_ref().unwrap().results_len() < total);
+    assert!(app.overlays.command_palette.as_ref().unwrap().results_len() < total);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1744,9 +1748,9 @@ fn command_palette_mouse_scroll_down_up() {
     app.geo.command_palette_offset = 0;
 
     app.handle_mouse(mouse(MouseEventKind::ScrollDown, 1, 1));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 1);
     app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2085,15 +2089,15 @@ fn mark_content_scrolled_sets_timestamp() {
 fn handle_key_show_about_q_or_esc_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::empty()));
-    assert!(!app.show_about);
-    app.show_about = true;
+    assert!(!app.overlays.show_about);
+    app.overlays.show_about = true;
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(!app.show_about);
-    app.show_about = true;
+    assert!(!app.overlays.show_about);
+    app.overlays.show_about = true;
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(!app.show_about);
+    assert!(!app.overlays.show_about);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2101,10 +2105,10 @@ fn handle_key_show_about_q_or_esc_closes() {
 fn handle_key_show_about_enter_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     // Enter always closes the about popup (never opens browser).
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(!app.show_about);
+    assert!(!app.overlays.show_about);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2112,14 +2116,14 @@ fn handle_key_show_about_enter_closes() {
 fn handle_key_show_help_blocks_other_keys() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     // 'x' is not a close-help key, so help stays open
     app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::empty()));
     assert!(!app.should_quit);
-    assert!(app.show_help);
+    assert!(app.overlays.show_help);
     // But ?/Esc/q should close help
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2374,9 +2378,9 @@ fn history_key_esc_closes() {
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
-    assert!(app.history.is_some());
+    assert!(app.overlays.history.is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.history.is_none());
+    assert!(app.overlays.history.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2387,6 +2391,7 @@ fn history_key_up_down_navigation() {
     app.open_file(&root.join("tracked.txt"));
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
     let max = app
+        .overlays
         .history
         .as_ref()
         .unwrap()
@@ -2397,14 +2402,14 @@ fn history_key_up_down_navigation() {
         return;
     }
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, 1);
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, 0);
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().selected, 0); // stays at 0
-    app.history.as_mut().unwrap().selected = max;
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, 0); // stays at 0
+    app.overlays.history.as_mut().unwrap().selected = max;
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().selected, max); // stays at max
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, max); // stays at max
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2414,12 +2419,12 @@ fn history_key_typing_filters() {
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
-    let total = app.history.as_ref().unwrap().results_len();
+    let total = app.overlays.history.as_ref().unwrap().results_len();
     app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::empty()));
-    let filtered = app.history.as_ref().unwrap().results_len();
+    let filtered = app.overlays.history.as_ref().unwrap().results_len();
     assert!(filtered <= total);
     app.handle_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().results_len(), total);
+    assert_eq!(app.overlays.history.as_ref().unwrap().results_len(), total);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2440,22 +2445,23 @@ fn theme_key_up_down_navigation() {
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 1);
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 0);
     // Up at 0 stays 0
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 0);
     // Down at max stays at max
     let max = app
+        .overlays
         .theme_picker
         .as_ref()
         .unwrap()
         .results_len()
         .saturating_sub(1);
-    app.theme_picker.as_mut().unwrap().selected = max;
+    app.overlays.theme_picker.as_mut().unwrap().selected = max;
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, max);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, max);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2464,11 +2470,14 @@ fn theme_key_typing_filters() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    let total = app.theme_picker.as_ref().unwrap().results_len();
+    let total = app.overlays.theme_picker.as_ref().unwrap().results_len();
     app.handle_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::empty()));
-    assert!(app.theme_picker.as_ref().unwrap().results_len() < total);
+    assert!(app.overlays.theme_picker.as_ref().unwrap().results_len() < total);
     app.handle_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().results_len(), total);
+    assert_eq!(
+        app.overlays.theme_picker.as_ref().unwrap().results_len(),
+        total
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2490,14 +2499,15 @@ fn command_key_up_down_boundaries() {
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
     // Down at max stays at max
     let max = app
+        .overlays
         .command_palette
         .as_ref()
         .unwrap()
         .results_len()
         .saturating_sub(1);
-    app.command_palette.as_mut().unwrap().selected = max;
+    app.overlays.command_palette.as_mut().unwrap().selected = max;
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, max);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, max);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2566,7 +2576,7 @@ fn normal_key_theme_picker_opens() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    assert!(app.theme_picker.is_some());
+    assert!(app.overlays.theme_picker.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3002,16 +3012,16 @@ fn content_key_other_key_noop() {
 fn dispatch_command_toggle_hidden_toggles_and_reloads() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     // Filter to "toggle_hidden"
     for c in "hidden".chars() {
-        if let Some(p) = &mut app.command_palette {
+        if let Some(p) = &mut app.overlays.command_palette {
             p.push(c);
         }
     }
     let before = app.config.tree.show_hidden;
     app.dispatch_command();
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert_ne!(app.config.tree.show_hidden, before);
     fs::remove_dir_all(&root).ok();
 }
@@ -3020,14 +3030,14 @@ fn dispatch_command_toggle_hidden_toggles_and_reloads() {
 fn dispatch_command_show_about_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     for c in "about".chars() {
-        if let Some(p) = &mut app.command_palette {
+        if let Some(p) = &mut app.overlays.command_palette {
             p.push(c);
         }
     }
     app.dispatch_command();
-    assert!(app.show_about);
+    assert!(app.overlays.show_about);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3036,15 +3046,15 @@ fn dispatch_command_noop_when_no_selection() {
     let root = temp_tree();
     let mut app = app_for(&root);
     // Without a valid command selected, dispatch_command should silently do nothing
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     // Filter to something that produces no results
     for c in "zzzzzzz".chars() {
-        if let Some(p) = &mut app.command_palette {
+        if let Some(p) = &mut app.overlays.command_palette {
             p.push(c);
         }
     }
     app.dispatch_command();
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3061,7 +3071,7 @@ fn apply_selected_theme_noop_when_no_selection() {
     }
     let before = app.theme.accent;
     app.apply_selected_theme();
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     assert_eq!(app.theme.accent, before);
     fs::remove_dir_all(&root).ok();
 }
@@ -3259,7 +3269,7 @@ fn refresh_in_file_search_uses_content_lines() {
 fn mouse_help_overlay_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_mouse(mouse(MouseEventKind::Down(MouseButton::Left), 1, 1));
     // No state change expected
     assert!(!app.should_quit);
@@ -3394,7 +3404,7 @@ fn history_mouse_click_outside_area_closes() {
         height: 10,
     };
     app.handle_mouse(click(1, 1)); // outside area -> closes
-    assert!(app.history.is_none());
+    assert!(app.overlays.history.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3410,9 +3420,12 @@ fn history_mouse_click_out_of_range_index_noop() {
         width: 30,
         height: 10,
     };
-    let selected_before = app.history.as_ref().unwrap().selected;
+    let selected_before = app.overlays.history.as_ref().unwrap().selected;
     app.handle_mouse(click(1, 9)); // row 9 -> index 9, likely out of range
-    assert_eq!(app.history.as_ref().unwrap().selected, selected_before);
+    assert_eq!(
+        app.overlays.history.as_ref().unwrap().selected,
+        selected_before
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3431,9 +3444,9 @@ fn history_mouse_single_then_double_click_opens() {
     app.geo.history_offset = 0;
 
     app.handle_mouse(click(1, 0));
-    assert!(app.history.is_some());
+    assert!(app.overlays.history.is_some());
     app.handle_mouse(click(1, 0)); // second click -> double-click -> opens
-    assert!(app.history.is_none() || app.is_diff);
+    assert!(app.overlays.history.is_none() || app.is_diff);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3451,7 +3464,7 @@ fn theme_mouse_click_outside_area_closes() {
         height: 10,
     };
     app.handle_mouse(click(1, 1)); // outside area -> closes
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3470,9 +3483,9 @@ fn theme_mouse_single_then_double_click_opens() {
 
     let before = app.theme.accent;
     app.handle_mouse(click(1, 0));
-    assert!(app.theme_picker.is_some());
+    assert!(app.overlays.theme_picker.is_some());
     app.handle_mouse(click(1, 0)); // double-click -> applies
-    assert!(app.theme_picker.is_none() || app.theme.accent != before);
+    assert!(app.overlays.theme_picker.is_none() || app.theme.accent != before);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3490,7 +3503,7 @@ fn command_palette_mouse_click_outside_area_closes() {
         height: 10,
     };
     app.handle_mouse(click(1, 1)); // outside area -> closes
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3508,16 +3521,16 @@ fn command_palette_mouse_single_then_double_click_executes() {
     app.geo.command_palette_offset = 0;
     // Filter to "about" so double-click triggers show_about
     for c in "about".chars() {
-        if let Some(p) = &mut app.command_palette {
+        if let Some(p) = &mut app.overlays.command_palette {
             p.push(c);
         }
     }
 
     app.handle_mouse(click(1, 0));
-    assert!(app.command_palette.is_some());
+    assert!(app.overlays.command_palette.is_some());
     app.handle_mouse(click(1, 0)); // double-click -> executes
-    assert!(app.command_palette.is_none());
-    assert!(app.show_about);
+    assert!(app.overlays.command_palette.is_none());
+    assert!(app.overlays.show_about);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4074,15 +4087,15 @@ fn diff_hunk_navigation_jumps_between_headers() {
 
 // -- dispatch_command action tests -------------------------------------------
 
-/// Sets `app.command_palette` to an instance whose first and only result is
+/// Sets `app.overlays.command_palette` to an instance whose first and only result is
 /// the command matching `action_id`.
 fn setup_command(app: &mut App, action_id: &str) {
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     let idx = COMMANDS
         .iter()
         .position(|c| c.action_id == action_id)
         .unwrap();
-    if let Some(p) = &mut app.command_palette {
+    if let Some(p) = &mut app.overlays.command_palette {
         p.filtered = vec![idx];
         p.selected = 0;
     }
@@ -4093,10 +4106,10 @@ fn dispatch_command_toggle_help_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
     setup_command(&mut app, "help");
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     app.dispatch_command();
-    assert!(app.command_palette.is_none());
-    assert!(app.show_help);
+    assert!(app.overlays.command_palette.is_none());
+    assert!(app.overlays.show_help);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4108,7 +4121,13 @@ fn dispatch_command_open_file_search_creates_search() {
     assert!(app.palette_search().is_none());
     app.dispatch_command();
     // The palette re-opens straight into its file-search route.
-    assert!(app.command_palette.as_ref().unwrap().opened_in_route);
+    assert!(
+        app.overlays
+            .command_palette
+            .as_ref()
+            .unwrap()
+            .opened_in_route
+    );
     assert_eq!(app.palette_search().unwrap().mode, SearchMode::Files);
     fs::remove_dir_all(&root).ok();
 }
@@ -4132,7 +4151,13 @@ fn dispatch_command_open_content_search_creates_search() {
     let mut app = app_for(&root);
     setup_command(&mut app, "search_content");
     app.dispatch_command();
-    assert!(app.command_palette.as_ref().unwrap().opened_in_route);
+    assert!(
+        app.overlays
+            .command_palette
+            .as_ref()
+            .unwrap()
+            .opened_in_route
+    );
     assert_eq!(app.palette_search().unwrap().mode, SearchMode::Content);
     fs::remove_dir_all(&root).ok();
 }
@@ -4146,7 +4171,7 @@ fn dispatch_command_toggle_word_wrap_toggles() {
     app.content_scroll = 10;
     app.content_hscroll = 5;
     app.dispatch_command();
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert_ne!(app.word_wrap, before);
     assert_eq!(app.content_scroll, 0);
     assert_eq!(app.content_hscroll, 0);
@@ -4400,20 +4425,20 @@ fn history_mouse_scroll_at_boundary() {
     };
     app.geo.history_offset = 0;
 
-    let h = app.history.as_ref().unwrap();
+    let h = app.overlays.history.as_ref().unwrap();
     assert!(h.results_len() >= 2, "need 2+ commits");
     let _ = h;
 
     // ScrollUp at selected=0 stays at 0
-    app.history.as_mut().unwrap().selected = 0;
+    app.overlays.history.as_mut().unwrap().selected = 0;
     app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-    assert_eq!(app.history.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, 0);
 
     // ScrollDown at max stays at max
-    let max = app.history.as_ref().unwrap().results_len() - 1;
-    app.history.as_mut().unwrap().selected = max;
+    let max = app.overlays.history.as_ref().unwrap().results_len() - 1;
+    app.overlays.history.as_mut().unwrap().selected = max;
     app.handle_mouse(mouse(MouseEventKind::ScrollDown, 1, 1));
-    assert_eq!(app.history.as_ref().unwrap().selected, max);
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, max);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4424,9 +4449,9 @@ fn theme_mouse_scroll_up_at_zero() {
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
     app.geo.theme_area = full_rect();
     app.geo.theme_offset = 0;
-    app.theme_picker.as_mut().unwrap().selected = 0;
+    app.overlays.theme_picker.as_mut().unwrap().selected = 0;
     app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4437,9 +4462,9 @@ fn command_palette_mouse_scroll_up_at_zero() {
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
     app.geo.command_palette_area = full_rect();
     app.geo.command_palette_offset = 0;
-    app.command_palette.as_mut().unwrap().selected = 0;
+    app.overlays.command_palette.as_mut().unwrap().selected = 0;
     app.handle_mouse(mouse(MouseEventKind::ScrollUp, 1, 1));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.command_palette.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4651,10 +4676,10 @@ fn history_key_unrecognized_key_is_noop() {
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
     app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
-    assert!(app.history.is_some());
-    let selected = app.history.as_ref().unwrap().selected;
+    assert!(app.overlays.history.is_some());
+    let selected = app.overlays.history.as_ref().unwrap().selected;
     app.handle_key(KeyEvent::new(KeyCode::F(2), KeyModifiers::empty()));
-    assert_eq!(app.history.as_ref().unwrap().selected, selected);
+    assert_eq!(app.overlays.history.as_ref().unwrap().selected, selected);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4663,10 +4688,13 @@ fn theme_key_unrecognized_key_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    assert!(app.theme_picker.is_some());
-    let selected = app.theme_picker.as_ref().unwrap().selected;
+    assert!(app.overlays.theme_picker.is_some());
+    let selected = app.overlays.theme_picker.as_ref().unwrap().selected;
     app.handle_key(KeyEvent::new(KeyCode::F(3), KeyModifiers::empty()));
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, selected);
+    assert_eq!(
+        app.overlays.theme_picker.as_ref().unwrap().selected,
+        selected
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4675,10 +4703,13 @@ fn command_key_unrecognized_key_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert!(app.command_palette.is_some());
-    let selected = app.command_palette.as_ref().unwrap().selected;
+    assert!(app.overlays.command_palette.is_some());
+    let selected = app.overlays.command_palette.as_ref().unwrap().selected;
     app.handle_key(KeyEvent::new(KeyCode::F(4), KeyModifiers::empty()));
-    assert_eq!(app.command_palette.as_ref().unwrap().selected, selected);
+    assert_eq!(
+        app.overlays.command_palette.as_ref().unwrap().selected,
+        selected
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4702,9 +4733,9 @@ fn in_file_search_unrecognized_key_is_noop() {
 fn about_overlay_unrecognized_key_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(KeyEvent::new(KeyCode::F(6), KeyModifiers::empty()));
-    assert!(app.show_about);
+    assert!(app.overlays.show_about);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -5093,10 +5124,13 @@ fn save_bug_report_with_custom_title_saves_successfully() {
         title: "Crash on startup".to_string(),
         ..Default::default()
     };
-    app.bug_report = Some(br);
+    app.overlays.bug_report = Some(br);
     app.save_bug_report();
 
-    assert!(app.bug_report.is_none(), "modal must close after submit");
+    assert!(
+        app.overlays.bug_report.is_none(),
+        "modal must close after submit"
+    );
     let msg = app
         .status_message
         .as_ref()
@@ -5152,9 +5186,9 @@ fn menu_bar_overlay_state_is_separate_from_persistent_visibility() {
     let root = temp_tree();
     let mut app = app_for(&root);
     assert!(!app.config.ui.menu_bar);
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     app.open_menu_bar();
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     assert!(!app.config.ui.menu_bar);
     fs::remove_dir_all(root).ok();
 }

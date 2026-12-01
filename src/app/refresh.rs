@@ -44,7 +44,7 @@ impl App {
     /// unchanged screen.
     pub fn tick(&mut self) -> bool {
         let mut changed = false;
-        if let Some(picker) = &mut self.worktree_picker {
+        if let Some(picker) = &mut self.overlays.worktree_picker {
             changed |= picker.poll_changed_counts();
         }
         changed |= self.drain_loads();
@@ -106,7 +106,7 @@ impl App {
             self.background.file_reload_pending = false;
             self.background.last_file_reload = Some(self.now());
         }
-        if let Some(ref mut p) = self.command_palette {
+        if let Some(ref mut p) = self.overlays.command_palette {
             if let Some(s) = p.route_search_mut() {
                 changed |= s.maybe_refresh();
             }
@@ -507,6 +507,7 @@ impl App {
         self.latest_diagnostic_requests.remove(path);
         if self.current_file.as_deref() == Some(path) {
             if let Some(picker) = self
+                .overlays
                 .command_palette
                 .as_mut()
                 .filter(|palette| {
@@ -521,10 +522,15 @@ impl App {
 
     /// Closes diagnostics tied to the previous file after genuine navigation.
     pub(crate) fn close_diagnostics_picker(&mut self) {
-        if self.command_palette.as_ref().is_some_and(|palette| {
-            palette.route() == crate::command_palette::PaletteRoute::Diagnostics
-        }) {
-            self.command_palette = None;
+        if self
+            .overlays
+            .command_palette
+            .as_ref()
+            .is_some_and(|palette| {
+                palette.route() == crate::command_palette::PaletteRoute::Diagnostics
+            })
+        {
+            self.overlays.command_palette = None;
         }
     }
 }

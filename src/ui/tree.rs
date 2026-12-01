@@ -28,9 +28,9 @@ use crate::git::GitStatus;
 /// mouse hit-testing.
 pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     let focused = matches!(app.focus, Focus::Tree)
-        && app.command_palette.is_none()
-        && app.history.is_none()
-        && app.theme_picker.is_none();
+        && app.overlays.command_palette.is_none()
+        && app.overlays.history.is_none()
+        && app.overlays.theme_picker.is_none();
     let border_style = if focused {
         Style::default().fg(app.theme.accent)
     } else {
@@ -135,7 +135,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     // when the query changes or the tree rebuilds.
     let mut visible_indices: Vec<usize> = (0..total_nodes).collect();
     let mut cache_miss = false;
-    if let Some(ref filter) = app.tree_filter {
+    if let Some(ref filter) = app.overlays.tree_filter {
         if !filter.is_empty() {
             let use_cache = filter.cached.as_ref().and_then(|(q, rev, vis)| {
                 if q == &filter.query && *rev == app.tree_revision {
@@ -177,7 +177,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     }
 
     if cache_miss {
-        if let Some(ref mut filter) = app.tree_filter {
+        if let Some(ref mut filter) = app.overlays.tree_filter {
             filter.cached = Some((
                 filter.query.clone(),
                 app.tree_revision,
@@ -324,7 +324,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
                         Cow::Owned(crate::ansi::sanitize_terminal_text_cow(&s).into_owned())
                     }
                 };
-            let name_spans = if let Some(ref filter) = app.tree_filter {
+            let name_spans = if let Some(ref filter) = app.overlays.tree_filter {
                 if filter.is_empty() {
                     vec![Span::styled(display_name, name_style)]
                 } else {
@@ -361,7 +361,11 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     app.geo.tree_offset = offset + state.offset();
     app.tree_scroll = offset + state.offset();
     // When no filter is active, set visible_indices to None (identity).
-    let has_filter = app.tree_filter.as_ref().is_some_and(|f| !f.is_empty());
+    let has_filter = app
+        .overlays
+        .tree_filter
+        .as_ref()
+        .is_some_and(|f| !f.is_empty());
     app.tree_visible_indices = if has_filter {
         Some(visible_indices)
     } else {

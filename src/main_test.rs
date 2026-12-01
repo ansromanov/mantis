@@ -549,6 +549,7 @@ fn event_loop_key_search_toggles_search() {
     fs::write(dir.join("a.txt"), "hello\n").unwrap();
     let mut app = app_for(&dir);
     assert!(app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|p| p.route_search())
@@ -558,12 +559,14 @@ fn event_loop_key_search_toggles_search() {
     app.current_file = None;
     app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
     assert!(app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|p| p.route_search())
         .is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|p| p.route_search())
@@ -576,11 +579,11 @@ fn event_loop_key_theme_toggles_picker() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\n").unwrap();
     let mut app = app_for(&dir);
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    assert!(app.theme_picker.is_some());
+    assert!(app.overlays.theme_picker.is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none());
+    assert!(app.overlays.theme_picker.is_none());
     fs::remove_dir_all(&dir).ok();
 }
 
@@ -589,11 +592,11 @@ fn event_loop_key_help_toggles() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\n").unwrap();
     let mut app = app_for(&dir);
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(app.show_help);
+    assert!(app.overlays.show_help);
     app.handle_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::empty()));
-    assert!(!app.show_help);
+    assert!(!app.overlays.show_help);
     fs::remove_dir_all(&dir).ok();
 }
 
@@ -602,13 +605,13 @@ fn event_loop_key_command_palette_toggles() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\n").unwrap();
     let mut app = app_for(&dir);
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     // command_palette = ctrl+p; matching is case-insensitive so an
     // uppercase event (CapsLock / stray Shift) must open it too.
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert!(app.command_palette.is_some());
+    assert!(app.overlays.command_palette.is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     fs::remove_dir_all(&dir).ok();
 }
 
@@ -636,7 +639,7 @@ fn run_event_loop_processes_events_before_quit() {
     let mut events = ScriptedEvents::new(vec![key_event('/'), esc_event(), key_event('q')]);
     run_event_loop(&mut terminal, &mut tabs, &mut events).unwrap();
     assert!(tabs.active_app().should_quit);
-    assert!(tabs.active_app().command_palette.is_none());
+    assert!(tabs.active_app().overlays.command_palette.is_none());
     fs::remove_dir_all(&dir).ok();
 }
 

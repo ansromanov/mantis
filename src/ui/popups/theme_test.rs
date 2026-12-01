@@ -21,7 +21,7 @@ fn make_app(root: &std::path::Path) -> App {
 fn draw_theme_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.theme_picker = None;
+    app.overlays.theme_picker = None;
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -33,7 +33,7 @@ fn draw_theme_none_does_not_panic() {
 fn draw_theme_some_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal

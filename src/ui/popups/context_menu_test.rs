@@ -99,7 +99,7 @@ fn menu_rect_sizes_width_from_longest_label() {
 fn draw_context_menu_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.context_menu = None;
+    app.overlays.context_menu = None;
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
         .draw(|f| draw_context_menu(f, &mut app, Rect::new(0, 0, 80, 24)))
@@ -110,7 +110,7 @@ fn draw_context_menu_none_does_not_panic() {
 fn draw_context_menu_records_hit_area() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.context_menu = Some(menu(vec![
+    app.overlays.context_menu = Some(menu(vec![
         action("Open"),
         ContextMenuEntry::Separator,
         action("Copy absolute path"),

@@ -15,7 +15,7 @@ impl App {
     /// Up/Down/PageUp/PageDown navigate between matches; other keys
     /// (typing, Backspace, Esc, Enter) go through the generic picker.
     pub(crate) fn handle_tree_filter_key(&mut self, key: KeyEvent) {
-        if self.tree_filter.is_none() {
+        if self.overlays.tree_filter.is_none() {
             return;
         }
         let page = (self.geo.tree_area.height as usize).max(1) as isize;
@@ -35,19 +35,19 @@ impl App {
             self.move_tree_filter_selection(page);
             return;
         }
-        let Some(f) = self.tree_filter.as_mut() else {
+        let Some(f) = self.overlays.tree_filter.as_mut() else {
             return;
         };
         let is_query_edit = matches!(key.code, KeyCode::Char(_) | KeyCode::Backspace);
         match handle_list_picker_key(f, &key) {
             OverlayKey::Activate => {
                 self.restore_tree_filter_expansion();
-                self.tree_filter = None;
+                self.overlays.tree_filter = None;
                 self.activate_selected_and_focus();
             }
             OverlayKey::Close => {
                 self.restore_tree_filter_expansion();
-                self.tree_filter = None;
+                self.overlays.tree_filter = None;
             }
             OverlayKey::Handled => {
                 if is_query_edit {
@@ -67,7 +67,7 @@ impl App {
     /// non-empty query. Restores the pre-filter expansion state instead when
     /// the query becomes empty (e.g. backspacing it all out).
     fn sync_tree_filter_expansion(&mut self) {
-        let Some(filter) = self.tree_filter.as_ref() else {
+        let Some(filter) = self.overlays.tree_filter.as_ref() else {
             return;
         };
         if filter.is_empty() {
@@ -76,6 +76,7 @@ impl App {
         }
 
         if self
+            .overlays
             .tree_filter
             .as_ref()
             .is_some_and(|f| f.full_paths_cache.is_none())
@@ -102,7 +103,7 @@ impl App {
                     (p, name)
                 })
                 .collect();
-            if let Some(f) = self.tree_filter.as_mut() {
+            if let Some(f) = self.overlays.tree_filter.as_mut() {
                 f.full_paths_cache = Some(all);
             }
         }
@@ -110,12 +111,13 @@ impl App {
         // Take ownership of the cache first (requires mutable access) so we
         // don't hold an immutable borrow across it.
         let paths = self
+            .overlays
             .tree_filter
             .as_mut()
             .and_then(|f| f.full_paths_cache.take())
             .unwrap_or_default();
 
-        let Some(filter) = self.tree_filter.as_ref() else {
+        let Some(filter) = self.overlays.tree_filter.as_ref() else {
             return;
         };
 
@@ -144,18 +146,19 @@ impl App {
             }
         }
 
-        if let Some(f) = self.tree_filter.as_mut() {
+        if let Some(f) = self.overlays.tree_filter.as_mut() {
             f.full_paths_cache = Some(paths);
         }
 
         if !to_expand.is_empty() {
             if self
+                .overlays
                 .tree_filter
                 .as_ref()
                 .is_some_and(|f| f.saved_expanded.is_none())
             {
                 let snapshot = self.expanded.clone();
-                if let Some(f) = self.tree_filter.as_mut() {
+                if let Some(f) = self.overlays.tree_filter.as_mut() {
                     f.saved_expanded = Some(snapshot);
                 }
             }
@@ -170,6 +173,7 @@ impl App {
     /// already visible), or when the snapshot matches the current state.
     fn restore_tree_filter_expansion(&mut self) {
         let saved = self
+            .overlays
             .tree_filter
             .as_mut()
             .and_then(|f| f.saved_expanded.take());
@@ -204,7 +208,7 @@ impl App {
     /// tree filter is active. If the query is empty or no node matches, the
     /// selection stays at index 0 (the root).
     fn move_tree_filter_selection_to_first_match(&mut self) {
-        let Some(ref filter) = self.tree_filter else {
+        let Some(ref filter) = self.overlays.tree_filter else {
             return;
         };
         if filter.is_empty() {

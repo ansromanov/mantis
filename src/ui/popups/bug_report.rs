@@ -17,7 +17,7 @@ use crate::app::App;
 use crate::search::BugReportFocus;
 
 pub(crate) fn draw_bug_report(f: &mut Frame, app: &mut App, area: Rect) {
-    let Some(state) = app.bug_report.as_mut() else {
+    let Some(state) = app.overlays.bug_report.as_mut() else {
         return;
     };
     let theme = &app.theme;

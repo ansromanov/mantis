@@ -22,7 +22,7 @@ use super::util::centered_rect;
 
 pub(crate) fn draw_theme(f: &mut Frame, app: &mut App, area: Rect) {
     let theme = &app.theme;
-    let Some(picker) = app.theme_picker.as_ref() else {
+    let Some(picker) = app.overlays.theme_picker.as_ref() else {
         return;
     };
 

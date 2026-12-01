@@ -71,7 +71,7 @@ fn open_tree_context_menu_on_file_stores_tree_target_and_focuses_tree() {
 
     app.open_tree_context_menu(file_idx, (10, 10));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     assert!(matches!(
         &menu.target,
         ContextMenuTarget::Tree { path, index } if *path == root.join("a.txt") && *index == file_idx
@@ -103,7 +103,7 @@ fn open_tree_context_menu_on_collapsed_dir_offers_expand() {
 
     app.open_tree_context_menu(dir_idx, (10, 10));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     let labels = action_labels(&menu);
     assert!(
         labels.iter().any(|l| l == "Expand"),
@@ -129,7 +129,7 @@ fn open_tree_context_menu_on_expanded_dir_offers_collapse() {
 
     app.open_tree_context_menu(dir_idx, (10, 10));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     let labels = action_labels(&menu);
     assert!(
         labels.iter().any(|l| l == "Collapse"),
@@ -150,7 +150,7 @@ fn open_content_context_menu_without_file_omits_file_actions() {
 
     app.open_content_context_menu((20, 5));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     assert!(matches!(menu.target, ContextMenuTarget::Content));
     let labels = action_labels(&menu);
     assert!(labels.iter().any(|l| l == "Copy line"));
@@ -170,7 +170,7 @@ fn content_menu_offers_copy_selection_only_with_live_selection() {
     app.open_file(&root.join("a.txt"));
 
     app.open_content_context_menu((20, 5));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     assert!(
         !labels.iter().any(|l| l == "Copy selection"),
         "no selection open menu must omit Copy selection"
@@ -181,7 +181,7 @@ fn content_menu_offers_copy_selection_only_with_live_selection() {
         active: (0, 5),
     });
     app.open_content_context_menu((20, 5));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     assert!(
         labels.iter().any(|l| l == "Copy selection"),
         "menu with a live selection must offer Copy selection"
@@ -194,12 +194,12 @@ fn context_esc_closes_menu() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_tree_context_menu(0, (10, 10));
-    assert!(app.context_menu.is_some());
+    assert!(app.overlays.context_menu.is_some());
 
     app.handle_context_menu_key(key(KeyCode::Esc));
 
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "Esc must close the context menu"
     );
     fs::remove_dir_all(&root).ok();
@@ -212,6 +212,7 @@ fn context_down_navigation_skips_separators_and_clamps() {
     app.open_tree_context_menu(0, (10, 10));
 
     let ids: Vec<ContextActionId> = app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -220,6 +221,7 @@ fn context_down_navigation_skips_separators_and_clamps() {
         .filter_map(entry_action_id)
         .collect();
     let last_action = app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -232,23 +234,33 @@ fn context_down_navigation_skips_separators_and_clamps() {
     for _ in 0..(ids.len() + 3) {
         app.handle_context_menu_key(key(KeyCode::Down));
     }
-    let selected = app.context_menu.as_ref().unwrap().selected;
+    let selected = app.overlays.context_menu.as_ref().unwrap().selected;
     assert_eq!(
         selected, last_action,
         "repeated Down must clamp at the last action, not past the end"
     );
     assert!(
         matches!(
-            app.context_menu.as_ref().unwrap().entries.get(selected),
+            app.overlays
+                .context_menu
+                .as_ref()
+                .unwrap()
+                .entries
+                .get(selected),
             Some(ContextMenuEntry::Action { .. })
         ),
         "selection must always sit on an action row, never a separator"
     );
 
     app.handle_context_menu_key(key(KeyCode::Char('k')));
-    let selected = app.context_menu.as_ref().unwrap().selected;
+    let selected = app.overlays.context_menu.as_ref().unwrap().selected;
     assert!(matches!(
-        app.context_menu.as_ref().unwrap().entries.get(selected),
+        app.overlays
+            .context_menu
+            .as_ref()
+            .unwrap()
+            .entries
+            .get(selected),
         Some(ContextMenuEntry::Action { .. })
     ));
     fs::remove_dir_all(&root).ok();
@@ -268,7 +280,7 @@ fn context_enter_runs_default_open_action_on_directory() {
 
     app.open_tree_context_menu(dir_idx, (10, 10));
     assert_eq!(
-        entry_id(app.context_menu.as_ref().unwrap(), 0),
+        entry_id(app.overlays.context_menu.as_ref().unwrap(), 0),
         Some(ContextActionId::Open)
     );
     app.handle_context_menu_key(key(KeyCode::Enter));
@@ -278,7 +290,7 @@ fn context_enter_runs_default_open_action_on_directory() {
         "Enter on a collapsed dir's menu must expand it"
     );
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "activating an action must close the menu"
     );
     fs::remove_dir_all(&root).ok();
@@ -297,6 +309,7 @@ fn context_enter_on_expand_entry_expands_directory() {
 
     app.open_tree_context_menu(dir_idx, (10, 10));
     let expand = app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -312,11 +325,11 @@ fn context_enter_on_expand_entry_expands_directory() {
             )
         })
         .unwrap();
-    app.context_menu.as_mut().unwrap().selected = expand;
+    app.overlays.context_menu.as_mut().unwrap().selected = expand;
     assert_eq!(
         entry_id(
-            app.context_menu.as_ref().unwrap(),
-            app.context_menu.as_ref().unwrap().selected
+            app.overlays.context_menu.as_ref().unwrap(),
+            app.overlays.context_menu.as_ref().unwrap().selected
         ),
         Some(ContextActionId::ExpandDir)
     );
@@ -343,6 +356,7 @@ fn context_enter_on_collapse_entry_collapses_directory() {
 
     app.open_tree_context_menu(dir_idx, (10, 10));
     let collapse = app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -358,11 +372,11 @@ fn context_enter_on_collapse_entry_collapses_directory() {
             )
         })
         .unwrap();
-    app.context_menu.as_mut().unwrap().selected = collapse;
+    app.overlays.context_menu.as_mut().unwrap().selected = collapse;
     assert_eq!(
         entry_id(
-            app.context_menu.as_ref().unwrap(),
-            app.context_menu.as_ref().unwrap().selected
+            app.overlays.context_menu.as_ref().unwrap(),
+            app.overlays.context_menu.as_ref().unwrap().selected
         ),
         Some(ContextActionId::CollapseDir)
     );
@@ -591,7 +605,7 @@ fn context_menu_mouse_click_on_item_activates() {
         "left click on the first action row must run it"
     );
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "activating via click must close the menu"
     );
     fs::remove_dir_all(&root).ok();
@@ -612,7 +626,7 @@ fn context_menu_mouse_left_outside_closes() {
     app.handle_context_menu_mouse(mouse(MouseEventKind::Down(MouseButton::Left), 2, 2));
 
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "left click outside the popup must dismiss the menu"
     );
     fs::remove_dir_all(&root).ok();
@@ -627,7 +641,7 @@ fn context_menu_mouse_right_closes_without_reopening() {
     app.handle_context_menu_mouse(mouse(MouseEventKind::Down(MouseButton::Right), 50, 5));
 
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "right click while the menu is open must dismiss it"
     );
     fs::remove_dir_all(&root).ok();
@@ -640,7 +654,7 @@ fn context_menu_mouse_wheel_navigates() {
     app.open_tree_context_menu(0, (10, 10));
 
     app.handle_context_menu_mouse(mouse(MouseEventKind::ScrollDown, 50, 5));
-    let after_down = app.context_menu.as_ref().unwrap().selected;
+    let after_down = app.overlays.context_menu.as_ref().unwrap().selected;
     assert!(
         after_down == 2,
         "wheel-down must move to the next action, skipping separators (got {after_down})"
@@ -648,7 +662,7 @@ fn context_menu_mouse_wheel_navigates() {
 
     app.handle_context_menu_mouse(mouse(MouseEventKind::ScrollUp, 50, 5));
     assert_eq!(
-        app.context_menu.as_ref().unwrap().selected,
+        app.overlays.context_menu.as_ref().unwrap().selected,
         0,
         "wheel-up must move back to the previous action"
     );
@@ -695,7 +709,7 @@ fn tree_menu_includes_new_actions_and_groups_git_items_in_submenu() {
         .position(|n| n.path == root.join("a.txt"))
         .unwrap();
     app.open_tree_context_menu(file_idx, (10, 10));
-    let menu = app.context_menu.as_ref().unwrap();
+    let menu = app.overlays.context_menu.as_ref().unwrap();
     let labels = action_labels(menu);
     for label in [
         "Toggle bookmark",
@@ -720,6 +734,7 @@ fn tree_git_submenu_is_hidden_outside_a_git_repository() {
         .unwrap();
     app.open_tree_context_menu(file_idx, (10, 10));
     assert!(!app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -747,6 +762,7 @@ fn keyboard_context_menu_uses_focused_tree_row() {
         crossterm::event::KeyModifiers::SHIFT,
     ));
     let menu = app
+        .overlays
         .context_menu
         .as_ref()
         .expect("Shift+F10 opens context menu");
@@ -773,6 +789,7 @@ fn submenu_enter_opens_level_and_escape_returns_to_parent() {
         .unwrap();
     app.open_tree_context_menu(file_idx, (10, 10));
     let submenu = app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
@@ -780,17 +797,32 @@ fn submenu_enter_opens_level_and_escape_returns_to_parent() {
         .iter()
         .position(|entry| matches!(entry, ContextMenuEntry::Submenu { .. }))
         .unwrap();
-    app.context_menu.as_mut().unwrap().selected = submenu;
+    app.overlays.context_menu.as_mut().unwrap().selected = submenu;
     app.handle_context_menu_key(key(KeyCode::Enter));
-    assert_eq!(app.context_menu.as_ref().unwrap().submenu_stack.len(), 1);
+    assert_eq!(
+        app.overlays
+            .context_menu
+            .as_ref()
+            .unwrap()
+            .submenu_stack
+            .len(),
+        1
+    );
     assert!(!app
+        .overlays
         .context_menu
         .as_ref()
         .unwrap()
         .visible_entries()
         .is_empty());
     app.handle_context_menu_key(key(KeyCode::Esc));
-    assert!(app.context_menu.as_ref().unwrap().submenu_stack.is_empty());
+    assert!(app
+        .overlays
+        .context_menu
+        .as_ref()
+        .unwrap()
+        .submenu_stack
+        .is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -816,11 +848,10 @@ fn breadcrumb_and_tab_targets_offer_their_specific_actions() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_breadcrumb_context_menu(root.clone(), (5, 1));
-    assert!(
-        action_labels(app.context_menu.as_ref().unwrap()).contains(&"Set as tree root".to_string())
-    );
+    assert!(action_labels(app.overlays.context_menu.as_ref().unwrap())
+        .contains(&"Set as tree root".to_string()));
     app.open_tab_context_menu(root.clone(), 0, (5, 0));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     assert!(labels.contains(&"Duplicate tab".to_string()));
     assert!(labels.contains(&"Close tabs to the right".to_string()));
     fs::remove_dir_all(&root).ok();
@@ -838,7 +869,7 @@ fn content_menu_includes_line_blame_folding_and_revision_actions() {
     app.open_file(&root.join("a.txt"));
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 1 }];
     app.open_content_context_menu((20, 5));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     for label in [
         "Blame this line",
         "Go to line",
@@ -868,12 +899,12 @@ fn statusbar_menu_selects_picker_group_by_clicked_side() {
         .success());
     let mut app = app_for(&root);
     app.open_statusbar_context_menu(None, (2, 23));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     assert!(labels.contains(&"Open recent files".to_string()));
     assert!(labels.contains(&"Open bookmarks".to_string()));
     app.git.info = Some(crate::git::repo_info(&root).unwrap());
     app.open_statusbar_context_menu(Some(crate::ui::statusbar::StatusSegment::Git), (70, 23));
-    let labels = action_labels(app.context_menu.as_ref().unwrap());
+    let labels = action_labels(app.overlays.context_menu.as_ref().unwrap());
     assert!(labels.contains(&"Open repository history".to_string()));
     assert!(labels.contains(&"Open worktree picker".to_string()));
     fs::remove_dir_all(&root).ok();

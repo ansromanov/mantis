@@ -22,7 +22,7 @@ use super::util::centered_rect;
 
 pub(crate) fn draw_history(f: &mut Frame, app: &mut App, area: Rect) {
     let theme = &app.theme;
-    let Some(history) = app.history.as_ref() else {
+    let Some(history) = app.overlays.history.as_ref() else {
         return;
     };
 

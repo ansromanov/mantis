@@ -268,12 +268,12 @@ impl App {
                     // When the inline tree filter is active, map the click
                     // through the visible-indices array to get the global node
                     // index, then close the filter (accept the selection).
-                    if self.tree_filter.is_some() {
+                    if self.overlays.tree_filter.is_some() {
                         if let Some(ref vis) = self.tree_visible_indices {
                             if index < vis.len() {
                                 let global = vis[index];
                                 self.tree_selected = global;
-                                self.tree_filter = None;
+                                self.overlays.tree_filter = None;
                                 self.activate_selected();
                             }
                         }
@@ -362,7 +362,7 @@ impl App {
                 } else if rect_contains(self.geo.tree_area, ev.column, ev.row) {
                     let row = (ev.row - self.geo.tree_area.y) as usize;
                     let index = self.geo.tree_offset + row;
-                    if self.tree_filter.is_some() {
+                    if self.overlays.tree_filter.is_some() {
                         if let Some(ref vis) = self.tree_visible_indices {
                             if index < vis.len() {
                                 let global = vis[index];
@@ -475,7 +475,7 @@ impl App {
         let action = match segment {
             // The branch segment opens the revision picker on its branches.
             StatusSegment::Git => {
-                self.revision_picker = Some(crate::search::RevisionPicker::new_for_tab(
+                self.overlays.revision_picker = Some(crate::search::RevisionPicker::new_for_tab(
                     &self.root,
                     crate::search::RevisionTab::Branches,
                 ));

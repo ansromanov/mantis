@@ -21,7 +21,7 @@ use super::util::centered_rect;
 
 pub(crate) fn draw_repo_log(f: &mut Frame, app: &mut App, area: Rect) {
     let theme = &app.theme;
-    let Some(repo_log) = app.repo_log.as_ref() else {
+    let Some(repo_log) = app.overlays.repo_log.as_ref() else {
         return;
     };
 

@@ -541,7 +541,7 @@ fn image_overlay_not_suppressed_by_default() {
 fn image_overlay_suppressed_while_help_is_shown() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     assert!(app.image_overlay_suppressed());
     fs::remove_dir_all(&root).ok();
 }
@@ -559,7 +559,7 @@ fn image_overlay_suppressed_while_search_popup_is_open() {
 fn image_overlay_suppressed_while_about_is_open() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     assert!(app.image_overlay_suppressed());
     fs::remove_dir_all(&root).ok();
 }

@@ -46,17 +46,17 @@ fn flag_overlays_are_reported_and_the_topmost_wins() {
     let root = temp_dir();
     let mut app = app_for(&root);
 
-    app.show_help = true;
+    app.overlays.show_help = true;
     assert_eq!(app.top_overlay(), Some(Overlay::Help));
 
     // Welcome is drawn above help, so it receives input first.
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
     assert_eq!(app.open_overlays(), vec![Overlay::Help, Overlay::Welcome]);
     assert_eq!(app.top_overlay(), Some(Overlay::Welcome));
 
-    app.show_welcome = false;
-    app.show_help = false;
-    app.show_about = true;
+    app.overlays.show_welcome = false;
+    app.overlays.show_help = false;
+    app.overlays.show_about = true;
     assert_eq!(app.top_overlay(), Some(Overlay::About));
     fs::remove_dir_all(&root).ok();
 }
@@ -65,10 +65,10 @@ fn flag_overlays_are_reported_and_the_topmost_wins() {
 fn the_theme_picker_takes_input_over_a_stale_context_menu_and_help() {
     let root = temp_dir();
     let mut app = app_for(&root);
-    app.theme_picker = Some(crate::search::ThemePicker::default());
-    app.show_help = true;
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
+    app.overlays.show_help = true;
     assert_eq!(app.top_overlay(), Some(Overlay::ThemePicker));
-    app.theme_picker = None;
+    app.overlays.theme_picker = None;
     assert_eq!(app.top_overlay(), Some(Overlay::Help));
     fs::remove_dir_all(&root).ok();
 }
@@ -80,9 +80,9 @@ fn input_order_matches_draw_order_by_construction() {
     // receives input.
     let root = temp_dir();
     let mut app = app_for(&root);
-    app.theme_picker = Some(crate::search::ThemePicker::default());
-    app.show_about = true;
-    app.show_welcome = true;
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
+    app.overlays.show_about = true;
+    app.overlays.show_welcome = true;
     let open = app.open_overlays();
     assert_eq!(open.last().copied(), app.top_overlay());
     fs::remove_dir_all(&root).ok();

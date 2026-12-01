@@ -144,7 +144,7 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
         Style::default().bg(theme.selection_bg).fg(theme.text)
     };
 
-    let palette_route = app.command_palette.as_ref().map(|p| p.route());
+    let palette_route = app.overlays.command_palette.as_ref().map(|p| p.route());
     let (lines, segments) = if palette_route == Some(crate::command_palette::PaletteRoute::GotoLine)
     {
         (
@@ -155,14 +155,14 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
             )],
             Vec::new(),
         )
-    } else if let Some(picker) = &app.worktree_picker {
+    } else if let Some(picker) = &app.overlays.worktree_picker {
         let hint = if picker.open_in_new_tab {
             " Enter open tab  Esc cancel"
         } else {
             " Enter switch root  Ctrl+Enter open tab  Esc cancel"
         };
         (vec![overlay_line(hint, base, area.width)], Vec::new())
-    } else if app.theme_picker.is_some() {
+    } else if app.overlays.theme_picker.is_some() {
         (
             vec![overlay_line(
                 " \u{2191}\u{2193} navigate  type to filter  Enter apply theme  Esc cancel",
@@ -171,7 +171,7 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
             )],
             Vec::new(),
         )
-    } else if app.history.is_some() {
+    } else if app.overlays.history.is_some() {
         (
             vec![overlay_line(
                 " \u{2191}\u{2193} navigate  type to filter  Enter show diff  Esc cancel",

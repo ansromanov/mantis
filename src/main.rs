@@ -508,7 +508,7 @@ fn run_app(
 
     // Show the first-run welcome overlay (once ever) on the starting tab.
     if !mantis::session::is_welcome_shown() {
-        tabs.active_app_mut().show_welcome = true;
+        tabs.active_app_mut().overlays.show_welcome = true;
     }
 
     match initial {

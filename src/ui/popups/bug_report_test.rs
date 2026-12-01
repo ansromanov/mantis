@@ -12,7 +12,7 @@ fn test_app() -> App {
 #[test]
 fn draw_bug_report_none_does_not_panic() {
     let mut app = test_app();
-    app.bug_report = None;
+    app.overlays.bug_report = None;
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -23,7 +23,7 @@ fn draw_bug_report_none_does_not_panic() {
 #[test]
 fn draw_bug_report_empty_does_not_panic() {
     let mut app = test_app();
-    app.bug_report = Some(BugReportState::default());
+    app.overlays.bug_report = Some(BugReportState::default());
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -42,7 +42,7 @@ fn draw_bug_report_with_text_does_not_panic() {
     state.insert_char('e');
     state.insert_char('s');
     state.insert_char('t');
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -53,7 +53,7 @@ fn draw_bug_report_with_text_does_not_panic() {
 #[test]
 fn draw_bug_report_populates_areas() {
     let mut app = test_app();
-    app.bug_report = Some(BugReportState::default());
+    app.overlays.bug_report = Some(BugReportState::default());
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -75,7 +75,7 @@ fn draw_bug_report_title_focus_does_not_panic() {
     };
     state.toggle_focus();
     assert_eq!(state.focus, crate::search::BugReportFocus::Title);
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -89,7 +89,7 @@ fn draw_bug_report_title_focus_hides_description_cursor() {
     let mut state = BugReportState::default();
     state.toggle_focus();
     assert_eq!(state.focus, crate::search::BugReportFocus::Title);
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -117,7 +117,7 @@ fn draw_bug_report_long_line_wraps_without_panic() {
     for c in long_line.chars() {
         state.insert_char(c);
     }
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -139,7 +139,7 @@ fn draw_bug_report_long_line_scrolled_does_not_panic() {
     }
     // Move cursor to the end and scroll down
     state.cursor_row = state.text.len() - 1;
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal

@@ -54,7 +54,7 @@ pub(crate) fn menu_index_at(area: Rect, column: u16) -> Option<usize> {
 
 pub(crate) fn draw_menu_bar(f: &mut Frame, app: &mut App, row: Rect) {
     app.geo.menu_bar_area = row;
-    let active = app.menu_bar_state.map(|state| state.menu_index);
+    let active = app.overlays.menu_bar_state.map(|state| state.menu_index);
     let mut spans = Vec::new();
     for (index, menu) in MENUS.iter().enumerate() {
         if index > 0 {
@@ -75,7 +75,7 @@ pub(crate) fn draw_menu_bar(f: &mut Frame, app: &mut App, row: Rect) {
         row,
     );
     app.geo.menu_dropdown_area = Rect::default();
-    if let Some(state) = app.menu_bar_state {
+    if let Some(state) = app.overlays.menu_bar_state {
         draw_dropdown(f, app, row, state);
     }
 }

@@ -22,7 +22,7 @@ fn make_app(root: &std::path::Path) -> App {
 fn draw_history_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.history = None;
+    app.overlays.history = None;
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -34,7 +34,7 @@ fn draw_history_none_does_not_panic() {
 fn draw_history_some_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.history = Some(HistoryState::new(
+    app.overlays.history = Some(HistoryState::new(
         dir.path().join("f"),
         vec![Commit {
             hash: "abc123".into(),

@@ -43,7 +43,7 @@ impl App {
         let mut palette = self.new_palette();
         palette.enter_route(crate::command_palette::RoutePicker::Search(search));
         palette.opened_in_route = true;
-        self.command_palette = Some(palette);
+        self.overlays.command_palette = Some(palette);
     }
 
     /// Opens project-wide content search in the palette.
@@ -64,18 +64,18 @@ impl App {
             crate::search::GotoLineState::new(),
         ));
         palette.opened_in_route = true;
-        self.command_palette = Some(palette);
+        self.overlays.command_palette = Some(palette);
     }
 
     /// Opens the file selected in the palette's file-search route and closes
     /// the palette. Mirrors `activate_search_selection` but reads from the
     /// palette's sub-picker rather than `self.search`.
     pub(crate) fn dispatch_palette_file(&mut self) {
-        let action = self.command_palette.as_ref().and_then(|p| {
+        let action = self.overlays.command_palette.as_ref().and_then(|p| {
             p.route_search()
                 .and_then(|s| s.file_results.get(s.selected).cloned())
         });
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         if let Some(path) = action {
             self.open_and_reveal(&path);
         }
@@ -84,14 +84,14 @@ impl App {
     /// Opens the file at the content-match line selected in the palette's
     /// content-search route and closes the palette.
     pub(crate) fn dispatch_palette_content(&mut self) {
-        let action = self.command_palette.as_ref().and_then(|p| {
+        let action = self.overlays.command_palette.as_ref().and_then(|p| {
             p.route_search().and_then(|s| {
                 s.content_results
                     .get(s.selected)
                     .map(|m| (m.path.clone(), m.line_num))
             })
         });
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         if let Some((path, line)) = action {
             self.open_and_reveal(&path);
             self.set_content_scroll(line.saturating_sub(1));
@@ -102,10 +102,11 @@ impl App {
     /// closes the palette.
     pub(crate) fn dispatch_palette_goto_line(&mut self) {
         let query = self
+            .overlays
             .command_palette
             .as_ref()
             .and_then(|p| p.route_goto_line().map(|g| g.query.clone()));
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         if let Some(q) = query {
             self.goto_line_from_query(&q);
             self.focus = crate::app::Focus::Content;
@@ -130,18 +131,19 @@ impl App {
                 Some(self.display_to_physical(self.active_line)),
             ),
         ));
-        self.command_palette = Some(palette);
+        self.overlays.command_palette = Some(palette);
     }
 
     /// Jumps to the selected symbol's source line and closes the symbol picker.
     pub(crate) fn dispatch_palette_symbol(&mut self) {
         let line = self
+            .overlays
             .command_palette
             .as_ref()
             .and_then(|palette| palette.route_symbols())
             .and_then(crate::search::SymbolPicker::selected_symbol)
             .map(|symbol| symbol.line);
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         if let Some(line) = line {
             let display_line = self.physical_to_display(line);
             let max = self.display_line_count().saturating_sub(1);
@@ -173,18 +175,19 @@ impl App {
         palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(
             crate::search::DiagnosticPicker::new(diagnostics),
         ));
-        self.command_palette = Some(palette);
+        self.overlays.command_palette = Some(palette);
     }
 
     /// Jumps to the selected diagnostic's source line and closes the picker.
     pub(crate) fn dispatch_palette_diagnostic(&mut self) {
         let line = self
+            .overlays
             .command_palette
             .as_ref()
             .and_then(|palette| palette.route_diagnostics())
             .and_then(crate::search::DiagnosticPicker::selected_diagnostic)
             .map(|diagnostic| diagnostic.line);
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         if let Some(line) = line {
             let display_line = self.physical_to_display(line);
             let max = self.display_line_count().saturating_sub(1);
@@ -236,11 +239,12 @@ impl App {
     /// closes the overlay.
     pub(crate) fn apply_selected_theme(&mut self) {
         let name = self
+            .overlays
             .theme_picker
             .as_ref()
             .and_then(|p| p.selected_name())
             .map(String::from);
-        self.theme_picker = None;
+        self.overlays.theme_picker = None;
         if let Some(ref name) = name {
             if let Some(theme) = Theme::load(name) {
                 self.apply_theme(name, theme);
@@ -274,19 +278,24 @@ impl App {
 impl App {
     /// The palette's file/content search, when the palette is open in a search route.
     pub(crate) fn palette_search(&self) -> Option<&crate::search::SearchState> {
-        self.command_palette.as_ref().and_then(|p| p.route_search())
+        self.overlays
+            .command_palette
+            .as_ref()
+            .and_then(|p| p.route_search())
     }
 
     /// Mutable access to the palette's file/content search.
     pub(crate) fn palette_search_mut(&mut self) -> Option<&mut crate::search::SearchState> {
-        self.command_palette
+        self.overlays
+            .command_palette
             .as_mut()
             .and_then(|p| p.route_search_mut())
     }
 
     /// The palette's go-to-line input, when the palette is open in that route.
     pub(crate) fn palette_goto_line(&self) -> Option<&crate::search::GotoLineState> {
-        self.command_palette
+        self.overlays
+            .command_palette
             .as_ref()
             .and_then(|p| p.route_goto_line())
     }
@@ -296,7 +305,8 @@ impl App {
 impl App {
     /// Mutable access to the palette's go-to-line input.
     pub(crate) fn palette_goto_line_mut(&mut self) -> Option<&mut crate::search::GotoLineState> {
-        self.command_palette
+        self.overlays
+            .command_palette
             .as_mut()
             .and_then(|p| p.route_goto_line_mut())
     }
@@ -307,6 +317,6 @@ impl App {
         let mut palette = self.new_palette();
         palette.enter_route(crate::command_palette::RoutePicker::GotoLine(goto));
         palette.opened_in_route = true;
-        self.command_palette = Some(palette);
+        self.overlays.command_palette = Some(palette);
     }
 }

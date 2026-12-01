@@ -16,7 +16,7 @@ use super::util::centered_rect;
 use crate::app::App;
 
 pub(crate) fn draw_worktree_picker(f: &mut Frame, app: &mut App, area: Rect) {
-    let Some(picker) = app.worktree_picker.as_ref() else {
+    let Some(picker) = app.overlays.worktree_picker.as_ref() else {
         return;
     };
     let popup = centered_rect(70, 60, area);

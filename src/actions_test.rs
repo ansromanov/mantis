@@ -305,8 +305,8 @@ fn every_palette_action_id_is_dispatch_handled() {
             .iter()
             .position(|c| c.action_id == action.id)
             .unwrap_or_else(|| panic!("'{}' missing from COMMANDS", action.id));
-        app.command_palette = Some(CommandPalette::default());
-        if let Some(p) = &mut app.command_palette {
+        app.overlays.command_palette = Some(CommandPalette::default());
+        if let Some(p) = &mut app.overlays.command_palette {
             p.filtered = vec![idx];
             p.selected = 0;
         }

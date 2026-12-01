@@ -10,7 +10,7 @@ fn make_app(root: &std::path::Path) -> App {
 }
 
 fn set_help_tab(app: &mut App, name: &str) {
-    app.help_tab = crate::ui::popups::help_tabs()
+    app.overlays.help_tab = crate::ui::popups::help_tabs()
         .iter()
         .position(|tab| *tab == name)
         .unwrap_or_else(|| panic!("missing help tab '{name}'"));
@@ -325,185 +325,185 @@ fn help_never_shows_legacy_terminal_warning() {
 fn help_scroll_starts_at_zero() {
     let dir = tempfile::tempdir().unwrap();
     let app = make_app(dir.path());
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_j_down() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 1);
+    assert_eq!(app.overlays.help_scroll.scroll, 1);
 }
 
 #[test]
 fn help_scroll_down_arrow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 1);
+    assert_eq!(app.overlays.help_scroll.scroll, 1);
 }
 
 #[test]
 fn help_scroll_k_up() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 5;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 5;
     app.handle_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 4);
+    assert_eq!(app.overlays.help_scroll.scroll, 4);
 }
 
 #[test]
 fn help_scroll_up_arrow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 5;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 5;
     app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 4);
+    assert_eq!(app.overlays.help_scroll.scroll, 4);
 }
 
 #[test]
 fn help_scroll_j_does_not_overflow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = usize::MAX;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = usize::MAX;
     app.handle_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()));
     // saturating_add clamps at MAX rather than wrapping, so should still be MAX
-    assert_eq!(app.help_scroll.scroll, usize::MAX);
+    assert_eq!(app.overlays.help_scroll.scroll, usize::MAX);
 }
 
 #[test]
 fn help_scroll_k_does_not_underflow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_page_down() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::PageDown, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 10);
+    assert_eq!(app.overlays.help_scroll.scroll, 10);
 }
 
 #[test]
 fn help_scroll_page_up() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 15;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 15;
     app.handle_key(KeyEvent::new(KeyCode::PageUp, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 5);
+    assert_eq!(app.overlays.help_scroll.scroll, 5);
 }
 
 #[test]
 fn help_scroll_home_g() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 20;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 20;
     app.handle_key(KeyEvent::new(KeyCode::Char('g'), KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_home_key() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 20;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 20;
     app.handle_key(KeyEvent::new(KeyCode::Home, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_cap_g() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::Char('G'), KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, usize::MAX);
+    assert_eq!(app.overlays.help_scroll.scroll, usize::MAX);
 }
 
 #[test]
 fn help_scroll_end_key() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::empty()));
-    assert_eq!(app.help_scroll.scroll, usize::MAX);
+    assert_eq!(app.overlays.help_scroll.scroll, usize::MAX);
 }
 
 #[test]
 fn help_scroll_esc_resets() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 10;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 10;
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(!app.show_help);
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert!(!app.overlays.show_help);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_mouse_wheel_down() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_mouse(MouseEvent {
         kind: MouseEventKind::ScrollDown,
         column: 1,
         row: 1,
         modifiers: KeyModifiers::empty(),
     });
-    assert_eq!(app.help_scroll.scroll, 3);
+    assert_eq!(app.overlays.help_scroll.scroll, 3);
 }
 
 #[test]
 fn help_scroll_mouse_wheel_up() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    app.help_scroll.scroll = 10;
+    app.overlays.show_help = true;
+    app.overlays.help_scroll.scroll = 10;
     app.handle_mouse(MouseEvent {
         kind: MouseEventKind::ScrollUp,
         column: 1,
         row: 1,
         modifiers: KeyModifiers::empty(),
     });
-    assert_eq!(app.help_scroll.scroll, 7);
+    assert_eq!(app.overlays.help_scroll.scroll, 7);
 }
 
 #[test]
 fn help_scroll_mouse_wheel_does_not_underflow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_mouse(MouseEvent {
         kind: MouseEventKind::ScrollUp,
         column: 1,
         row: 1,
         modifiers: KeyModifiers::empty(),
     });
-    assert_eq!(app.help_scroll.scroll, 0);
+    assert_eq!(app.overlays.help_scroll.scroll, 0);
 }
 
 #[test]
 fn help_scroll_clamped_by_draw() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     // Set help_scroll past the end of content
-    app.help_scroll.scroll = 999;
+    app.overlays.help_scroll.scroll = 999;
     // Draw clamps it to max_scroll = total_rows - inner_height
     // Using a small terminal (80x10) so we scroll past everything
     let backend = TestBackend::new(80, 10);
@@ -512,9 +512,9 @@ fn help_scroll_clamped_by_draw() {
     // After clamping, help_scroll should be <= max_scroll
     // We can't know the exact value without replicating the logic, but it should be < 999
     assert!(
-        app.help_scroll.scroll < 999,
+        app.overlays.help_scroll.scroll < 999,
         "help_scroll should be clamped by draw, got {}",
-        app.help_scroll.scroll
+        app.overlays.help_scroll.scroll
     );
 }
 
@@ -522,7 +522,7 @@ fn help_scroll_clamped_by_draw() {
 fn help_scroll_indicator_shown_when_overflow() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     // Small terminal so not all help content fits
     let backend = TestBackend::new(80, 10);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -540,7 +540,7 @@ fn help_scroll_indicator_shown_when_overflow() {
 fn help_scroll_indicator_hidden_when_fits() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     // Large terminal so all help content fits
     let backend = TestBackend::new(80, 200);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -559,7 +559,7 @@ fn help_scroll_indicator_hidden_when_fits() {
 fn help_scroll_down_reveals_later_sections() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     set_help_tab(&mut app, "Navigate");
     // Render in a small terminal
     let backend = TestBackend::new(80, 10);
@@ -570,7 +570,7 @@ fn help_scroll_down_reveals_later_sections() {
     let has_search_section = before.contains("Picker Controls");
 
     // Scroll down to near the bottom
-    app.help_scroll.scroll = 999;
+    app.overlays.help_scroll.scroll = 999;
     terminal.draw(|f| draw_help(f, &mut app, f.area())).unwrap();
     let rows_after = buffer_rows(&terminal);
     let after = rows_after.join("\n");
@@ -687,32 +687,35 @@ fn help_shows_markdown_entry() {
 fn help_tab_key_navigation() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    assert_eq!(app.help_tab, 0);
+    app.overlays.show_help = true;
+    assert_eq!(app.overlays.help_tab, 0);
 
     // Right / l / Tab goes forward
     app.handle_key(KeyEvent::new(KeyCode::Right, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 1);
+    assert_eq!(app.overlays.help_tab, 1);
     app.handle_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 2);
+    assert_eq!(app.overlays.help_tab, 2);
     app.handle_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 3);
+    assert_eq!(app.overlays.help_tab, 3);
 
     // Left / h / BackTab goes backward
     app.handle_key(KeyEvent::new(KeyCode::Left, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 2);
+    assert_eq!(app.overlays.help_tab, 2);
     app.handle_key(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 1);
+    assert_eq!(app.overlays.help_tab, 1);
     app.handle_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 0);
+    assert_eq!(app.overlays.help_tab, 0);
 
     // Left wrap-around
     app.handle_key(KeyEvent::new(KeyCode::Left, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, crate::ui::popups::help_tabs().len() - 1);
+    assert_eq!(
+        app.overlays.help_tab,
+        crate::ui::popups::help_tabs().len() - 1
+    );
 
     // Right wrap-around
     app.handle_key(KeyEvent::new(KeyCode::Right, KeyModifiers::empty()));
-    assert_eq!(app.help_tab, 0);
+    assert_eq!(app.overlays.help_tab, 0);
 }
 
 #[test]
@@ -720,8 +723,8 @@ fn help_mouse_click_tabs_and_outside() {
     use crate::ui::popups::help::help_tab_ranges;
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
-    assert_eq!(app.help_tab, 0);
+    app.overlays.show_help = true;
+    assert_eq!(app.overlays.help_tab, 0);
 
     // Render once to populate help_area
     let backend = TestBackend::new(100, 100);
@@ -738,11 +741,11 @@ fn help_mouse_click_tabs_and_outside() {
         row: area.y,
         modifiers: KeyModifiers::empty(),
     });
-    assert!(!app.show_help);
-    assert_eq!(app.help_tab, 0);
+    assert!(!app.overlays.show_help);
+    assert_eq!(app.overlays.help_tab, 0);
 
     // Reopen help
-    app.show_help = true;
+    app.overlays.show_help = true;
     terminal.draw(|f| draw_help(f, &mut app, f.area())).unwrap();
 
     // Click inside first tab "Getting started" (x range is help_area.x + 1 to help_area.x + 18)
@@ -758,7 +761,7 @@ fn help_mouse_click_tabs_and_outside() {
         row: area.y + 1,
         modifiers: KeyModifiers::empty(),
     });
-    assert_eq!(app.help_tab, 1);
+    assert_eq!(app.overlays.help_tab, 1);
 }
 
 /// `toggle_watch` (and other palette-only actions with `help: None`) must
@@ -884,7 +887,7 @@ fn help_mouse_click_reaches_neighbor_of_scrolled_tab() {
 
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     set_help_tab(&mut app, "Mouse");
 
     // Narrow terminal: the full tab bar does not fit.
@@ -894,7 +897,7 @@ fn help_mouse_click_reaches_neighbor_of_scrolled_tab() {
 
     let area = app.geo.help_area;
     let available_width = area.width.saturating_sub(2);
-    let offset = help_tab_scroll_offset(app.help_tab, available_width);
+    let offset = help_tab_scroll_offset(app.overlays.help_tab, available_width);
     assert!(
         offset > 0,
         "tab 8 should require a nonzero scroll offset on an 80-col terminal"
@@ -918,7 +921,7 @@ fn help_mouse_click_reaches_neighbor_of_scrolled_tab() {
         modifiers: KeyModifiers::empty(),
     });
     assert_eq!(
-        app.help_tab, neighbor_tab,
+        app.overlays.help_tab, neighbor_tab,
         "clicking the neighboring visible tab must select that tab"
     );
 }
@@ -1091,7 +1094,7 @@ fn help_mouse_tab_shows_right_click_context_menu() {
 fn help_shows_menu_bar_shortcut() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_help = true;
+    app.overlays.show_help = true;
     set_help_tab(&mut app, "General");
     let terminal = &mut Terminal::new(TestBackend::new(120, 40)).unwrap();
     terminal.draw(|f| crate::ui::draw(f, &mut app)).unwrap();

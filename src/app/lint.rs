@@ -74,6 +74,7 @@ impl App {
             .insert(path.clone(), line_severity);
         if self.current_file.as_deref() == Some(path.as_path()) {
             if let Some(picker) = self
+                .overlays
                 .command_palette
                 .as_mut()
                 .filter(|palette| {

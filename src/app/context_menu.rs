@@ -29,7 +29,7 @@ impl App {
         segment: Option<crate::ui::statusbar::StatusSegment>,
         anchor: (u16, u16),
     ) {
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: statusbar_entries(self, segment),
             selected: 0,
             anchor,
@@ -46,7 +46,7 @@ impl App {
         anchor: (u16, u16),
     ) {
         self.last_click = None;
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: tab_entries(),
             selected: 0,
             anchor,
@@ -57,7 +57,7 @@ impl App {
 
     /// Opens a context menu over a breadcrumb segment.
     pub(super) fn open_breadcrumb_context_menu(&mut self, path: PathBuf, anchor: (u16, u16)) {
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: breadcrumb_entries(),
             selected: 0,
             anchor,
@@ -78,7 +78,7 @@ impl App {
         else {
             return;
         };
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: blame_entries(),
             selected: 0,
             anchor,
@@ -93,7 +93,7 @@ impl App {
 
     /// Opens a context menu for a diff hunk header row.
     pub(super) fn open_hunk_context_menu(&mut self, header_row: usize, anchor: (u16, u16)) {
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: hunk_entries(),
             selected: 0,
             anchor,
@@ -163,7 +163,7 @@ impl App {
         self.tree_selected = index;
         self.focus = Focus::Tree;
         self.last_click = None;
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: tree_entries(
                 self,
                 &node.path,
@@ -184,7 +184,7 @@ impl App {
     pub(super) fn open_content_context_menu(&mut self, anchor: (u16, u16)) {
         self.focus = Focus::Content;
         self.last_click = None;
-        self.context_menu = Some(ContextMenuState {
+        self.overlays.context_menu = Some(ContextMenuState {
             entries: content_entries(self),
             selected: 0,
             anchor,
@@ -195,7 +195,7 @@ impl App {
 
     /// Closes the context menu if it is open.
     pub(crate) fn close_context_menu(&mut self) {
-        self.context_menu = None;
+        self.overlays.context_menu = None;
     }
 }
 

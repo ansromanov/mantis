@@ -17,10 +17,10 @@ use ratatui::{
 use crate::app::App;
 
 /// Draws the inline tree-filter bar at the bottom of the tree panel area.
-/// Called only when `app.tree_filter` is `Some`.
+/// Called only when `app.overlays.tree_filter` is `Some`.
 pub(crate) fn draw_tree_filter(f: &mut Frame, app: &mut App, area: Rect) {
     let theme = &app.theme;
-    let Some(filter) = app.tree_filter.as_ref() else {
+    let Some(filter) = app.overlays.tree_filter.as_ref() else {
         return;
     };
     let bar_y = area.y + area.height.saturating_sub(2);

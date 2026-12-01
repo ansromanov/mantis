@@ -246,12 +246,12 @@ impl App {
 
     /// Handles keyboard input while the git-history overlay is open.
     pub(super) fn handle_history_key(&mut self, key: KeyEvent) {
-        let Some(ref mut h) = self.history else {
+        let Some(ref mut h) = self.overlays.history else {
             return;
         };
         match handle_list_picker_key(h, &key) {
             OverlayKey::Activate => self.show_selected_revision(),
-            OverlayKey::Close => self.history = None,
+            OverlayKey::Close => self.overlays.history = None,
             _ => {}
         }
     }
@@ -260,23 +260,23 @@ impl App {
     /// Enter enters compare mode for the selected commit; Down at the end of
     /// the list triggers paged loading.
     pub(super) fn handle_repo_log_key(&mut self, key: KeyEvent) {
-        let should_load_more = if let Some(ref r) = self.repo_log {
+        let should_load_more = if let Some(ref r) = self.overlays.repo_log {
             // Every printable key is query text (j included); only Down pages.
             matches!(key.code, KeyCode::Down) && r.selected + 1 >= r.results_len()
         } else {
             false
         };
         if should_load_more {
-            if let Some(ref mut r) = self.repo_log {
+            if let Some(ref mut r) = self.overlays.repo_log {
                 r.load_more();
             }
         }
-        let Some(ref mut r) = self.repo_log else {
+        let Some(ref mut r) = self.overlays.repo_log else {
             return;
         };
         match handle_list_picker_key(r, &key) {
             OverlayKey::Activate => self.show_repo_log_compare(),
-            OverlayKey::Close => self.repo_log = None,
+            OverlayKey::Close => self.overlays.repo_log = None,
             _ => {}
         }
     }
@@ -288,7 +288,7 @@ impl App {
     /// picker opened; Enter commits the previewed theme to config.
     pub(super) fn handle_theme_key(&mut self, key: KeyEvent) {
         let (result, selected_name, selected_theme) = {
-            let Some(ref mut p) = self.theme_picker else {
+            let Some(ref mut p) = self.overlays.theme_picker else {
                 return;
             };
             let result = handle_list_picker_key(p, &key);
@@ -302,11 +302,11 @@ impl App {
         match result {
             OverlayKey::Activate => {
                 self.apply_selected_theme();
-                self.context_menu = None;
+                self.overlays.context_menu = None;
             }
             OverlayKey::Close => {
-                self.theme_picker = None;
-                self.context_menu = None;
+                self.overlays.theme_picker = None;
+                self.overlays.context_menu = None;
                 // Revert to the original theme that was active before the picker
                 // opened (self.config.theme is never written during preview).
                 let config_theme = self.config.theme.clone();
@@ -336,24 +336,24 @@ impl App {
 
     /// Handles keyboard input while the recent-files overlay is open.
     pub(super) fn handle_recent_key(&mut self, key: KeyEvent) {
-        let Some(ref mut r) = self.recent_files else {
+        let Some(ref mut r) = self.overlays.recent_files else {
             return;
         };
         match handle_list_picker_key(r, &key) {
             OverlayKey::Activate => self.activate_recent_selection(),
-            OverlayKey::Close => self.recent_files = None,
+            OverlayKey::Close => self.overlays.recent_files = None,
             _ => {}
         }
     }
 
     /// Handles keyboard input while the bookmarks overlay is open.
     pub(super) fn handle_bookmarks_key(&mut self, key: KeyEvent) {
-        let Some(ref mut picker) = self.bookmarks else {
+        let Some(ref mut picker) = self.overlays.bookmarks else {
             return;
         };
         match handle_list_picker_key(picker, &key) {
             OverlayKey::Activate => self.activate_bookmark_selection(),
-            OverlayKey::Close => self.bookmarks = None,
+            OverlayKey::Close => self.overlays.bookmarks = None,
             _ => {}
         }
     }

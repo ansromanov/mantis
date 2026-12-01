@@ -17,7 +17,7 @@ impl App {
     pub(super) fn handle_command_key(&mut self, key: KeyEvent) {
         // Detect Tab mode-toggle in the file/content routes (mirrors search overlay).
         if static_keys::is_toggle_modal(&key) {
-            if let Some(ref mut p) = self.command_palette {
+            if let Some(ref mut p) = self.overlays.command_palette {
                 if matches!(
                     p.route(),
                     crate::command_palette::PaletteRoute::Files
@@ -36,6 +36,7 @@ impl App {
         // Ctrl+R / Ctrl+A / Ctrl+W the standalone search window had.
         if let Some(toggle) = static_keys::search_toggle(&key) {
             if let Some(search) = self
+                .overlays
                 .command_palette
                 .as_mut()
                 .filter(|p| p.route() == crate::command_palette::PaletteRoute::Content)
@@ -56,6 +57,7 @@ impl App {
         // Use a block so the mutable borrow on command_palette is released
         // before we potentially call self methods in Handled/Activate arms.
         let action = self
+            .overlays
             .command_palette
             .as_mut()
             .map(|p| handle_list_picker_key(p, &key));
@@ -64,22 +66,23 @@ impl App {
             Some(OverlayKey::Activate) => self.activate_palette_selection(),
             Some(OverlayKey::Close) => {
                 self.remember_palette_search_query();
-                if let Some(ref mut p) = self.command_palette {
+                if let Some(ref mut p) = self.overlays.command_palette {
                     let in_routed_mode =
                         p.route() != crate::command_palette::PaletteRoute::Commands;
                     if in_routed_mode && p.opened_in_route {
                         // Opened by a shortcut straight into this mode: Esc
                         // closes the window, like every other popup.
-                        self.command_palette = None;
+                        self.overlays.command_palette = None;
                     } else if in_routed_mode {
                         p.leave_route();
                     } else {
-                        self.command_palette = None;
+                        self.overlays.command_palette = None;
                     }
                 }
             }
             Some(OverlayKey::Handled) => {
                 let requested = self
+                    .overlays
                     .command_palette
                     .as_mut()
                     .and_then(|p| p.take_requested_route());
@@ -98,6 +101,7 @@ impl App {
         use crate::command_palette::PaletteRoute;
         self.remember_palette_search_query();
         let route = self
+            .overlays
             .command_palette
             .as_ref()
             .map_or(PaletteRoute::Commands, |p| p.route());
@@ -117,6 +121,7 @@ impl App {
     /// search ends with Enter (or a double-click) or with Esc.
     pub(crate) fn remember_palette_search_query(&mut self) {
         if let Some(query) = self
+            .overlays
             .command_palette
             .as_ref()
             .and_then(|p| p.route_search())
@@ -163,7 +168,7 @@ impl App {
             }
             PaletteRoute::Commands => return,
         };
-        if let Some(palette) = self.command_palette.as_mut() {
+        if let Some(palette) = self.overlays.command_palette.as_mut() {
             palette.enter_route(picker);
         }
     }

@@ -29,7 +29,7 @@ impl App {
                 true
             }
             "help" => {
-                self.show_help = !self.show_help;
+                self.overlays.show_help = !self.overlays.show_help;
                 true
             }
             "menu_bar" => {
@@ -38,7 +38,8 @@ impl App {
             }
             "bug_report" => {
                 let report = crate::diagnostics::DiagnosticReport::collect(self);
-                self.bug_report = Some(crate::search::BugReportState::new(report.to_markdown()));
+                self.overlays.bug_report =
+                    Some(crate::search::BugReportState::new(report.to_markdown()));
                 true
             }
             "quit" => {
@@ -78,8 +79,8 @@ impl App {
                 true
             }
             "theme_picker" => {
-                self.context_menu = None;
-                self.theme_picker = Some(crate::search::ThemePicker::default());
+                self.overlays.context_menu = None;
+                self.overlays.theme_picker = Some(crate::search::ThemePicker::default());
                 true
             }
             "new_tab" => {
@@ -251,7 +252,7 @@ impl App {
                 true
             }
             "show_about" => {
-                self.show_about = !self.show_about;
+                self.overlays.show_about = !self.overlays.show_about;
                 true
             }
             "fold_all" => {
@@ -357,11 +358,13 @@ impl App {
                 true
             }
             "worktree_picker" => {
-                self.worktree_picker = Some(crate::search::WorktreePicker::new(&self.root));
+                self.overlays.worktree_picker =
+                    Some(crate::search::WorktreePicker::new(&self.root));
                 true
             }
             "open_worktree_new_tab" => {
-                self.worktree_picker = Some(crate::search::WorktreePicker::new_tab(&self.root));
+                self.overlays.worktree_picker =
+                    Some(crate::search::WorktreePicker::new_tab(&self.root));
                 true
             }
             "toggle_watch" => {
@@ -381,7 +384,8 @@ impl App {
                 true
             }
             "compare_against" => {
-                self.revision_picker = Some(crate::search::RevisionPicker::new(&self.root));
+                self.overlays.revision_picker =
+                    Some(crate::search::RevisionPicker::new(&self.root));
                 true
             }
             "toggle_file_revision" => {
@@ -416,7 +420,7 @@ impl App {
             .iter()
             .map(|cmd| self.check_applicability(&cmd.action_id).err())
             .collect();
-        self.command_palette = Some(crate::search::CommandPalette::new(
+        self.overlays.command_palette = Some(crate::search::CommandPalette::new(
             &self.keys,
             base_order,
             base_pinned,
@@ -435,7 +439,7 @@ impl App {
             self.in_file_search = Some(crate::search::InFileSearch::new());
             self.in_file_search_open = true;
         } else if self.focus == Focus::Tree {
-            self.tree_filter = Some(crate::search::TreeFilter::new());
+            self.overlays.tree_filter = Some(crate::search::TreeFilter::new());
         } else {
             self.open_file_search();
         }

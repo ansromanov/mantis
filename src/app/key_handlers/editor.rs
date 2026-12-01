@@ -22,13 +22,14 @@ impl App {
     /// leaving a hand-maintained id list stale.
     pub(crate) fn dispatch_command(&mut self) -> bool {
         let action_id = self
+            .overlays
             .command_palette
             .as_ref()
             .and_then(|p| p.selected_command().map(|c| c.action_id.clone()));
         match action_id {
             Some(id) => self.dispatch_action_id(&id),
             None => {
-                self.command_palette = None;
+                self.overlays.command_palette = None;
                 false
             }
         }
@@ -45,7 +46,7 @@ impl App {
                 .and_then(|action| action.palette)
                 .unwrap_or(id);
             self.set_status(format!("{}: {}", name, reason));
-            self.command_palette = None;
+            self.overlays.command_palette = None;
             return true;
         }
         // Usage stats and telemetry record canonical action ids only;
@@ -57,7 +58,7 @@ impl App {
             self.command_usage.record(spec.id);
             self.command_usage.save();
         }
-        self.command_palette = None;
+        self.overlays.command_palette = None;
         self.run_action(id)
     }
 }

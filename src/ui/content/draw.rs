@@ -35,9 +35,9 @@ use super::selection::apply_selection;
 /// - Inline fallback view (for errors, binaries, small files)
 pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
     let focused = matches!(app.focus, Focus::Content)
-        && app.command_palette.is_none()
-        && app.history.is_none()
-        && app.theme_picker.is_none();
+        && app.overlays.command_palette.is_none()
+        && app.overlays.history.is_none()
+        && app.overlays.theme_picker.is_none();
     let border_style = if focused {
         Style::default().fg(app.theme.accent)
     } else {

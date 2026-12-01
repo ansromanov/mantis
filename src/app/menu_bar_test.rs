@@ -43,12 +43,12 @@ fn each_palette_action_has_exactly_one_menu_placement() {
 fn f10_opens_menu_when_persistent_row_is_disabled() {
     let (mut app, root) = app();
     app.handle_key(key(KeyCode::F(10)));
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     assert!(!app.config.ui.menu_bar);
     app.handle_key(key(KeyCode::Esc));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     app.handle_key(KeyEvent::new(KeyCode::Null, KeyModifiers::ALT));
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     drop(app);
     fs::remove_dir_all(root).ok();
 }
@@ -58,11 +58,11 @@ fn menu_keys_change_groups_and_dispatch_the_selected_action() {
     let (mut app, root) = app();
     app.open_menu_bar();
     app.handle_menu_bar_key(key(KeyCode::Right));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 1);
     app.open_menu_bar();
     app.handle_menu_bar_key(key(KeyCode::Enter));
-    assert!(app.show_help);
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.show_help);
+    assert!(app.overlays.menu_bar_state.is_none());
     drop(app);
     fs::remove_dir_all(root).ok();
 }
@@ -98,12 +98,12 @@ fn inapplicable_menu_action_is_dimmed_and_refused() {
         .position(|item| item.id == "file_history")
         .expect("file history should appear in Git");
     assert!(!git[index].applicable);
-    app.menu_bar_state = Some(MenuBarState {
+    app.overlays.menu_bar_state = Some(MenuBarState {
         menu_index: MENUS.iter().position(|name| *name == "Git").unwrap(),
         selected: index,
     });
     app.handle_menu_bar_key(key(KeyCode::Enter));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     assert!(app
         .status_message
         .as_ref()
@@ -123,15 +123,15 @@ fn clicking_a_menu_row_then_an_action_dispatches_it() {
         row: 0,
         modifiers: KeyModifiers::empty(),
     });
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     app.handle_menu_bar_mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: 1,
         row: 2,
         modifiers: KeyModifiers::empty(),
     });
-    assert!(app.show_help);
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.show_help);
+    assert!(app.overlays.menu_bar_state.is_none());
     drop(app);
     fs::remove_dir_all(root).ok();
 }
@@ -150,19 +150,19 @@ fn clicking_menu_label_toggles_dropdown_and_hover_switches_only_while_open() {
 
     // Moving over a menu label when closed does not open it
     app.handle_menu_bar_mouse(at(MouseEventKind::Moved, ranges[0].0, 0));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
 
     // Clicking opens the dropdown
     app.handle_menu_bar_mouse(at(MouseEventKind::Down(MouseButton::Left), ranges[0].0, 0));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 0);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 0);
 
     // Hovering another label while open switches the active menu
     app.handle_menu_bar_mouse(at(MouseEventKind::Moved, ranges[1].0, 0));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 1);
 
     // Clicking the same label again closes the dropdown
     app.handle_menu_bar_mouse(at(MouseEventKind::Down(MouseButton::Left), ranges[1].0, 0));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
 
     drop(app);
     fs::remove_dir_all(root).ok();
@@ -173,18 +173,18 @@ fn menu_accepts_the_same_vim_and_home_end_keys_as_the_lists() {
     let (mut app, root) = app();
     app.open_menu_bar();
     app.handle_menu_bar_key(key(KeyCode::Char('l')));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 1);
     app.handle_menu_bar_key(key(KeyCode::Char('h')));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 0);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 0);
     app.handle_menu_bar_key(key(KeyCode::End));
-    let last = app.menu_bar_state.unwrap().selected;
+    let last = app.overlays.menu_bar_state.unwrap().selected;
     assert!(last > 0, "End must move to the last item");
     app.handle_menu_bar_key(key(KeyCode::Char('k')));
-    assert_eq!(app.menu_bar_state.unwrap().selected, last - 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().selected, last - 1);
     app.handle_menu_bar_key(key(KeyCode::Home));
-    assert_eq!(app.menu_bar_state.unwrap().selected, 0);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().selected, 0);
     app.handle_menu_bar_key(key(KeyCode::Char('j')));
-    assert_eq!(app.menu_bar_state.unwrap().selected, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().selected, 1);
     drop(app);
     fs::remove_dir_all(root).ok();
 }

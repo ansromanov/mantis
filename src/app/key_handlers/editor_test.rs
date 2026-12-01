@@ -42,7 +42,10 @@ fn diagnostics_picker_opens_the_diagnostics_palette_route() {
     );
     app.open_diagnostics_picker();
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route()),
+        app.overlays
+            .command_palette
+            .as_ref()
+            .map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -62,7 +65,7 @@ fn dispatch_json_query_opens_query_bar() {
     let mut app = app_for(&root);
     app.is_json = true;
     app.json_pretty_lines = vec![vec![]];
-    app.command_palette = Some(palette_with_query("Open JSON query bar"));
+    app.overlays.command_palette = Some(palette_with_query("Open JSON query bar"));
     assert!(app.dispatch_command());
     assert_eq!(app.json_query.as_deref(), Some(""));
     fs::remove_dir_all(root).ok();
@@ -72,9 +75,9 @@ fn dispatch_json_query_opens_query_bar() {
 fn context_menu_is_available_from_the_command_palette() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Open context menu"));
+    app.overlays.command_palette = Some(palette_with_query("Open context menu"));
     assert!(app.dispatch_command());
-    assert!(app.context_menu.is_some());
+    assert!(app.overlays.context_menu.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -82,7 +85,7 @@ fn context_menu_is_available_from_the_command_palette() {
 fn dispatch_new_tab_records_a_tab_action_request() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Open project as new tab"));
+    app.overlays.command_palette = Some(palette_with_query("Open project as new tab"));
     assert!(app.dispatch_command());
     assert_eq!(
         app.tab_action_request,
@@ -96,7 +99,7 @@ fn dispatch_new_tab_records_a_tab_action_request() {
 fn dispatch_next_tab_records_a_tab_action_request() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Next tab"));
+    app.overlays.command_palette = Some(palette_with_query("Next tab"));
     assert!(app.dispatch_command());
     assert_eq!(app.tab_action_request, Some(crate::app::TabAction::Next));
     fs::remove_dir_all(root).ok();
@@ -106,10 +109,10 @@ fn dispatch_next_tab_records_a_tab_action_request() {
 fn dispatch_tab_picker_and_reopen_actions() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Pick an open tab"));
+    app.overlays.command_palette = Some(palette_with_query("Pick an open tab"));
     assert!(app.dispatch_command());
     assert_eq!(app.tab_action_request, Some(crate::app::TabAction::Picker));
-    app.command_palette = Some(palette_with_query("Reopen closed tab"));
+    app.overlays.command_palette = Some(palette_with_query("Reopen closed tab"));
     assert!(app.dispatch_command());
     assert_eq!(app.tab_action_request, Some(crate::app::TabAction::Reopen));
     fs::remove_dir_all(root).ok();
@@ -119,9 +122,9 @@ fn dispatch_tab_picker_and_reopen_actions() {
 fn dispatch_menu_bar_opens_the_action_menu() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Toggle the action menu"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle the action menu"));
     assert!(app.dispatch_command());
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     fs::remove_dir_all(root).ok();
 }
 
@@ -130,9 +133,9 @@ fn dispatch_bookmarks_command_opens_picker() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.bookmark_paths.push(root.join("a.txt"));
-    app.command_palette = Some(palette_with_query("Bookmarks"));
+    app.overlays.command_palette = Some(palette_with_query("Bookmarks"));
     assert!(app.dispatch_command());
-    assert!(app.bookmarks.is_some());
+    assert!(app.overlays.bookmarks.is_some());
     fs::remove_dir_all(root).ok();
 }
 
@@ -141,7 +144,7 @@ fn dispatch_blame_line(app: &mut App) {
     for c in "Blame active".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_command();
 }
 
@@ -212,7 +215,7 @@ fn apply_theme_clears_plugin_content() {
     }
     // Only run the assertion if a "default" theme is discoverable on this host.
     if picker.selected_name() == Some("default") {
-        app.theme_picker = Some(picker);
+        app.overlays.theme_picker = Some(picker);
         app.apply_selected_theme();
         assert!(
             app.rendered_content.is_empty(),
@@ -229,8 +232,8 @@ fn apply_theme_clears_plugin_content() {
 fn toggle_file_revision_dispatch_returns_true() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
-    if let Some(ref mut p) = app.command_palette {
+    app.overlays.command_palette = Some(CommandPalette::default());
+    if let Some(ref mut p) = app.overlays.command_palette {
         let idx = COMMANDS
             .iter()
             .position(|c| c.action_id == "toggle_file_revision")
@@ -249,8 +252,8 @@ fn toggle_file_revision_dispatch_returns_true() {
 fn blame_open_commit_dispatch_returns_true() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
-    if let Some(ref mut p) = app.command_palette {
+    app.overlays.command_palette = Some(CommandPalette::default());
+    if let Some(ref mut p) = app.overlays.command_palette {
         let idx = COMMANDS
             .iter()
             .position(|c| c.action_id == "blame_open_commit")
@@ -271,7 +274,7 @@ fn toggle_git_flat_noop_when_not_in_git_mode() {
     let mut app = app_for(&root);
     assert!(!app.git.mode);
     assert!(!app.git.flat);
-    app.command_palette = Some(palette_with_query("Toggle git flat"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle git flat"));
     app.dispatch_command();
     assert!(
         !app.git.flat,
@@ -286,7 +289,7 @@ fn go_to_line_command_opens_dialog_when_content_focused() {
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
     app.focus = Focus::Content;
-    app.command_palette = Some(palette_with_query("Go to line"));
+    app.overlays.command_palette = Some(palette_with_query("Go to line"));
     app.dispatch_command();
     assert!(app.palette_goto_line().is_some());
     fs::remove_dir_all(&root).ok();
@@ -299,7 +302,7 @@ fn go_to_line_command_works_from_the_tree_too() {
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
     app.focus = Focus::Tree;
-    app.command_palette = Some(palette_with_query("Go to line"));
+    app.overlays.command_palette = Some(palette_with_query("Go to line"));
     app.dispatch_command();
     assert!(app.palette_goto_line().is_some());
     fs::remove_dir_all(&root).ok();
@@ -317,9 +320,9 @@ fn compare_against_command_opens_input_prompt() {
         staged: 0,
         untracked: 0,
     });
-    app.command_palette = Some(palette_with_query("Compare against a revision"));
+    app.overlays.command_palette = Some(palette_with_query("Compare against a revision"));
     assert!(app.dispatch_command());
-    assert!(app.revision_picker.is_some());
+    assert!(app.overlays.revision_picker.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -335,13 +338,19 @@ fn compare_against_command_starts_with_empty_query() {
         staged: 0,
         untracked: 0,
     });
-    app.command_palette = Some(palette_with_query("Compare against a revision"));
+    app.overlays.command_palette = Some(palette_with_query("Compare against a revision"));
     app.dispatch_command();
-    assert!(app.revision_picker.is_some());
+    assert!(app.overlays.revision_picker.is_some());
     // The revision picker always starts with shortcuts (HEAD, HEAD~1, HEAD~2),
     // and may also have branches/tags/commits from the git repo. Query should
     // be empty.
-    assert!(app.revision_picker.as_ref().unwrap().query.is_empty());
+    assert!(app
+        .overlays
+        .revision_picker
+        .as_ref()
+        .unwrap()
+        .query
+        .is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -363,7 +372,7 @@ fn tree_up_dir_command_changes_root_for_top_level_file() {
         .position(|n| n.path == sub.join("c.txt"))
         .expect("c.txt");
     app.tree_selected = file_idx;
-    app.command_palette = Some(palette_with_query("Go up one"));
+    app.overlays.command_palette = Some(palette_with_query("Go up one"));
     app.dispatch_command();
     assert_eq!(
         app.root, orig_root,
@@ -377,7 +386,7 @@ fn open_file_search_command_scoped_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.mode = true;
-    app.command_palette = Some(palette_with_query("Find files"));
+    app.overlays.command_palette = Some(palette_with_query("Find files"));
     app.dispatch_command();
     assert!(
         app.palette_search().unwrap().scoped,
@@ -390,7 +399,7 @@ fn open_file_search_command_scoped_in_git_mode() {
 fn open_file_search_command_not_scoped_outside_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Find files"));
+    app.overlays.command_palette = Some(palette_with_query("Find files"));
     app.dispatch_command();
     assert!(
         !app.palette_search().unwrap().scoped,
@@ -404,7 +413,7 @@ fn open_content_search_command_scoped_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.mode = true;
-    app.command_palette = Some(palette_with_query("Open content search"));
+    app.overlays.command_palette = Some(palette_with_query("Open content search"));
     app.dispatch_command();
     assert!(
         app.palette_search().unwrap().scoped,
@@ -427,7 +436,7 @@ fn toggle_git_mode_command_flips_git_mode_flag() {
     );
     let mut app = app_for(&root);
     assert!(!app.git.mode);
-    app.command_palette = Some(palette_with_query("Toggle git mode"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle git mode"));
     app.dispatch_command();
     assert!(app.git.mode, "Toggle git mode command must enable git mode");
     fs::remove_dir_all(&root).ok();
@@ -625,7 +634,7 @@ fn dispatch_command_records_action_in_usage() {
     let mut app = app_for(&root);
     // Force a known prior state so we can assert the change regardless of on-disk data.
     app.command_usage.record("reload");
-    app.command_palette = Some(palette_with_query("Toggle help"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle help"));
     app.dispatch_command();
     assert_eq!(
         app.command_usage.last_used(),
@@ -642,7 +651,7 @@ fn toggle_word_wrap_via_command_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.word_wrap = false;
-    app.command_palette = Some(palette_with_query("Toggle word wrap"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle word wrap"));
     app.dispatch_command();
     assert!(app.word_wrap, "app field should toggle");
     assert!(
@@ -657,7 +666,7 @@ fn toggle_line_numbers_via_command_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     let initial = app.config.content.line_numbers;
-    app.command_palette = Some(palette_with_query("Toggle line numbers"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle line numbers"));
     app.dispatch_command();
     assert_eq!(
         app.config.content.line_numbers, !initial,
@@ -678,7 +687,7 @@ fn toggle_git_flat_noop_outside_git_mode() {
     let mut app = app_for(&root);
     assert!(!app.git.mode);
     let initial = app.git.flat;
-    app.command_palette = Some(palette_with_query("Toggle git flat mode"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle git flat mode"));
     app.dispatch_command();
     assert_eq!(
         app.git.flat, initial,
@@ -697,7 +706,7 @@ fn apply_theme_does_not_modify_theme_picker() {
     let theme = crate::theme::Theme::default();
     app.apply_theme("default", theme);
     assert!(
-        app.theme_picker.is_none(),
+        app.overlays.theme_picker.is_none(),
         "apply_theme must not modify picker state"
     );
     fs::remove_dir_all(&root).ok();
@@ -709,7 +718,7 @@ fn dispatch_command_unknown_action_id_does_not_crash() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     // Enter the overlay -> command palette path so dispatch_command() runs.
-    app.command_palette = Some(palette_with_query("Toggle word wrap"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle word wrap"));
     // Dispatch whatever the palette selected — just verify no crash.
     app.dispatch_command();
     fs::remove_dir_all(&root).ok();
@@ -721,7 +730,7 @@ fn dispatch_command_quit_sets_should_quit() {
     // proposal explicitly called it out as missing from the palette).
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Quit"));
+    app.overlays.command_palette = Some(palette_with_query("Quit"));
     assert!(!app.should_quit);
     assert!(
         app.dispatch_command(),
@@ -737,7 +746,7 @@ fn dispatch_command_returns_false_when_nothing_selected() {
     let mut app = app_for(&root);
     let mut p = CommandPalette::default();
     p.filtered.clear();
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     assert!(
         !app.dispatch_command(),
         "dispatch_command must return false when no palette selection matches an arm"
@@ -751,7 +760,7 @@ fn dispatch_command_find_files_opens_file_picker() {
     // terminals that swallow its key combos the palette is the fallback path.
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Find files"));
+    app.overlays.command_palette = Some(palette_with_query("Find files"));
     assert!(
         app.dispatch_command(),
         "find_files must be a real dispatch arm"
@@ -770,7 +779,7 @@ fn dispatch_command_toggle_raw_markdown() {
     app.current_file = Some(root.join("a.txt"));
 
     // When rendered_active is false, it should show a status message
-    app.command_palette = Some(palette_with_query("Toggle markdown render"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle markdown render"));
     assert!(app.dispatch_command());
     assert!(app
         .status_message
@@ -781,7 +790,7 @@ fn dispatch_command_toggle_raw_markdown() {
 
     // When rendered_active is true, it should run successfully (returns true)
     app.rendered_active = true;
-    app.command_palette = Some(palette_with_query("Toggle markdown render"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle markdown render"));
     assert!(app.dispatch_command());
 
     fs::remove_dir_all(&root).ok();
@@ -795,7 +804,7 @@ fn dispatch_command_copy_line_via_palette() {
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
     app.active_line = 0;
-    app.command_palette = Some(palette_with_query("Copy line or selection"));
+    app.overlays.command_palette = Some(palette_with_query("Copy line or selection"));
     assert!(
         app.dispatch_command(),
         "copy_line must be a real dispatch arm"
@@ -814,7 +823,7 @@ fn dispatch_command_copy_file_via_palette() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    app.command_palette = Some(palette_with_query("Copy entire file"));
+    app.overlays.command_palette = Some(palette_with_query("Copy entire file"));
     assert!(
         app.dispatch_command(),
         "copy_file must be a real dispatch arm"
@@ -843,9 +852,9 @@ fn dispatch_bug_report_saves_report_and_sets_status() {
     for c in "Report a bug".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     assert!(app.dispatch_command());
-    assert!(app.bug_report.is_some());
+    assert!(app.overlays.bug_report.is_some());
 
     app.save_bug_report();
 
@@ -994,14 +1003,14 @@ fn test_dispatch_inapplicable_command_sets_status_message() {
         .map(|cmd| app.check_applicability(&cmd.action_id).err())
         .collect();
 
-    app.command_palette = Some(crate::command_palette::CommandPalette::new(
+    app.overlays.command_palette = Some(crate::command_palette::CommandPalette::new(
         app.keys(),
         vec![json_idx],
         0,
         inapplicability_reasons,
     ));
 
-    if let Some(ref mut p) = app.command_palette {
+    if let Some(ref mut p) = app.overlays.command_palette {
         let pos = p.filtered.iter().position(|&i| i == json_idx).unwrap();
         p.selected = pos;
     }
@@ -1011,7 +1020,7 @@ fn test_dispatch_inapplicable_command_sets_status_message() {
 
     // Verify:
     // 1. Palette is closed (command_palette is None)
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     // 2. Status message is set indicating why
     let msg = app.status_message.as_ref().unwrap();
     assert!(msg
@@ -1028,7 +1037,7 @@ fn dispatch_command_tree_width_grow_increases_width() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.tree_width = 50;
-    app.command_palette = Some(palette_with_query("Grow tree pane width"));
+    app.overlays.command_palette = Some(palette_with_query("Grow tree pane width"));
     assert!(
         app.dispatch_command(),
         "tree_width_grow must be a real dispatch arm"
@@ -1049,7 +1058,7 @@ fn dispatch_command_tree_width_shrink_decreases_width() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.tree_width = 50;
-    app.command_palette = Some(palette_with_query("Shrink tree pane width"));
+    app.overlays.command_palette = Some(palette_with_query("Shrink tree pane width"));
     assert!(
         app.dispatch_command(),
         "tree_width_shrink must be a real dispatch arm"
@@ -1070,7 +1079,7 @@ fn dispatch_command_tree_width_grow_clamps_at_95() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.tree_width = 95;
-    app.command_palette = Some(palette_with_query("Grow tree pane width"));
+    app.overlays.command_palette = Some(palette_with_query("Grow tree pane width"));
     assert!(app.dispatch_command());
     assert_eq!(app.tree_width, 95, "tree_width must clamp at 95");
     fs::remove_dir_all(&root).ok();
@@ -1081,7 +1090,7 @@ fn dispatch_command_tree_width_shrink_clamps_at_5() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.tree_width = 5;
-    app.command_palette = Some(palette_with_query("Shrink tree pane width"));
+    app.overlays.command_palette = Some(palette_with_query("Shrink tree pane width"));
     assert!(app.dispatch_command());
     assert_eq!(app.tree_width, 5, "tree_width must clamp at 5");
     fs::remove_dir_all(&root).ok();
@@ -1100,7 +1109,7 @@ fn toggle_wrap_via_command_preserves_content_scroll() {
     };
     app.content_scroll = 1;
     app.word_wrap = false;
-    app.command_palette = Some(palette_with_query("Toggle word wrap"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle word wrap"));
     app.dispatch_command();
     assert!(app.word_wrap);
     assert_eq!(
@@ -1136,7 +1145,7 @@ fn toggle_pretty_json_via_command_preserves_content_scroll() {
         height: 2,
     };
     app.content_scroll = 2;
-    app.command_palette = Some(palette_with_query("Toggle JSON pretty"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle JSON pretty"));
     app.dispatch_command();
     assert!(app.show_pretty_json);
     assert_eq!(
@@ -1226,6 +1235,7 @@ fn outline_opens_with_cursor_symbol_selected_and_enter_jumps_to_declaration() {
 
     app.open_symbol_outline();
     let selected = app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|palette| palette.route_symbols())
@@ -1233,7 +1243,7 @@ fn outline_opens_with_cursor_symbol_selected_and_enter_jumps_to_declaration() {
         .map(|symbol| symbol.name.as_str());
     assert_eq!(selected, Some("run"));
     app.dispatch_palette_symbol();
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert_eq!(app.active_line, 1);
     fs::remove_dir_all(&root).ok();
 }
@@ -1244,7 +1254,7 @@ fn outline_is_not_opened_when_the_provider_has_no_symbols() {
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.rs"));
     app.open_symbol_outline();
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert!(app
         .status_message
         .as_ref()
@@ -1269,9 +1279,12 @@ fn dispatch_palette_goto_line_jumps_and_closes_palette() {
     ));
     p.push('2');
     p.push('0');
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_palette_goto_line();
-    assert!(app.command_palette.is_none(), "dispatch closes the palette");
+    assert!(
+        app.overlays.command_palette.is_none(),
+        "dispatch closes the palette"
+    );
     assert_eq!(
         app.active_line, 19,
         "matches the standalone goto-line dialog"
@@ -1297,9 +1310,9 @@ fn dispatch_repo_commit_log_opens_overlay() {
     for c in "Browse repository commits".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_command();
-    assert!(app.repo_log.is_some());
+    assert!(app.overlays.repo_log.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1312,9 +1325,9 @@ fn dispatch_repo_commit_log_noop_without_git_info() {
     for c in "Browse repository commits".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_command();
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1330,7 +1343,7 @@ fn fold_toggle_expands_jsonl_row() {
     app.active_line = 0;
     let before = app.line_count();
     app.focus = crate::app::Focus::Content;
-    app.command_palette = Some(palette_with_query("fold"));
+    app.overlays.command_palette = Some(palette_with_query("fold"));
     app.dispatch_command();
     assert!(app.line_count() > before);
     fs::remove_dir_all(&root).ok();
@@ -1344,9 +1357,9 @@ fn dispatch_worktree_picker_opens_overlay() {
     for c in "Open worktree switcher".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_command();
-    assert!(app.worktree_picker.is_some());
+    assert!(app.overlays.worktree_picker.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1354,11 +1367,12 @@ fn dispatch_worktree_picker_opens_overlay() {
 fn dispatch_open_worktree_new_tab_opens_picker_in_tab_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(palette_with_query("Open worktree in new tab"));
+    app.overlays.command_palette = Some(palette_with_query("Open worktree in new tab"));
 
     assert!(app.dispatch_command());
 
     assert!(app
+        .overlays
         .worktree_picker
         .as_ref()
         .is_some_and(|picker| picker.open_in_new_tab));
@@ -1376,12 +1390,12 @@ fn dispatch_toggle_table_view_toggles_show_csv_table() {
     assert!(app.show_csv_table);
 
     // Dispatch "Toggle CSV/TSV table view"
-    app.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
     app.dispatch_command();
     assert!(!app.show_csv_table);
 
     // Dispatch again
-    app.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
+    app.overlays.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
     app.dispatch_command();
     assert!(app.show_csv_table);
 
@@ -1399,7 +1413,7 @@ fn toggle_secret_reveal_switches_display_content() {
     for c in "Toggle secret reveal".chars() {
         p.push(c);
     }
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.dispatch_command();
     assert_eq!(app.content[0], "API_TOKEN=super-secret");
     fs::remove_dir_all(&root).ok();

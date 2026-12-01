@@ -20,7 +20,7 @@ use ratatui::{
 use crate::app::{App, ContextMenuEntry, ContextMenuState};
 
 pub(crate) fn draw_context_menu(f: &mut Frame, app: &mut App, area: Rect) {
-    let Some(menu) = app.context_menu.as_ref() else {
+    let Some(menu) = app.overlays.context_menu.as_ref() else {
         return;
     };
     let popup = menu_rect(menu, area);

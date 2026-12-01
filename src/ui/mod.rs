@@ -74,7 +74,7 @@ fn draw_area(
     );
 
     let menu_visible = shell.map_or(app.config.ui.menu_bar, |shell| shell.menu_bar)
-        || app.menu_bar_state.is_some();
+        || app.overlays.menu_bar_state.is_some();
     let hints_visible = app.config.ui.hints;
     let min_height = MIN_LAYOUT_HEIGHT + u16::from(menu_visible) + u16::from(hints_visible);
     // Allocate the status bar its configured number of rows (1 or 2), so a
