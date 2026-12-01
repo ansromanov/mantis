@@ -151,6 +151,7 @@ impl App {
     /// no view inherits another's mode. Navigation state (scroll, cursor,
     /// selection) and the remembered markdown preference are left to callers.
     pub(super) fn reset_content_view(&mut self) {
+        self.display_revision += 1;
         self.is_json = false;
         self.show_pretty_json = false;
         self.json_pretty_text = Vec::new();

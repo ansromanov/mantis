@@ -46,6 +46,7 @@ impl App {
         let (display, map) = crate::jsonl::build_display(&self.jsonl_source, &self.jsonl_expanded);
         self.content = display;
         self.jsonl_display_map = map;
+        self.display_revision += 1;
         self.json_path_map.clear();
         for (source_line, raw) in self.jsonl_source.iter().enumerate() {
             let paths = serde_json::from_str::<serde_json::Value>(raw)
@@ -196,6 +197,7 @@ impl App {
 
     /// Rebuilds the filter display map for the current filter query, using cache if available.
     pub fn rebuild_filter_display_map(&mut self) {
+        self.display_revision += 1;
         let query = match &self.filter_query {
             Some(q) if !q.is_empty() => q,
             _ => {

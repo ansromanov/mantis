@@ -53,7 +53,7 @@ use crate::virtual_file::VirtualFile;
 mod applicability;
 mod bug_report;
 mod clipboard;
-mod content_pos;
+pub(crate) mod content_pos;
 mod content_query;
 mod context_menu;
 mod diff_nav;
@@ -358,6 +358,13 @@ pub struct App {
     pub(crate) log_highlight_cache:
         std::cell::RefCell<std::collections::HashMap<usize, Vec<(ratatui::style::Style, String)>>>,
     pub content_revision: u64,
+    /// Bumped whenever the lines shown in the content pane change without a
+    /// new `content_revision` (folds, filters, JSONL rows, a content switch,
+    /// a JSON query). Part of the wrapped-rows cache key.
+    pub(crate) display_revision: u64,
+    /// Start row of every display line when word wrap is on (see
+    /// `content_pos::WrapRows`), so positions are a lookup, not a walk.
+    pub(crate) wrap_rows: std::cell::RefCell<Option<content_pos::WrapRows>>,
     pub filter_query: Option<String>,
     pub filter_display_map: Vec<usize>,
     pub(crate) filter_cache:
