@@ -742,3 +742,46 @@ fn app_new_starts_with_no_pending_tab_action() {
     assert!(app.commit_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn app_new_restores_the_sessions_expanded_directories_in_the_first_walk() {
+    let _lock = crate::session::STATE_DIR_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let root = temp_dir();
+    fs::create_dir_all(root.join("sub/deeper")).unwrap();
+    fs::write(root.join("sub/inner.txt"), "x\n").unwrap();
+    fs::write(root.join("sub/deeper/leaf.txt"), "y\n").unwrap();
+    let state_dir = temp_dir();
+    std::env::set_var("MANTIS_STATE_DIR", &state_dir);
+    crate::session::save(
+        &root,
+        &crate::session::SessionState {
+            expanded: vec![root.join("sub"), root.join("gone")],
+            bookmarks: Vec::new(),
+            current_file: None,
+            content_scroll: 0,
+            active_line: 0,
+            initial_root: None,
+        },
+    );
+
+    let app = new_app(&root, Config::default());
+    std::env::remove_var("MANTIS_STATE_DIR");
+
+    let paths: Vec<_> = app.nodes.iter().map(|n| n.path.clone()).collect();
+    assert!(
+        paths.contains(&root.join("sub/inner.txt")),
+        "sub is expanded"
+    );
+    assert!(
+        !paths.contains(&root.join("sub/deeper/leaf.txt")),
+        "only saved directories are expanded"
+    );
+    assert!(
+        !app.expanded.contains(&root.join("gone")),
+        "a saved directory that no longer exists is dropped"
+    );
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&state_dir).ok();
+}
