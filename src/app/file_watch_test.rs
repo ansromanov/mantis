@@ -64,6 +64,21 @@ fn ignored_paths_still_count_when_the_tree_shows_ignored_files() {
 }
 
 #[test]
+fn the_file_finder_reuses_one_walk_until_the_tree_reloads() {
+    let (_dir, mut app, _tx) = app_with_fake_root_watch(Config::default());
+    let count = |app: &App| app.project_search().file_results.len();
+    let before = count(&app);
+    fs::write(app.root.join("src/added.rs"), "fn b() {}\n").unwrap();
+    assert_eq!(count(&app), before, "opening again reuses the cached walk");
+    app.reload_tree();
+    assert_eq!(
+        count(&app),
+        before + 1,
+        "a tree reload picks up the new file"
+    );
+}
+
+#[test]
 fn a_background_tab_drains_its_watcher_and_only_marks_the_tree_dirty() {
     let (_dir, mut app, tx) = app_with_fake_root_watch(Config::default());
     let root = app.root.clone();
