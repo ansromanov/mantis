@@ -80,7 +80,7 @@ fn draw_in_file_search_some_renders_toggles() {
 fn draw_filter_bar_renders_query_cursor_and_hidden_count() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.content = vec![
+    app.doc.content = vec![
         "error one".to_string(),
         "info two".to_string(),
         "error three".to_string(),

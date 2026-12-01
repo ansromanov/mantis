@@ -151,11 +151,11 @@ impl App {
             display_lines: self.display_line_count(),
             lines: self.line_count(),
             views: (
-                self.show_pretty_json,
-                self.show_csv_table,
+                self.doc.show_pretty_json,
+                self.doc.show_csv_table,
                 self.rendered_active,
                 self.filter_query.is_some(),
-                self.is_jsonl,
+                self.doc.is_jsonl,
                 self.diff_sbs_active(),
             ),
             file: self.current_file.clone(),
@@ -304,7 +304,7 @@ impl App {
 
     /// Width of the line-number gutter (fold marker + digits + space), or 0.
     pub fn line_prefix_width(&self) -> usize {
-        if self.is_diff {
+        if self.doc.is_diff {
             return 0;
         }
         if let Some(path) = &self.current_file {
@@ -404,28 +404,28 @@ impl App {
                 );
             }
         }
-        if self.is_json && self.show_pretty_json && !self.json_pretty_text.is_empty() {
+        if self.doc.is_json && self.doc.show_pretty_json && !self.doc.json_pretty_text.is_empty() {
             return raw_lines_selection_text(
-                &self.json_pretty_text,
+                &self.doc.json_pretty_text,
                 start_line,
                 start_col,
                 end_line,
                 end_col,
             );
         }
-        if self.is_csv && self.show_csv_table && !self.csv_table_text.is_empty() {
+        if self.doc.is_csv && self.doc.show_csv_table && !self.doc.csv_table_text.is_empty() {
             return raw_lines_selection_text(
-                &self.csv_table_text,
+                &self.doc.csv_table_text,
                 start_line,
                 start_col,
                 end_line,
                 end_col,
             );
         }
-        if self.virtual_file.is_none() {
+        if self.doc.virtual_file.is_none() {
             // Fallback for inline content (diffs, errors, etc.)
             return raw_lines_selection_text(
-                &self.content,
+                &self.doc.content,
                 start_line,
                 start_col,
                 end_line,
@@ -545,7 +545,7 @@ impl App {
     /// instead of raw scroll. Diff and rendered views are cursorless —
     /// they scroll directly without an active-line cursor.
     pub fn has_text_cursor(&self) -> bool {
-        if self.is_diff {
+        if self.doc.is_diff {
             return false;
         }
         // Rendered content has no cursor.
@@ -560,7 +560,7 @@ impl App {
     /// Returns `true` if mouse text selection can be initiated on the content.
     /// Rendered views support selection but diff views do not.
     pub fn can_mouse_select(&self) -> bool {
-        !self.is_diff
+        !self.doc.is_diff
     }
 
     /// Returns `true` when a popup, modal, or picker is drawn over the content

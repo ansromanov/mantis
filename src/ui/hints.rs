@@ -71,7 +71,9 @@ pub(crate) fn hint_items(app: &App) -> Vec<Hint> {
     };
     let candidates = match app.focus {
         Focus::Tree => TREE_HINTS,
-        Focus::Content if app.current_file.is_some() || !app.content.is_empty() => CONTENT_HINTS,
+        Focus::Content if app.current_file.is_some() || !app.doc.content.is_empty() => {
+            CONTENT_HINTS
+        }
         Focus::Content => EMPTY_CONTENT_HINTS,
     };
     let resolve = |&(action, label): &(&'static str, &'static str)| {

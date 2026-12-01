@@ -23,9 +23,9 @@ impl App {
     pub fn open_pager_content(&mut self, parsed: PagerContent, language: Option<String>) {
         self.invalidate_pending_load();
         self.current_file = None;
-        self.current_syntax = None;
+        self.doc.current_syntax = None;
         self.reset_content_view();
-        self.jsonl_expanded.clear();
+        self.doc.jsonl_expanded.clear();
         self.viewing_revision = None;
         self.set_content_scroll(0);
         self.content_hscroll = 0;
@@ -37,29 +37,29 @@ impl App {
         self.json_query = None;
         self.json_query_original.clear();
 
-        self.is_diff = parsed.is_diff;
+        self.doc.is_diff = parsed.is_diff;
         if parsed.is_diff {
-            self.diff_rows = crate::diff::parse_side_by_side(&parsed.content);
-            self.highlighted = parsed
+            self.doc.diff_rows = crate::diff::parse_side_by_side(&parsed.content);
+            self.doc.highlighted = parsed
                 .content
                 .iter()
                 .map(|l| vec![(diff_line_style(l, &self.theme), l.clone())])
                 .collect();
-            self.content_title = Some(" <stdin> — diff ".to_string());
+            self.doc.content_title = Some(" <stdin> — diff ".to_string());
             // Pager mode's whole point is `GIT_PAGER=mantis` rendering a
             // side-by-side diff out of the box, regardless of the configured
             // default for diffs opened by navigating the tree.
             self.diff_side_by_side = true;
         } else {
-            self.diff_rows = Vec::new();
+            self.doc.diff_rows = Vec::new();
             let (highlighted, syntax_name) = self
                 .highlighter
                 .highlight_stdin(language.as_deref(), &parsed.content);
-            self.highlighted = highlighted;
-            self.current_syntax = syntax_name;
-            self.content_title = Some(" <stdin> ".to_string());
+            self.doc.highlighted = highlighted;
+            self.doc.current_syntax = syntax_name;
+            self.doc.content_title = Some(" <stdin> ".to_string());
         }
-        self.content = parsed.content;
+        self.doc.content = parsed.content;
 
         // No tree selection drives this view; collapse the tree pane (still
         // resizable via the splitter) and put focus on the content pane.

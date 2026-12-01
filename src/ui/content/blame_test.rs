@@ -22,7 +22,7 @@ fn blame_strip_width_respects_bounds() {
 #[test]
 fn draw_blame_annotations_empty_blame_lines_does_not_panic() {
     let mut app = App::new(std::path::PathBuf::from("."), Config::default(), None, None).unwrap();
-    app.content = (0..10).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..10).map(|i| format!("line {i}")).collect();
     let backend = TestBackend::new(40, 20);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal

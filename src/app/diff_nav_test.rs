@@ -22,11 +22,11 @@ fn app_for(root: &std::path::Path) -> App {
 }
 
 fn set_unified_diff(app: &mut App) {
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = false;
     app.current_file = None;
-    app.virtual_file = None;
-    app.content = vec![
+    app.doc.virtual_file = None;
+    app.doc.content = vec![
         "diff --git a/file.rs b/file.rs".to_string(),
         "index abc..def".to_string(),
         "--- a/file.rs".to_string(),
@@ -133,8 +133,8 @@ fn diff_prev_hunk_noop_when_at_first_hunk() {
 fn diff_next_hunk_noop_when_no_hunks() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
-    app.content = vec![
+    app.doc.is_diff = true;
+    app.doc.content = vec![
         "diff --git a/file.rs b/file.rs".to_string(),
         "index abc..def".to_string(),
     ];
@@ -150,8 +150,8 @@ fn diff_next_hunk_noop_when_no_hunks() {
 fn diff_prev_hunk_noop_when_no_hunks() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
-    app.content = vec![
+    app.doc.is_diff = true;
+    app.doc.content = vec![
         "diff --git a/file.rs b/file.rs".to_string(),
         "index abc..def".to_string(),
     ];
@@ -167,17 +167,17 @@ fn diff_prev_hunk_noop_when_no_hunks() {
 fn diff_next_hunk_uses_diff_rows_in_sbs_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = true;
     app.current_file = None;
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 100,
         height: 1,
     };
-    app.diff_rows = vec![
+    app.doc.diff_rows = vec![
         DiffRow::Header("@@ -1,3 +1,4 @@".to_string()),
         DiffRow::Split {
             left: Cell {
@@ -229,17 +229,17 @@ fn diff_next_hunk_uses_diff_rows_in_sbs_mode() {
 fn diff_prev_hunk_uses_diff_rows_in_sbs_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = true;
     app.current_file = None;
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 100,
         height: 1,
     };
-    app.diff_rows = vec![
+    app.doc.diff_rows = vec![
         DiffRow::Header("@@ -1,3 +1,4 @@".to_string()),
         DiffRow::Split {
             left: Cell {
@@ -294,7 +294,7 @@ fn diff_prev_hunk_uses_diff_rows_in_sbs_mode() {
 fn diff_nav_noop_when_not_a_diff() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     app.content_scroll = 5;
     let before = app.content_scroll;
 

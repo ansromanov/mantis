@@ -31,9 +31,9 @@ fn app_for(root: &std::path::Path) -> App {
 fn json_query_replaces_results_and_escape_restores_content() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_json = true;
-    app.json_pretty_text = vec!["{\"name\":\"mantis\"}".into()];
-    app.content = app.json_pretty_text.clone();
+    app.doc.is_json = true;
+    app.doc.json_pretty_text = vec!["{\"name\":\"mantis\"}".into()];
+    app.doc.content = app.doc.json_pretty_text.clone();
     app.open_json_query();
     app.handle_json_query_key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::empty()));
     for character in "name".chars() {
@@ -42,9 +42,9 @@ fn json_query_replaces_results_and_escape_restores_content() {
             KeyModifiers::empty(),
         ));
     }
-    assert!(app.content.iter().any(|line| line.contains("mantis")));
+    assert!(app.doc.content.iter().any(|line| line.contains("mantis")));
     app.handle_json_query_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert_eq!(app.content, vec!["{\"name\":\"mantis\"}"]);
+    assert_eq!(app.doc.content, vec!["{\"name\":\"mantis\"}"]);
     fs::remove_dir_all(root).ok();
 }
 
@@ -178,7 +178,7 @@ fn handle_goto_line_key_activate_relative_uses_content_scroll_without_cursor() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.active_line = 999; // stale cursor value from before the diff was shown
     app.content_scroll = 10;
     let mut g = GotoLineState::new();
@@ -1204,8 +1204,8 @@ fn in_file_search_navigation_keys_navigate_with_query_active() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = None;
-    app.virtual_file = None;
-    app.content = vec!["foo foo".to_string(), "bar".to_string()];
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["foo foo".to_string(), "bar".to_string()];
     app.in_file_search = Some(InFileSearch::new());
     app.in_file_search.as_mut().unwrap().push('o');
     app.refresh_in_file_search();

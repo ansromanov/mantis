@@ -113,10 +113,10 @@ fn render_diff(
     rows: Vec<crate::diff::DiffRow>,
 ) -> ratatui::buffer::Buffer {
     app.current_file = None;
-    app.virtual_file = None;
-    app.is_diff = true;
+    app.doc.virtual_file = None;
+    app.doc.is_diff = true;
     app.diff_side_by_side = true;
-    app.diff_rows = rows;
+    app.doc.diff_rows = rows;
     let backend = TestBackend::new(100, 24);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal

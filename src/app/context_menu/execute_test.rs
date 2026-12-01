@@ -56,7 +56,7 @@ fn toggle_blame_from_the_menu_behaves_like_its_key_in_a_diff() {
     // no text cursor to blame).
     let root = temp_tree();
     let mut app = App::new(root.clone(), Config::default(), None, None).unwrap();
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.show_blame = false;
     app.status_message = None;
     app.execute_context_action(ContextActionId::ToggleBlame);

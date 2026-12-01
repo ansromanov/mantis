@@ -48,12 +48,12 @@ pub(crate) fn draw_side_by_side_diff(f: &mut Frame, app: &mut App, area: Rect, b
     }
     app.geo.fold_gutter_rows = Vec::new();
 
-    let total = app.diff_rows.len();
+    let total = app.doc.diff_rows.len();
     let view_height = inner.height as usize;
     let scroll = app.content_scroll.min(app.content_scroll_max());
     let end = (scroll + view_height).min(total);
 
-    let (old_max, new_max) = crate::diff::max_line_numbers(&app.diff_rows);
+    let (old_max, new_max) = crate::diff::max_line_numbers(&app.doc.diff_rows);
     let old_digits = old_max.max(1).to_string().len();
     let new_digits = new_max.max(1).to_string().len();
 
@@ -97,7 +97,7 @@ pub(crate) fn draw_side_by_side_diff(f: &mut Frame, app: &mut App, area: Rect, b
     let mut right_text = Vec::with_capacity(end - scroll);
     let mut divider = Vec::with_capacity(end - scroll);
 
-    for row in &app.diff_rows[scroll..end] {
+    for row in &app.doc.diff_rows[scroll..end] {
         match row {
             DiffRow::Header(text) => {
                 left_gutter.push(Line::from(Span::styled(

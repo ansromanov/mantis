@@ -15,14 +15,16 @@ impl App {
     /// diff, in the coordinate space matching the active layout.
     pub(crate) fn diff_hunk_rows(&self) -> Vec<usize> {
         if self.diff_sbs_active() {
-            self.diff_rows
+            self.doc
+                .diff_rows
                 .iter()
                 .enumerate()
                 .filter(|(_, r)| matches!(r, crate::diff::DiffRow::Header(_)))
                 .map(|(i, _)| i)
                 .collect()
         } else {
-            self.content
+            self.doc
+                .content
                 .iter()
                 .enumerate()
                 .filter(|(_, l)| l.starts_with("@@"))

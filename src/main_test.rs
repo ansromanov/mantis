@@ -784,6 +784,7 @@ fn explicit_file_selection_replaces_restored_session_file() {
 
     assert_eq!(restored.current_file.as_deref(), Some(requested.as_path()));
     assert!(restored
+        .doc
         .content
         .iter()
         .any(|line| line.contains("selected")));

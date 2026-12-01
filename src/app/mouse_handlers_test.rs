@@ -1057,7 +1057,7 @@ fn tree_click_out_of_range_is_noop() {
 fn wheel_over_tree_filter_does_not_scroll_underlying_panels() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.geo.content_area = Rect::new(40, 0, 40, 10);
     app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
     app.focus = Focus::Tree;
@@ -1608,7 +1608,7 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = Some(root.join("long.txt"));
-    app.content = (0..20).map(|line| format!("line {line}")).collect();
+    app.doc.content = (0..20).map(|line| format!("line {line}")).collect();
     let mut palette = crate::command_palette::CommandPalette::default();
     palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(
         crate::search::DiagnosticPicker::new(vec![crate::code_intel::Diagnostic {
@@ -1777,8 +1777,8 @@ fn right_clicking_a_diff_header_opens_hunk_actions() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.mode = true;
-    app.is_diff = true;
-    app.content = vec![
+    app.doc.is_diff = true;
+    app.doc.content = vec![
         "@@ -1 +1 @@".to_string(),
         "-old".to_string(),
         "+new".to_string(),
@@ -1801,15 +1801,15 @@ fn right_clicking_a_diff_header_opens_hunk_actions() {
 fn right_clicking_a_side_by_side_diff_row_targets_its_unified_hunk() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = true;
-    app.content = vec![
+    app.doc.content = vec![
         "diff --git a/file b/file".to_string(),
         "@@ -1 +1 @@".to_string(),
         "-old".to_string(),
         "+new".to_string(),
     ];
-    app.diff_rows = crate::diff::parse_side_by_side(&app.content);
+    app.doc.diff_rows = crate::diff::parse_side_by_side(&app.doc.content);
     app.geo.content_area = Rect::new(40, 2, 40, 20);
     app.handle_mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Right),
@@ -1941,7 +1941,7 @@ fn clicking_tree_top_border_toggles_git_mode() {
 fn clicking_diff_header_area_cycles_mode_and_toggles_side_by_side() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.geo.diff_header_area = Rect::new(30, 1, 60, 1);
     app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;
@@ -1984,7 +1984,7 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
     app.handle_mouse(left_down_at(col, row));
     assert!(!app.git.mode);
 
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;

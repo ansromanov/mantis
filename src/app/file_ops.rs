@@ -44,7 +44,7 @@ impl App {
         if self.viewing_revision.is_some() {
             return;
         }
-        if self.is_diff && !self.git.mode {
+        if self.doc.is_diff && !self.git.mode {
             return;
         }
         if let Some(path) = self.current_file.clone() {
@@ -69,7 +69,7 @@ impl App {
         if self.loading || self.background.pending_reload.is_some() {
             return false;
         }
-        if self.viewing_revision.is_some() || (self.is_diff && !self.git.mode) {
+        if self.viewing_revision.is_some() || (self.doc.is_diff && !self.git.mode) {
             return true;
         }
         let Some(path) = self.current_file.clone() else {
@@ -78,8 +78,8 @@ impl App {
         let view = PendingReload {
             scroll: self.content_scroll,
             hscroll: self.content_hscroll,
-            pretty: self.show_pretty_json,
-            csv_table: self.show_csv_table,
+            pretty: self.doc.show_pretty_json,
+            csv_table: self.doc.show_csv_table,
         };
         if self.git.mode {
             self.request_working_tree_diff(&path);
@@ -97,11 +97,11 @@ impl App {
     /// `reopen_file` / `preserving_scroll` do for a synchronous one.
     pub(super) fn finish_reload(&mut self, view: PendingReload) {
         *self.content_highlight_cache.borrow_mut() = None;
-        if self.is_json {
-            self.show_pretty_json = view.pretty;
+        if self.doc.is_json {
+            self.doc.show_pretty_json = view.pretty;
         }
-        if self.is_csv {
-            self.show_csv_table = view.csv_table;
+        if self.doc.is_csv {
+            self.doc.show_csv_table = view.csv_table;
         }
         self.set_content_scroll(view.scroll);
         self.content_hscroll = view.hscroll;
@@ -121,15 +121,15 @@ impl App {
     /// Re-opens `path` via `open_file` while preserving scroll position,
     /// horizontal scroll, and view-mode toggles.
     pub(super) fn reopen_file(&mut self, path: &std::path::Path) {
-        let pretty = self.show_pretty_json;
-        let csv_table = self.show_csv_table;
+        let pretty = self.doc.show_pretty_json;
+        let csv_table = self.doc.show_csv_table;
         self.preserving_scroll(|s| {
             s.open_file(path);
-            if s.is_json {
-                s.show_pretty_json = pretty;
+            if s.doc.is_json {
+                s.doc.show_pretty_json = pretty;
             }
-            if s.is_csv {
-                s.show_csv_table = csv_table;
+            if s.doc.is_csv {
+                s.doc.show_csv_table = csv_table;
             }
         });
     }
@@ -167,10 +167,10 @@ impl App {
         self.viewing_revision = None;
         self.current_file = Some(path.to_path_buf());
         self.clear_diagnostics_for_path(path);
-        self.current_syntax = None;
+        self.doc.current_syntax = None;
         self.mark_session_dirty();
         self.reset_content_view();
-        self.is_diff = true;
+        self.doc.is_diff = true;
         if is_new_file {
             self.in_file_search = None;
             self.json_query = None;
@@ -179,19 +179,19 @@ impl App {
             self.content_hscroll = 0;
             self.active_line = 0;
             self.show_line_blame = false;
-            self.jsonl_expanded.clear();
+            self.doc.jsonl_expanded.clear();
             self.clear_selection();
             self.rendered_active_path = None;
         } else {
             self.clear_selection();
         }
-        self.content_title = Some(load.content_title);
-        self.highlighted = load.highlighted;
-        self.diff_rows = load.diff_rows;
-        self.content = load.content;
-        if self.secret_masked && !self.config.content.mask_secrets {
-            self.content = self.secret_original.clone();
-            self.secret_masked = false;
+        self.doc.content_title = Some(load.content_title);
+        self.doc.highlighted = load.highlighted;
+        self.doc.diff_rows = load.diff_rows;
+        self.doc.content = load.content;
+        if self.doc.secret_masked && !self.config.content.mask_secrets {
+            self.doc.content = self.doc.secret_original.clone();
+            self.doc.secret_masked = false;
         }
         if !is_new_file {
             // Same-file reload: clamp scroll and refresh in-file search.
@@ -212,28 +212,28 @@ impl App {
     /// selection) and the remembered markdown preference are left to callers.
     pub(super) fn reset_content_view(&mut self) {
         self.display_revision += 1;
-        self.is_json = false;
-        self.show_pretty_json = false;
-        self.json_pretty_text = Vec::new();
-        self.json_pretty_lines = Vec::new();
-        self.json_path_map.clear();
-        self.is_jsonl = false;
-        self.jsonl_source.clear();
-        self.jsonl_display_map.clear();
-        self.is_csv = false;
-        self.show_csv_table = false;
-        self.csv_table_text = Vec::new();
-        self.csv_table_lines = Vec::new();
+        self.doc.is_json = false;
+        self.doc.show_pretty_json = false;
+        self.doc.json_pretty_text = Vec::new();
+        self.doc.json_pretty_lines = Vec::new();
+        self.doc.json_path_map.clear();
+        self.doc.is_jsonl = false;
+        self.doc.jsonl_source.clear();
+        self.doc.jsonl_display_map.clear();
+        self.doc.is_csv = false;
+        self.doc.show_csv_table = false;
+        self.doc.csv_table_text = Vec::new();
+        self.doc.csv_table_lines = Vec::new();
         self.rendered_active = false;
         self.rendered_content.clear();
         self.rendered_text.clear();
-        self.is_diff = false;
-        self.diff_rows = Vec::new();
-        self.content_image = None;
-        self.virtual_file = None;
+        self.doc.is_diff = false;
+        self.doc.diff_rows = Vec::new();
+        self.doc.content_image = None;
+        self.doc.virtual_file = None;
         self.clear_fold_state();
-        self.file_encoding = None;
-        self.file_line_ending = None;
+        self.doc.file_encoding = None;
+        self.doc.file_line_ending = None;
     }
 
     /// Shows a "[deleted]" placeholder for a file that was removed from the
@@ -245,14 +245,14 @@ impl App {
         self.in_file_search = None;
         self.clear_diagnostics_for_path(path);
         self.current_file = Some(path.to_path_buf());
-        self.current_syntax = None;
+        self.doc.current_syntax = None;
         self.mark_session_dirty();
         self.reset_content_view();
         self.rendered_active_path = None;
-        self.jsonl_expanded.clear();
-        self.content = vec!["[deleted]".into()];
-        self.highlighted = Vec::new();
-        self.content_title = None;
+        self.doc.jsonl_expanded.clear();
+        self.doc.content = vec!["[deleted]".into()];
+        self.doc.highlighted = Vec::new();
+        self.doc.content_title = None;
         self.set_content_scroll(0);
         self.content_hscroll = 0;
         self.active_line = 0;
@@ -330,16 +330,16 @@ impl App {
         } else {
             false
         };
-        self.is_log = is_log;
+        self.doc.is_log = is_log;
 
         self.content_revision += 1;
         self.log_highlight_cache.borrow_mut().clear();
         self.filter_cache.borrow_mut().clear();
 
-        self.is_diff = false;
+        self.doc.is_diff = false;
         self.viewing_revision = None;
-        self.diff_rows = Vec::new();
-        self.content_title = None;
+        self.doc.diff_rows = Vec::new();
+        self.doc.content_title = None;
         // Drop blame popup, active line, scroll, search only when navigating
         // to a different file; a same-file reopen (reload / external edit)
         // preserves all.
@@ -356,7 +356,7 @@ impl App {
             }
             let (line, scroll) = self.cursor_positions.get(path).copied().unwrap_or((0, 0));
             self.in_file_search = None;
-            if self.config.content.follow_tail_auto && self.is_log {
+            if self.config.content.follow_tail_auto && self.doc.is_log {
                 self.follow_mode = true;
                 self.follow_pinned = true;
             } else {
@@ -373,62 +373,62 @@ impl App {
             self.show_line_blame = false;
             self.clear_selection();
             self.rendered_active_path = None;
-            self.jsonl_expanded.clear();
+            self.doc.jsonl_expanded.clear();
         } else {
             self.clear_selection();
         }
 
-        self.is_json = load.is_json;
-        self.is_jsonl = load.is_jsonl;
-        self.jsonl_source = load.jsonl_source;
-        self.jsonl_display_map = if self.is_jsonl {
+        self.doc.is_json = load.is_json;
+        self.doc.is_jsonl = load.is_jsonl;
+        self.doc.jsonl_source = load.jsonl_source;
+        self.doc.jsonl_display_map = if self.doc.is_jsonl {
             (0..load.content.len()).collect()
         } else {
             Vec::new()
         };
-        self.file_encoding = load.encoding;
-        self.file_line_ending = load.line_ending;
-        self.show_pretty_json = load.show_pretty_json;
-        self.json_pretty_text = load.json_pretty_text;
-        self.json_pretty_lines = load.json_pretty_lines;
-        self.json_path_map = if self.is_json && self.show_pretty_json {
+        self.doc.file_encoding = load.encoding;
+        self.doc.file_line_ending = load.line_ending;
+        self.doc.show_pretty_json = load.show_pretty_json;
+        self.doc.json_pretty_text = load.json_pretty_text;
+        self.doc.json_pretty_lines = load.json_pretty_lines;
+        self.doc.json_path_map = if self.doc.is_json && self.doc.show_pretty_json {
             super::loader::parse_json_value(&load.content.join("\n"))
                 .map(|value| crate::json_path::build_path_map(&value))
                 .unwrap_or_default()
         } else {
             Vec::new()
         };
-        self.is_csv = load.is_csv;
-        self.show_csv_table = load.show_csv_table;
-        self.csv_table_text = load.csv_table_text;
-        self.csv_table_lines = load.csv_table_lines;
-        self.secret_original = load.secret_original;
-        self.secret_masked = load.secret_masked;
-        self.secret_revealed = false;
+        self.doc.is_csv = load.is_csv;
+        self.doc.show_csv_table = load.show_csv_table;
+        self.doc.csv_table_text = load.csv_table_text;
+        self.doc.csv_table_lines = load.csv_table_lines;
+        self.doc.secret_original = load.secret_original;
+        self.doc.secret_masked = load.secret_masked;
+        self.doc.secret_revealed = false;
         self.clear_fold_state();
-        self.virtual_file = load.virtual_file;
-        self.content_image = if self.config.content.image_preview {
+        self.doc.virtual_file = load.virtual_file;
+        self.doc.content_image = if self.config.content.image_preview {
             load.image
         } else {
             None
         };
-        self.content = load.content;
-        if self.secret_masked && !self.config.content.mask_secrets {
-            self.content = self.secret_original.clone();
-            self.secret_masked = false;
+        self.doc.content = load.content;
+        if self.doc.secret_masked && !self.config.content.mask_secrets {
+            self.doc.content = self.doc.secret_original.clone();
+            self.doc.secret_masked = false;
         }
-        self.highlighted = if !self.config.content.mask_secrets && !self.secret_original.is_empty()
-        {
-            self.highlighter.highlight(path, &self.content)
-        } else {
-            load.highlighted
-        };
+        self.doc.highlighted =
+            if !self.config.content.mask_secrets && !self.doc.secret_original.is_empty() {
+                self.highlighter.highlight(path, &self.doc.content)
+            } else {
+                load.highlighted
+            };
         if let Some(y) = load.yaml {
             self.fold_regions = y.fold_regions;
-            self.yaml_error = y.error;
-            self.yaml_anchor_count = y.anchor_count;
-            self.yaml_alias_count = y.alias_count;
-            self.k8s_summary = y.k8s;
+            self.doc.yaml_error = y.error;
+            self.doc.yaml_anchor_count = y.anchor_count;
+            self.doc.yaml_alias_count = y.alias_count;
+            self.doc.k8s_summary = y.k8s;
         }
         if !load.fold_regions.is_empty() {
             self.fold_regions = load.fold_regions;
@@ -467,7 +467,7 @@ impl App {
                 self.mark_session_dirty();
             }
             self.current_file = Some(path.to_path_buf());
-            self.current_syntax = load.syntax_name;
+            self.doc.current_syntax = load.syntax_name;
             self.rendered_active = false;
             self.set_file_watch(Some(path));
             self.request_file_diagnostics(path);
@@ -492,7 +492,7 @@ impl App {
             if self.current_file.as_deref() != Some(path) {
                 self.current_file = None;
             }
-            self.current_syntax = None;
+            self.doc.current_syntax = None;
             self.mark_session_dirty();
             self.set_file_watch(None);
         }

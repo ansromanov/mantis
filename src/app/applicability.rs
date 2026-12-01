@@ -23,10 +23,10 @@ impl App {
                 if self.current_file.is_none() {
                     return Err("no file is open");
                 }
-                if !self.is_json {
+                if !self.doc.is_json {
                     return Err("requires JSON file");
                 }
-                if self.json_pretty_lines.is_empty() {
+                if self.doc.json_pretty_lines.is_empty() {
                     return Err("JSON file failed to parse");
                 }
                 Ok(())
@@ -35,10 +35,10 @@ impl App {
                 if self.current_file.is_none() {
                     return Err("no file is open");
                 }
-                if !self.is_csv {
+                if !self.doc.is_csv {
                     return Err("requires CSV/TSV file");
                 }
-                if self.csv_table_lines.is_empty() {
+                if self.doc.csv_table_lines.is_empty() {
                     return Err("CSV/TSV table failed to parse");
                 }
                 Ok(())
@@ -65,7 +65,7 @@ impl App {
                 if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
-                if self.is_diff {
+                if self.doc.is_diff {
                     return Err("not available in a diff");
                 }
                 if !self.has_text_cursor() {
@@ -77,13 +77,13 @@ impl App {
                 if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
-                if !self.is_diff {
+                if !self.doc.is_diff {
                     return Err("requires diff view");
                 }
                 Ok(())
             }
             crate::actions::Applicability::DiffView => {
-                if !self.is_diff {
+                if !self.doc.is_diff {
                     return Err("requires diff view");
                 }
                 Ok(())
@@ -92,7 +92,7 @@ impl App {
                 if self.current_file.is_none() {
                     return Err("no file is open");
                 }
-                if self.fold_regions.is_empty() && !self.is_jsonl {
+                if self.fold_regions.is_empty() && !self.doc.is_jsonl {
                     return Err("no fold regions in file");
                 }
                 Ok(())

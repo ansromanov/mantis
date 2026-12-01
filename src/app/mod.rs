@@ -41,12 +41,12 @@ use crate::search::InFileSearch;
 use crate::selection::TextSelection;
 use crate::theme::Theme;
 use crate::tree::TreeNode;
-use crate::virtual_file::VirtualFile;
 
 mod applicability;
 mod background;
 mod bug_report;
 mod clipboard;
+mod content_doc;
 pub(crate) mod content_pos;
 mod content_query;
 mod context_menu;
@@ -101,24 +101,9 @@ pub struct App {
     /// as the first visible row; keyboard cursor movement calls
     /// `scroll_tree_into_view` to keep the selection visible.
     pub tree_scroll: usize,
-    pub content: Vec<String>,
-    pub highlighted: Vec<Vec<(ratatui::style::Style, String)>>,
-    pub virtual_file: Option<VirtualFile>,
-    pub is_json: bool,
-    pub is_csv: bool,
-    pub file_encoding: Option<String>,
-    pub file_line_ending: Option<String>,
-    pub show_pretty_json: bool,
-    pub json_pretty_text: Vec<String>,
-    pub json_pretty_lines: Vec<Vec<(ratatui::style::Style, String)>>,
-    /// JSON value path aligned with pretty-printed display lines.
-    pub json_path_map: Vec<Option<String>>,
-    pub show_csv_table: bool,
-    pub csv_table_text: Vec<String>,
-    pub csv_table_lines: Vec<Vec<(ratatui::style::Style, String)>>,
-    pub secret_original: Vec<String>,
-    pub secret_masked: bool,
-    pub secret_revealed: bool,
+    /// The open document: its lines and highlighting, what kind of file it
+    /// is, and the alternate presentations built from it (see `content_doc.rs`).
+    pub doc: content_doc::ContentDoc,
     pub content_scroll: usize,
     pub content_hscroll: usize,
     /// Pane width `content_scroll` was last expressed in (wrapped rows depend on
@@ -132,10 +117,6 @@ pub struct App {
     pub show_line_blame: bool,
     pub word_wrap: bool,
     pub current_file: Option<PathBuf>,
-    /// Detected syntax/language name for the open file, or `None` for plain text
-    /// or diffs. Set by `apply_file_load`; used by the status bar.
-    pub current_syntax: Option<String>,
-    pub is_diff: bool,
     /// When `true`, diffs render in a split old|new layout instead of unified.
     pub diff_side_by_side: bool,
     /// When `Some(short_hash)`, the content pane shows an immutable historical
@@ -150,10 +131,7 @@ pub struct App {
     /// of the file as it was at a specific git revision. Set by the
     /// `toggle_file_revision` action; cleared by Esc, navigation, or reload.
     pub file_at_revision: Option<types::FileAtRevision>,
-    /// Side-by-side rows parsed from the current diff; empty for non-diffs.
-    pub diff_rows: Vec<crate::diff::DiffRow>,
     pub command_usage: crate::command_usage::UsageStats,
-    pub content_title: Option<String>,
     pub focus: Focus,
     pub last_search_query: String,
     pub in_file_search: Option<InFileSearch>,
@@ -213,10 +191,6 @@ pub struct App {
     /// are filled in lazily for the rows actually rendered and reused until
     /// the tree is rebuilt.
     pub(crate) tree_affordance_cache: Option<(u64, Vec<Option<crate::tree::TreeAffordance>>)>,
-    /// Raw bytes + dimensions of the image in `current_file`, when it is an
-    /// image and the terminal supports inline rendering. `None` otherwise. Set
-    /// by the loader; consumed by `graphics::render_overlay` after each frame.
-    pub content_image: Option<crate::graphics::ContentImage>,
     // Time and result index of the last search-result click, for double-click.
     last_click: Option<(Instant, usize)>,
     last_breadcrumb_click: Option<(Instant, std::path::PathBuf)>,
@@ -264,19 +238,6 @@ pub struct App {
     pub(crate) latest_diagnostic_requests: HashMap<PathBuf, u64>,
     /// display_line → physical_line mapping; empty when no folds are active.
     pub fold_display_map: Vec<usize>,
-    /// YAML parse error message, if any; only set for `.yaml`/`.yml` files.
-    pub yaml_error: Option<String>,
-    /// Number of YAML anchors (`&name`) found in the current file.
-    pub yaml_anchor_count: usize,
-    /// Kubernetes manifest summary for the open YAML file, shown in the status bar.
-    pub k8s_summary: Option<crate::k8s_facts::K8sSummary>,
-    /// Number of YAML aliases (`*name`) found in the current file.
-    pub yaml_alias_count: usize,
-    pub is_log: bool,
-    pub is_jsonl: bool,
-    pub(crate) jsonl_source: Vec<String>,
-    pub(crate) jsonl_expanded: HashSet<usize>,
-    pub(crate) jsonl_display_map: Vec<usize>,
     pub follow_mode: bool,
     pub follow_pinned: bool,
     /// Most recent qualifying filesystem event waiting for follow-mode handling.
@@ -512,14 +473,14 @@ impl App {
     /// file watchers (those are managed at the call site).
     fn clear_content_state(&mut self) {
         self.current_file = None;
-        self.current_syntax = None;
-        self.content = Vec::new();
-        self.highlighted = Vec::new();
+        self.doc.current_syntax = None;
+        self.doc.content = Vec::new();
+        self.doc.highlighted = Vec::new();
         self.reset_content_view();
-        self.jsonl_expanded.clear();
-        self.secret_original.clear();
-        self.secret_masked = false;
-        self.secret_revealed = false;
+        self.doc.jsonl_expanded.clear();
+        self.doc.secret_original.clear();
+        self.doc.secret_masked = false;
+        self.doc.secret_revealed = false;
         self.viewing_revision = None;
         self.viewing_revision_hash = None;
         self.file_at_revision = None;
@@ -528,7 +489,7 @@ impl App {
         self.active_line = 0;
         self.show_line_blame = false;
         self.diff_side_by_side = false;
-        self.content_title = None;
+        self.doc.content_title = None;
         self.selection = None;
         self.drag_start = None;
         self.in_file_search = None;

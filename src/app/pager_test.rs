@@ -42,13 +42,13 @@ fn open_pager_content_plain_text_sets_content_and_focus() {
         is_diff: false,
     };
     app.open_pager_content(parsed, None);
-    assert_eq!(app.content, vec!["hello", "world"]);
-    assert!(!app.is_diff);
-    assert!(app.diff_rows.is_empty());
+    assert_eq!(app.doc.content, vec!["hello", "world"]);
+    assert!(!app.doc.is_diff);
+    assert!(app.doc.diff_rows.is_empty());
     assert_eq!(app.focus, Focus::Content);
     assert_eq!(app.tree_width, 0);
     assert!(app.current_file.is_none());
-    assert_eq!(app.content_title.as_deref(), Some(" <stdin> "));
+    assert_eq!(app.doc.content_title.as_deref(), Some(" <stdin> "));
     fs::remove_dir_all(&root).ok();
 }
 
@@ -61,7 +61,7 @@ fn open_pager_content_uses_explicit_language() {
         is_diff: false,
     };
     app.open_pager_content(parsed, Some("rust".to_string()));
-    assert_eq!(app.current_syntax.as_deref(), Some("Rust"));
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("Rust"));
     fs::remove_dir_all(&root).ok();
 }
 
@@ -81,9 +81,9 @@ fn open_pager_content_diff_populates_diff_rows() {
         is_diff: true,
     };
     app.open_pager_content(parsed, None);
-    assert!(app.is_diff);
-    assert!(!app.diff_rows.is_empty());
-    assert_eq!(app.content_title.as_deref(), Some(" <stdin> — diff "));
+    assert!(app.doc.is_diff);
+    assert!(!app.doc.diff_rows.is_empty());
+    assert_eq!(app.doc.content_title.as_deref(), Some(" <stdin> — diff "));
     // `GIT_PAGER=mantis` should render side-by-side out of the box.
     assert!(app.diff_side_by_side);
     fs::remove_dir_all(&root).ok();
@@ -96,12 +96,12 @@ fn open_pager_content_resets_scroll_and_selection() {
     app.content_hscroll = 5;
     app.active_line = 3;
     app.show_line_blame = true;
-    app.is_jsonl = true;
-    app.jsonl_source = vec!["{}".into()];
-    app.jsonl_expanded.insert(0);
-    app.is_csv = true;
-    app.show_csv_table = true;
-    app.csv_table_text = vec!["table".into()];
+    app.doc.is_jsonl = true;
+    app.doc.jsonl_source = vec!["{}".into()];
+    app.doc.jsonl_expanded.insert(0);
+    app.doc.is_csv = true;
+    app.doc.show_csv_table = true;
+    app.doc.csv_table_text = vec!["table".into()];
     app.json_query = Some(".level".into());
     app.json_query_original = vec!["{}".into()];
     let parsed = PagerContent {
@@ -113,13 +113,13 @@ fn open_pager_content_resets_scroll_and_selection() {
     assert_eq!(app.content_hscroll, 0);
     assert_eq!(app.active_line, 0);
     assert!(!app.show_line_blame);
-    assert!(!app.is_jsonl);
-    assert!(app.jsonl_source.is_empty());
-    assert!(app.jsonl_expanded.is_empty());
-    assert!(!app.is_csv);
-    assert!(!app.show_csv_table);
-    assert!(app.csv_table_text.is_empty());
-    assert!(app.csv_table_lines.is_empty());
+    assert!(!app.doc.is_jsonl);
+    assert!(app.doc.jsonl_source.is_empty());
+    assert!(app.doc.jsonl_expanded.is_empty());
+    assert!(!app.doc.is_csv);
+    assert!(!app.doc.show_csv_table);
+    assert!(app.doc.csv_table_text.is_empty());
+    assert!(app.doc.csv_table_lines.is_empty());
     assert!(app.json_query.is_none());
     assert!(app.json_query_original.is_empty());
     assert!(app.selection.is_none());

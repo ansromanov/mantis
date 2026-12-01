@@ -137,7 +137,7 @@ impl App {
         self.mark_session_dirty();
         self.reset_content_view();
         self.rendered_active_path = None;
-        self.is_diff = true;
+        self.doc.is_diff = true;
         self.viewing_revision = Some(short.to_string());
         self.viewing_revision_hash = full_hash.map(|h| h.to_string());
         self.file_at_revision = None;
@@ -147,17 +147,17 @@ impl App {
         self.show_line_blame = false;
         self.clear_selection();
         let rel = file.strip_prefix(&self.root).unwrap_or(file);
-        self.content_title = Some(format!(" diff {} — {} ", short, rel.display()));
+        self.doc.content_title = Some(format!(" diff {} — {} ", short, rel.display()));
         let lines: Vec<String> = lines
             .iter()
             .map(|line| crate::ansi::sanitize_terminal_text(line))
             .collect();
-        self.highlighted = lines
+        self.doc.highlighted = lines
             .iter()
             .map(|l| vec![(diff_line_style(l, &self.theme), l.clone())])
             .collect();
-        self.diff_rows = crate::diff::parse_side_by_side(&lines);
-        self.content = lines;
+        self.doc.diff_rows = crate::diff::parse_side_by_side(&lines);
+        self.doc.content = lines;
         self.focus = Focus::Content;
         self.set_file_watch(None);
     }
@@ -198,7 +198,7 @@ impl App {
                     self.invalidate_pending_load();
                     self.in_file_search = None;
                     self.reset_content_view();
-                    self.is_diff = true;
+                    self.doc.is_diff = true;
                     self.viewing_revision = Some(snapshot.short);
                     self.viewing_revision_hash = Some(snapshot.hash);
                     self.content_scroll = saved.content_scroll;
@@ -208,10 +208,10 @@ impl App {
                     self.show_blame = self.blame_before_commit;
                     self.blame_before_commit = false;
                     self.clear_selection();
-                    self.content_title = Some(saved.content_title);
-                    self.highlighted = saved.highlighted;
-                    self.diff_rows = saved.diff_rows;
-                    self.content = saved.content;
+                    self.doc.content_title = Some(saved.content_title);
+                    self.doc.highlighted = saved.highlighted;
+                    self.doc.diff_rows = saved.diff_rows;
+                    self.doc.content = saved.content;
                     self.set_file_watch(None);
                 }
             }
@@ -255,10 +255,10 @@ impl App {
 
         // Save the current diff state for toggle-back.
         let saved_diff = super::types::SavedDiffState {
-            content: self.content.clone(),
-            highlighted: self.highlighted.clone(),
-            diff_rows: self.diff_rows.clone(),
-            content_title: self.content_title.clone().unwrap_or_default(),
+            content: self.doc.content.clone(),
+            highlighted: self.doc.highlighted.clone(),
+            diff_rows: self.doc.diff_rows.clone(),
+            content_title: self.doc.content_title.clone().unwrap_or_default(),
             content_scroll: self.content_scroll,
             active_line: self.active_line,
             side_by_side: self.diff_side_by_side,
@@ -276,10 +276,10 @@ impl App {
 
         let rel = path.strip_prefix(&self.root).unwrap_or(path);
         let short_display: String = rev.chars().take(7).collect();
-        self.content_title = Some(format!(" {} @ {} ", rel.display(), short_display));
-        self.highlighted = self.highlighter.highlight(path, &lines);
-        self.current_syntax = self.highlighter.syntax_name(path);
-        self.content = lines;
+        self.doc.content_title = Some(format!(" {} @ {} ", rel.display(), short_display));
+        self.doc.highlighted = self.highlighter.highlight(path, &lines);
+        self.doc.current_syntax = self.highlighter.syntax_name(path);
+        self.doc.content = lines;
         self.file_at_revision = Some(super::types::FileAtRevision {
             short: rev,
             hash: hash.clone(),

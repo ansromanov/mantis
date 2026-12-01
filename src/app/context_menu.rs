@@ -106,6 +106,7 @@ impl App {
     pub(super) fn diff_hunk_header_for_row(&self, display_row: usize) -> Option<usize> {
         if self.diff_side_by_side {
             let header = self
+                .doc
                 .diff_rows
                 .iter()
                 .take(display_row.saturating_add(1))
@@ -114,14 +115,16 @@ impl App {
                     crate::diff::DiffRow::Header(header) => Some(header),
                     crate::diff::DiffRow::Split { .. } => None,
                 })?;
-            self.content.iter().position(|line| line == header)
+            self.doc.content.iter().position(|line| line == header)
         } else {
-            self.content
+            self.doc
+                .content
                 .get(display_row)
                 .filter(|line| line.starts_with("@@"))
                 .map(|_| display_row)
                 .or_else(|| {
-                    self.content
+                    self.doc
+                        .content
                         .iter()
                         .enumerate()
                         .take(display_row.saturating_add(1))

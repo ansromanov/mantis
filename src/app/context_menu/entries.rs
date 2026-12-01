@@ -42,7 +42,7 @@ fn action_applicable_to_path(app: &App, action_id: &str, path: &Path) -> bool {
         Some(Applicability::GitRepoAndFile | Applicability::GitRepoAndNoDiff) => {
             app.git.info.is_some()
                 && path.is_file()
-                && (applicability != Some(Applicability::GitRepoAndNoDiff) || !app.is_diff)
+                && (applicability != Some(Applicability::GitRepoAndNoDiff) || !app.doc.is_diff)
         }
         Some(Applicability::GitRepo) => app.git.info.is_some(),
         _ => app.check_applicability(action_id).is_ok(),

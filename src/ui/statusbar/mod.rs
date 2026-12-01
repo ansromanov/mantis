@@ -339,15 +339,15 @@ fn build_normal_lines(
             P_INFO,
         ));
     }
-    if app.secret_masked {
-        let label = if app.secret_revealed {
+    if app.doc.secret_masked {
+        let label = if app.doc.secret_revealed {
             " [secrets: revealed]"
         } else {
             " [secrets: masked]"
         };
         segs.push((Span::styled(label, badge), StatusSegment::Badges, P_INFO));
     }
-    if app.is_diff && app.git.mode {
+    if app.doc.is_diff && app.git.mode {
         let key = app.keys().label_for_action("toggle_diff_staged");
         if key.is_empty() {
             segs.push((
@@ -414,7 +414,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: active line number and language indicator --
-    if app.current_file.is_some() && !app.is_diff {
+    if app.current_file.is_some() && !app.doc.is_diff {
         let ln = app.active_line + 1;
         segs.push((
             Span::styled(format!(" Cursor Ln {ln}"), dim),
@@ -443,15 +443,15 @@ fn build_normal_lines(
                 P_INFO,
             ));
         }
-        if let Some(ref syn) = app.current_syntax {
+        if let Some(ref syn) = app.doc.current_syntax {
             segs.push((
                 Span::styled(format!(" [{syn}]"), dim),
                 StatusSegment::Type,
                 P_INFO,
             ));
         }
-        if app.is_json || app.is_jsonl {
-            if let Some(Some(path)) = app.json_path_map.get(app.active_line) {
+        if app.doc.is_json || app.doc.is_jsonl {
+            if let Some(Some(path)) = app.doc.json_path_map.get(app.active_line) {
                 if !path.is_empty() {
                     segs.push((
                         Span::styled(format!(" {path}"), dim),
@@ -465,8 +465,8 @@ fn build_normal_lines(
 
     // -- Priority 2: file encoding info --
     if app.config.content.show_file_info {
-        if let Some(ref enc) = app.file_encoding {
-            let (label, style) = if let Some(ref le) = app.file_line_ending {
+        if let Some(ref enc) = app.doc.file_encoding {
+            let (label, style) = if let Some(ref le) = app.doc.file_line_ending {
                 let s = if le == "mixed" { err_style } else { dim };
                 (format!(" [{enc} {le}]"), s)
             } else {
@@ -585,7 +585,7 @@ fn build_normal_lines(
             P_ERR,
         ));
     }
-    if let Some(ref err) = app.yaml_error {
+    if let Some(ref err) = app.doc.yaml_error {
         let label = err.lines().next().unwrap_or(err);
         segs.push((
             Span::styled(format!(" [YAML: {label}]"), err_style),
@@ -595,7 +595,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 2: Kubernetes manifest facts for the resource under the cursor --
-    if let Some(k8s) = &app.k8s_summary {
+    if let Some(k8s) = &app.doc.k8s_summary {
         let line = app.display_to_physical(app.active_line) + 1;
         let facts = k8s.facts_at(Some(line));
         if !facts.is_empty() {
@@ -611,8 +611,11 @@ fn build_normal_lines(
     if !app.fold_regions.is_empty() {
         let folded_count = app.folded.len();
         let total_regions = app.fold_regions.len();
-        let yaml_suffix = if app.yaml_anchor_count > 0 || app.yaml_alias_count > 0 {
-            format!("&{} *{} ", app.yaml_anchor_count, app.yaml_alias_count)
+        let yaml_suffix = if app.doc.yaml_anchor_count > 0 || app.doc.yaml_alias_count > 0 {
+            format!(
+                "&{} *{} ",
+                app.doc.yaml_anchor_count, app.doc.yaml_alias_count
+            )
         } else {
             String::new()
         };

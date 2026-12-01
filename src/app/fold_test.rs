@@ -217,9 +217,9 @@ fn clear_fold_state_resets_all_fold_fields() {
     app.folded.insert(0);
     app.fold_display_map = vec![0, 1, 4];
     app.geo.fold_gutter_rows = vec![(1, 0)];
-    app.yaml_error = Some("syntax error".to_string());
-    app.yaml_anchor_count = 5;
-    app.yaml_alias_count = 3;
+    app.doc.yaml_error = Some("syntax error".to_string());
+    app.doc.yaml_anchor_count = 5;
+    app.doc.yaml_alias_count = 3;
 
     app.clear_fold_state();
 
@@ -227,9 +227,9 @@ fn clear_fold_state_resets_all_fold_fields() {
     assert!(app.folded.is_empty());
     assert!(app.fold_display_map.is_empty());
     assert!(app.geo.fold_gutter_rows.is_empty());
-    assert_eq!(app.yaml_error, None);
-    assert_eq!(app.yaml_anchor_count, 0);
-    assert_eq!(app.yaml_alias_count, 0);
+    assert_eq!(app.doc.yaml_error, None);
+    assert_eq!(app.doc.yaml_anchor_count, 0);
+    assert_eq!(app.doc.yaml_alias_count, 0);
 
     fs::remove_dir_all(&root).ok();
 }

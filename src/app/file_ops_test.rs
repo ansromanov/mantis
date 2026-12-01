@@ -294,7 +294,7 @@ fn open_file_sets_current_syntax_from_load() {
     let mut app = app_for(&root);
     app.open_file(&f);
     assert_eq!(
-        app.current_syntax.as_deref(),
+        app.doc.current_syntax.as_deref(),
         Some("Rust"),
         "current_syntax should reflect detected language after file open"
     );
@@ -344,10 +344,10 @@ fn open_file_clears_current_syntax_for_unknown_type() {
     fs::write(&unk, "hello\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&rs);
-    assert!(app.current_syntax.is_some(), "should detect Rust");
+    assert!(app.doc.current_syntax.is_some(), "should detect Rust");
     app.open_file(&unk);
     assert_eq!(
-        app.current_syntax, None,
+        app.doc.current_syntax, None,
         "current_syntax should be None for unknown extension"
     );
     fs::remove_dir_all(&root).ok();
@@ -396,13 +396,13 @@ fn show_working_tree_diff_uses_compare_base_when_set() {
     app.open_file(&root.join("tracked.txt"));
     app.show_working_tree_diff(&root.join("tracked.txt"));
 
-    assert!(app.is_diff);
-    let title = app.content_title.clone().unwrap_or_default();
+    assert!(app.doc.is_diff);
+    let title = app.doc.content_title.clone().unwrap_or_default();
     assert!(
         title.contains("diff HEAD~1"),
         "compare mode should title the diff with the compare revision: {title:?}"
     );
-    let content = app.content.join("\n");
+    let content = app.doc.content.join("\n");
     assert!(
         content.contains("v1") || content.contains("v3"),
         "diff against HEAD~1 should show the change from v1 to the working tree: {content:?}"
@@ -418,9 +418,10 @@ fn viewing_revision_persists_across_reload_content_in_git_mode() {
     app.git.mode = true;
     app.open_file(&root.join("tracked.txt"));
     app.show_working_tree_diff(&root.join("tracked.txt"));
-    assert!(app.is_diff);
+    assert!(app.doc.is_diff);
     assert!(
-        app.content_title
+        app.doc
+            .content_title
             .as_deref()
             .unwrap_or("")
             .contains("working diff"),
@@ -447,13 +448,13 @@ fn viewing_revision_persists_across_reload_content_in_git_mode() {
         Some(first_short.as_str()),
         "viewing_revision should match the selected commit short hash"
     );
-    let title_before = app.content_title.clone();
+    let title_before = app.doc.content_title.clone();
     assert!(
         title_before.as_deref().unwrap_or("").contains(&first_short),
         "title before: {:?}",
         title_before
     );
-    let selected_diff = app.content.join("\n");
+    let selected_diff = app.doc.content.join("\n");
     assert!(
         selected_diff.contains("-v1") && selected_diff.contains("+v2"),
         "history should show the selected commit's parent diff: {selected_diff:?}"
@@ -471,7 +472,7 @@ fn viewing_revision_persists_across_reload_content_in_git_mode() {
         "viewing_revision must survive reload_content"
     );
     assert_eq!(
-        app.content_title, title_before,
+        app.doc.content_title, title_before,
         "content title must not change after reload_content"
     );
     fs::remove_dir_all(&root).ok();
@@ -484,7 +485,7 @@ fn viewing_revision_persists_across_reload_content_in_normal_mode() {
 
     // Open file in normal mode.
     app.open_file(&root.join("tracked.txt"));
-    assert!(!app.is_diff, "not a diff in normal mode");
+    assert!(!app.doc.is_diff, "not a diff in normal mode");
 
     // Fetch commits and populate history.
     let commits = crate::git::file_log(&root, &root.join("tracked.txt"));
@@ -503,7 +504,7 @@ fn viewing_revision_persists_across_reload_content_in_normal_mode() {
         Some(first_short.as_str()),
         "viewing_revision should match the selected commit short hash"
     );
-    let title_before = app.content_title.clone();
+    let title_before = app.doc.content_title.clone();
 
     app.reload_content();
 
@@ -512,7 +513,7 @@ fn viewing_revision_persists_across_reload_content_in_normal_mode() {
         "viewing_revision must survive reload_content in normal mode"
     );
     assert_eq!(
-        app.content_title, title_before,
+        app.doc.content_title, title_before,
         "content title must not change"
     );
     fs::remove_dir_all(&root).ok();
@@ -584,7 +585,8 @@ fn viewing_revision_cleared_by_esc_in_git_mode() {
         "Esc must clear viewing_revision in git mode"
     );
     assert!(
-        app.content_title
+        app.doc
+            .content_title
             .as_deref()
             .unwrap_or("")
             .contains("working diff"),
@@ -614,7 +616,7 @@ fn viewing_revision_cleared_by_esc_in_normal_mode() {
         "Esc must clear viewing_revision in normal mode"
     );
     assert!(
-        !app.is_diff,
+        !app.doc.is_diff,
         "Esc should restore the file content view in normal mode"
     );
     fs::remove_dir_all(&root).ok();
@@ -777,7 +779,7 @@ fn same_diff_reload_preserves_scroll_and_in_file_search() {
     app.git.mode = true;
     app.open_file(&f);
     app.show_working_tree_diff(&f);
-    assert!(app.is_diff, "precondition: must be showing a diff");
+    assert!(app.doc.is_diff, "precondition: must be showing a diff");
     app.content_scroll = 1;
     app.in_file_search = Some(InFileSearch::new());
     // Simulate a same-diff reload
@@ -807,14 +809,14 @@ fn showing_a_diff_clears_a_previously_shown_inline_image() {
             .unwrap();
         buf
     };
-    app.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
+    app.doc.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
     assert!(
-        app.content_image.is_some(),
+        app.doc.content_image.is_some(),
         "precondition: a real image was set"
     );
     app.show_working_tree_diff(&f);
-    assert!(app.is_diff, "precondition: must be showing a diff");
-    assert!(app.content_image.is_none());
+    assert!(app.doc.is_diff, "precondition: must be showing a diff");
+    assert!(app.doc.content_image.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1172,15 +1174,15 @@ fn large_json_shows_raw_content_with_status_message() {
     app.open_file(&json);
 
     assert!(
-        !app.show_pretty_json,
+        !app.doc.show_pretty_json,
         "large JSON must not show pretty-printed view"
     );
     assert!(
-        app.json_pretty_text.is_empty(),
+        app.doc.json_pretty_text.is_empty(),
         "large JSON must have no pretty-print text"
     );
     assert!(
-        app.virtual_file.is_some(),
+        app.doc.virtual_file.is_some(),
         "large JSON must use mmap VirtualFile path"
     );
     let sm = app
@@ -1340,7 +1342,7 @@ fn repo_log_commit_view_uses_commit_files_and_diff() {
 
     assert_eq!(app.git.commit_base.as_deref(), Some(selected.hash.as_str()));
     assert!(app.git.status_map.contains_key(&root.join("tracked.txt")));
-    let content = app.content.join("\n");
+    let content = app.doc.content.join("\n");
     assert!(content.contains("-v1") && content.contains("+v2"));
     assert!(!content.contains("v3"));
     fs::remove_dir_all(&root).ok();
@@ -1364,8 +1366,8 @@ fn opening_jsonl_marks_the_active_source() {
     fs::write(&path, "{\"level\":\"info\"}\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&path);
-    assert!(app.is_jsonl);
-    assert_eq!(app.jsonl_source.len(), 1);
+    assert!(app.doc.is_jsonl);
+    assert_eq!(app.doc.jsonl_source.len(), 1);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1376,14 +1378,14 @@ fn reopen_file_preserves_show_csv_table() {
     fs::write(&path, "item,qty\napple,5\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&path);
-    assert!(app.is_csv);
-    assert!(app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(app.doc.show_csv_table);
 
     // Toggle off table view and reopen
-    app.show_csv_table = false;
+    app.doc.show_csv_table = false;
     app.reopen_file(&path);
-    assert!(app.is_csv);
-    assert!(!app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(!app.doc.show_csv_table);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1395,8 +1397,8 @@ fn opening_env_masks_secret_values() {
     fs::write(&path, "API_TOKEN=super-secret\nNAME=mantis\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&path);
-    assert!(app.secret_masked);
-    assert_eq!(app.content[0], "API_TOKEN=********");
+    assert!(app.doc.secret_masked);
+    assert_eq!(app.doc.content[0], "API_TOKEN=********");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1408,8 +1410,8 @@ fn config_can_disable_secret_masking() {
     let mut app = app_for(&root);
     app.config.content.mask_secrets = false;
     app.open_file(&path);
-    assert!(!app.secret_masked);
-    assert_eq!(app.content[0], "API_TOKEN=super-secret");
+    assert!(!app.doc.secret_masked);
+    assert_eq!(app.doc.content[0], "API_TOKEN=super-secret");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1419,9 +1421,9 @@ fn opening_non_json_clears_json_path_map() {
     let path = root.join("plain.txt");
     fs::write(&path, "plain\n").unwrap();
     let mut app = app_for(&root);
-    app.json_path_map = vec![Some(".stale".into())];
+    app.doc.json_path_map = vec![Some(".stale".into())];
     app.open_file(&path);
-    assert!(app.json_path_map.is_empty());
+    assert!(app.doc.json_path_map.is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1441,13 +1443,13 @@ fn opening_a_file_clears_a_previously_shown_inline_image() {
             .unwrap();
         buf
     };
-    app.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
+    app.doc.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
     assert!(
-        app.content_image.is_some(),
+        app.doc.content_image.is_some(),
         "precondition: a real image was set"
     );
     app.open_file(&path);
-    assert!(app.content_image.is_none());
+    assert!(app.doc.content_image.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1477,7 +1479,7 @@ fn opening_json_file_folds_the_pretty_printed_text() {
     let mut app = app_for(&root);
     app.open_file(&f);
     // Minified on disk, but displayed pretty-printed: folds must match the display.
-    assert!(app.show_pretty_json);
+    assert!(app.doc.show_pretty_json);
     assert!(
         app.fold_regions.iter().any(|r| r.end > r.start),
         "pretty-printed JSON should have multi-line fold regions"
@@ -1496,7 +1498,7 @@ fn opening_a_kubernetes_manifest_builds_the_status_summary() {
     .unwrap();
     let mut app = app_for(&root);
     app.open_file(&f);
-    let summary = app.k8s_summary.as_ref().expect("manifest summary");
+    let summary = app.doc.k8s_summary.as_ref().expect("manifest summary");
     assert_eq!(
         summary.facts_at(Some(2)),
         "Deployment/web (prod) \u{b7} 1 Deployment \u{b7} 1 Service"
@@ -1508,6 +1510,6 @@ fn opening_a_kubernetes_manifest_builds_the_status_summary() {
     let other = root.join("a.txt");
     fs::write(&other, "x\n").unwrap();
     app.open_file(&other);
-    assert!(app.k8s_summary.is_none());
+    assert!(app.doc.k8s_summary.is_none());
     fs::remove_dir_all(&root).ok();
 }
