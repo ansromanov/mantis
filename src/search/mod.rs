@@ -89,6 +89,14 @@ pub struct SearchState {
     pub query: String,
     pub mode: SearchMode,
     all_files: Vec<PathBuf>,
+    /// `all_files` relative to the search root, as strings, built once so a
+    /// keystroke does not convert every path again. The fuzzy match runs on
+    /// these, so the root's own path does not match every file.
+    file_names: Vec<String>,
+    /// Indices into `all_files` matching `matched_query`; a query that only
+    /// grows is matched against these instead of every file.
+    matched: Vec<usize>,
+    matched_query: String,
     pub file_results: Vec<PathBuf>,
     pub content_results: Vec<ContentMatch>,
     pub selected: usize,
@@ -135,6 +143,21 @@ pub(crate) fn build_search_regex(
         .ok()
 }
 
+/// Each path relative to `root` as a string, for fuzzy matching. Every caller
+/// passes files under `root` (a walk of it, or changed files filtered to it);
+/// a path outside it would fall back to matching its full path.
+fn relative_names(root: &Path, files: &[PathBuf]) -> Vec<String> {
+    files
+        .iter()
+        .map(|path| {
+            path.strip_prefix(root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
 fn filter_changed_paths(paths: &HashSet<PathBuf>, root: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = paths
         .iter()
@@ -157,11 +180,26 @@ impl SearchState {
             Some(paths) => filter_changed_paths(paths, root),
             None => collect_all_files(root, show_hidden, ignore_gitignore),
         };
+        Self::with_files(root, all_files, context_lines, changed_only.is_some())
+    }
+
+    /// A search over a ready list of files under `root` (for example a cached
+    /// walk of the tree). `scoped` marks a subset such as git's changed files.
+    pub fn with_files(
+        root: &Path,
+        all_files: Vec<PathBuf>,
+        context_lines: usize,
+        scoped: bool,
+    ) -> Self {
+        let file_names = relative_names(root, &all_files);
         let file_results = all_files.clone();
         SearchState {
             query: String::new(),
             mode: SearchMode::Files,
             all_files,
+            file_names,
+            matched: Vec::new(),
+            matched_query: String::new(),
             file_results,
             content_results: Vec::new(),
             selected: 0,
@@ -170,7 +208,7 @@ impl SearchState {
             content_cache_dirty: true,
             pending_refresh: None,
             context_lines,
-            scoped: changed_only.is_some(),
+            scoped,
             regex: false,
             case_sensitive: false,
             whole_word: false,
@@ -233,6 +271,9 @@ impl SearchState {
             Some(paths) => filter_changed_paths(paths, root),
             None => collect_all_files(root, show_hidden, ignore_gitignore),
         };
+        self.file_names = relative_names(root, &self.all_files);
+        self.matched.clear();
+        self.matched_query.clear();
         self.scoped = changed_only.is_some();
         self.content_cache.clear();
         self.content_cache_dirty = true;
@@ -262,20 +303,38 @@ impl SearchState {
 
     fn refresh_files(&mut self) {
         if self.query.is_empty() {
+            self.matched.clear();
+            self.matched_query.clear();
             self.file_results = self.all_files.clone();
             return;
         }
-        let mut scored: Vec<(PathBuf, i64)> = self
-            .all_files
-            .iter()
-            .filter_map(|p| {
+        // A fuzzy match of the longer query implies a match of its prefix, so
+        // when the query only grew, only the previous matches can still match.
+        let narrowing =
+            !self.matched_query.is_empty() && self.query.starts_with(&self.matched_query);
+        let candidates: Vec<usize> = if narrowing {
+            std::mem::take(&mut self.matched)
+        } else {
+            (0..self.all_files.len()).collect()
+        };
+        let mut scored: Vec<(usize, i64)> = candidates
+            .into_iter()
+            .filter_map(|i| {
+                let name = self.file_names.get(i)?;
                 self.matcher
-                    .fuzzy_match(&p.to_string_lossy(), &self.query)
-                    .map(|sc| (p.clone(), sc))
+                    .fuzzy_match(name, &self.query)
+                    .map(|sc| (i, sc))
             })
             .collect();
-        scored.sort_by_key(|(_, score)| std::cmp::Reverse(*score));
-        self.file_results = scored.into_iter().map(|(p, _)| p).collect();
+        // Stable sort on score; ties keep the files' walk order.
+        scored.sort_by_key(|&(i, score)| (std::cmp::Reverse(score), i));
+        // Order is irrelevant here: results are re-sorted by (score, index).
+        self.matched = scored.iter().map(|&(i, _)| i).collect();
+        self.matched_query = self.query.clone();
+        self.file_results = scored
+            .into_iter()
+            .filter_map(|(i, _)| self.all_files.get(i).cloned())
+            .collect();
     }
 
     fn refresh_content(&mut self) {

@@ -289,6 +289,11 @@ pub struct App {
     /// the root watcher so events from ignored paths (a build in `target/`)
     /// do not reload the tree. `None` when ignored files are shown.
     root_ignore: Option<ignore::gitignore::Gitignore>,
+    /// Every file under the root, from the last walk, keyed by what the walk
+    /// depends on (root, hidden files, gitignore). Reused by the file finder
+    /// and content search so opening them does not walk the tree again;
+    /// cleared by `reload_tree`.
+    project_files: std::cell::RefCell<Option<ProjectFiles>>,
     /// Watcher on the config file (`mantis.toml`) so that edits to keybindings,
     /// theme, or other settings are detected and hot-reloaded (or a restart
     /// hint is shown). `None` when no config path was provided.
@@ -493,6 +498,7 @@ impl App {
     /// re-highlighting it for unrelated events is wasted work.
     pub(crate) fn reload_tree(&mut self) {
         self.last_refresh = self.now();
+        self.project_files.borrow_mut().take();
         if self.git_status_enabled {
             if let Some(ref rev) = self.compare_base.clone() {
                 self.request_range_status(rev.clone());
@@ -613,6 +619,53 @@ impl App {
         self.in_file_search_open = false;
         self.json_query = None;
         self.json_query_original.clear();
+    }
+}
+
+/// A cached walk of the project's files (see `App::project_files`).
+pub(crate) struct ProjectFiles {
+    key: (PathBuf, bool, bool),
+    files: Vec<PathBuf>,
+}
+
+impl App {
+    /// Every file under the root, walked once and reused until `reload_tree`.
+    pub(crate) fn project_files(&self) -> Vec<PathBuf> {
+        let key = (
+            self.root.clone(),
+            self.config.tree.show_hidden,
+            self.config.git.ignore_gitignore,
+        );
+        let mut cache = self.project_files.borrow_mut();
+        if cache.as_ref().is_none_or(|cached| cached.key != key) {
+            let files = crate::tree::collect_all_files(&key.0, key.1, key.2);
+            *cache = Some(ProjectFiles { key, files });
+        }
+        cache
+            .as_ref()
+            .map(|cached| cached.files.clone())
+            .unwrap_or_default()
+    }
+
+    /// A project search over the cached files, or over git's changed files when
+    /// the tree is in a scoped git view.
+    pub(crate) fn project_search(&self) -> crate::search::SearchState {
+        let context = self.config.search.context_lines;
+        match self.git_changed_files_set() {
+            Some(changed) => crate::search::SearchState::new(
+                &self.root,
+                self.config.tree.show_hidden,
+                self.config.git.ignore_gitignore,
+                context,
+                Some(&changed),
+            ),
+            None => crate::search::SearchState::with_files(
+                &self.root,
+                self.project_files(),
+                context,
+                false,
+            ),
+        }
     }
 }
 

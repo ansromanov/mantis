@@ -347,3 +347,54 @@ fn search_state_content_whole_word() {
 
     fs::remove_dir_all(&root).ok();
 }
+
+// -- file finder matching ------------------------------------------------------
+
+fn finder(root: &str, files: &[&str]) -> SearchState {
+    let root = Path::new(root);
+    let files = files.iter().map(|f| root.join(f)).collect();
+    SearchState::with_files(root, files, 0, false)
+}
+
+fn names(s: &SearchState) -> Vec<String> {
+    s.file_results
+        .iter()
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn file_finder_matches_paths_relative_to_the_root() {
+    // Letters that only occur in the root's own path must not match every file.
+    let mut s = finder("/home/zzqq/project", &["src/main.rs", "README.md"]);
+    for c in "zzqq".chars() {
+        s.push(c);
+    }
+    assert!(s.file_results.is_empty(), "{:?}", s.file_results);
+}
+
+#[test]
+fn file_finder_narrows_and_widens_like_a_fresh_search() {
+    let files = ["src/main.rs", "src/menu.rs", "docs/manual.md", "build.rs"];
+    let mut typed = finder("/r", &files);
+    for c in "mn".chars() {
+        typed.push(c);
+    }
+    let mut fresh = finder("/r", &files);
+    fresh.query = "mn".into();
+    fresh.refresh_now();
+    assert_eq!(
+        names(&typed),
+        names(&fresh),
+        "narrowing gives the same result"
+    );
+    typed.pop();
+    let mut fresh_m = finder("/r", &files);
+    fresh_m.query = "m".into();
+    fresh_m.refresh_now();
+    assert_eq!(
+        names(&typed),
+        names(&fresh_m),
+        "deleting a char widens again"
+    );
+}

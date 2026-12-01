@@ -133,14 +133,7 @@ impl App {
         use crate::command_palette::{PaletteRoute, RoutePicker};
         let picker = match route {
             PaletteRoute::Files | PaletteRoute::Content => {
-                let changed = self.git_changed_files_set();
-                let mut search = crate::search::SearchState::new(
-                    &self.root,
-                    self.config.tree.show_hidden,
-                    self.config.git.ignore_gitignore,
-                    self.config.search.context_lines,
-                    changed.as_ref(),
-                );
+                let mut search = self.project_search();
                 if route == PaletteRoute::Content {
                     search.toggle_mode();
                 }

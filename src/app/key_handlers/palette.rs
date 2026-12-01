@@ -25,14 +25,7 @@ impl App {
     /// A project search state for the palette's file (`content == false`) or
     /// content route, restoring the last query when `search.keep_query` is on.
     pub(crate) fn new_search_state(&self, content: bool) -> crate::search::SearchState {
-        let changed = self.git_changed_files_set();
-        let mut search = crate::search::SearchState::new(
-            &self.root,
-            self.config.tree.show_hidden,
-            self.config.git.ignore_gitignore,
-            self.config.search.context_lines,
-            changed.as_ref(),
-        );
+        let mut search = self.project_search();
         if content {
             search.toggle_mode();
         }
