@@ -587,3 +587,75 @@ fn close_other_tabs_preserves_only_the_target_tab() {
     fs::remove_dir_all(&b).ok();
     fs::remove_dir_all(&c).ok();
 }
+
+// -- deferred tabs ---------------------------------------------------------------
+
+fn deferred_app_for(root: &std::path::Path) -> App {
+    App::new_deferred(root.to_path_buf(), Config::default(), None, None)
+}
+
+#[test]
+fn a_deferred_tab_touches_nothing_until_it_is_shown() {
+    let a = temp_dir("deferred_a");
+    let b = temp_dir("deferred_b");
+    fs::write(b.join("b.txt"), "hello\n").unwrap();
+    let mut tabs = Tabs::new(vec![app_for(&a), deferred_app_for(&b)], 0);
+    assert!(tabs.apps[1].is_deferred());
+    assert!(tabs.apps[1].nodes.is_empty(), "no tree walk yet");
+
+    tabs.set_active(1);
+    tabs.ensure_active_loaded();
+    let app = tabs.active_app();
+    assert!(!app.is_deferred());
+    assert!(app.nodes.iter().any(|n| n.path.ends_with("b.txt")));
+    assert_eq!(
+        app.current_file.as_deref(),
+        Some(b.join("b.txt").as_path()),
+        "the first file opens as with App::new"
+    );
+    fs::remove_dir_all(&a).ok();
+    fs::remove_dir_all(&b).ok();
+}
+
+#[test]
+fn an_event_that_switches_tabs_loads_the_new_tab() {
+    let a = temp_dir("deferred_event_a");
+    let b = temp_dir("deferred_event_b");
+    fs::write(b.join("b.txt"), "hello\n").unwrap();
+    let mut tabs = Tabs::new(vec![app_for(&a), deferred_app_for(&b)], 0);
+    tabs.active = 1; // as a tab-strip click or tab key would leave it
+    tabs.dispatch_event(Event::Resize(80, 30));
+    assert!(!tabs.active_app().is_deferred());
+    fs::remove_dir_all(&a).ok();
+    fs::remove_dir_all(&b).ok();
+}
+
+#[test]
+fn the_active_tab_is_loaded_when_the_workspace_is_built() {
+    let a = temp_dir("deferred_active");
+    fs::write(a.join("a.txt"), "hello\n").unwrap();
+    let tabs = Tabs::new(vec![deferred_app_for(&a)], 0);
+    assert!(!tabs.active_app().is_deferred());
+    fs::remove_dir_all(&a).ok();
+}
+
+#[test]
+fn saving_a_deferred_tab_keeps_its_stored_session() {
+    let root = temp_dir("deferred_session");
+    let sub = root.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    fs::write(sub.join("x.txt"), "x\n").unwrap();
+    let mut loaded = app_for(&root);
+    loaded.expanded.insert(sub.clone());
+    loaded.save_session();
+
+    // Quitting saves every tab; one never shown must not overwrite its session.
+    let mut deferred = deferred_app_for(&root);
+    deferred.save_session();
+    let session = crate::session::load(&root).expect("session kept");
+    assert!(session.expanded.contains(&sub));
+
+    deferred.ensure_loaded();
+    assert!(deferred.expanded.contains(&sub), "loading restores it");
+    fs::remove_dir_all(&root).ok();
+}

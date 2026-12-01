@@ -148,6 +148,7 @@ fn create_base_app() -> App {
         show_about: false,
         show_welcome: false,
         walk_errors: 0,
+        deferred: false,
         config_error: None,
         keys: crate::config::Keymap::default(),
         config: Config::default(),
@@ -321,6 +322,12 @@ fn tick_flushes_palette_content_search_debounce() {
     assert_eq!(results(&app), 0, "push only schedules the refresh");
     std::thread::sleep(Duration::from_millis(120));
     app.tick();
+    // The tick starts the scan on a worker; later ticks pick up its result.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while results(&app) == 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+        app.tick();
+    }
     assert!(
         results(&app) > 0,
         "tick must flush the palette sub-picker's debounced content refresh"

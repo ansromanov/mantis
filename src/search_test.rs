@@ -215,6 +215,7 @@ fn search_state_results_len() {
     assert_eq!(s.results_len(), 0);
     s.push('e');
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.results_len(), 1);
     fs::remove_dir_all(&root).ok();
 }
@@ -235,6 +236,7 @@ fn search_state_content_context_lines() {
     s.push('a');
     s.push('t');
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 1);
     assert_eq!(s.content_results[0].context.len(), 2);
     assert!(s.content_results[0].context[0].contains("host"));
@@ -254,6 +256,7 @@ fn search_state_content_context_capped_at_eof() {
         s.push(c);
     }
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 1);
     assert_eq!(s.content_results[0].context.len(), 1);
     fs::remove_dir_all(&root).ok();
@@ -288,11 +291,13 @@ fn search_state_content_case_sensitive() {
 
     // Case-insensitive by default
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 2);
 
     // Case-sensitive
     s.case_sensitive = true;
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 1);
     assert_eq!(s.content_results[0].line, "HelloWorld");
 
@@ -313,11 +318,13 @@ fn search_state_content_regex() {
         s.push(c);
     }
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 0);
 
     // regex enabled
     s.regex = true;
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 2);
 
     fs::remove_dir_all(&root).ok();
@@ -337,11 +344,13 @@ fn search_state_content_whole_word() {
 
     // substring by default
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 2);
 
     // whole word enabled
     s.whole_word = true;
     s.refresh_now();
+    s.wait_for_content();
     assert_eq!(s.content_results.len(), 1);
     assert_eq!(s.content_results[0].line, "hello world");
 
@@ -397,4 +406,44 @@ fn file_finder_narrows_and_widens_like_a_fresh_search() {
         names(&fresh_m),
         "deleting a char widens again"
     );
+}
+
+#[test]
+fn content_refresh_returns_before_the_scan_finishes() {
+    let root = search_temp_dir("async_content");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("a.txt"), "hello world\n").unwrap();
+
+    let mut s = SearchState::new(&root, false, true, 0, None);
+    s.toggle_mode();
+    s.query = "hello".into();
+    s.refresh_now();
+    // The scan runs on a worker: nothing is shown until its result is picked up.
+    assert!(s.is_searching());
+    assert!(s.content_results.is_empty());
+    s.wait_for_content();
+    assert!(!s.is_searching());
+    assert_eq!(s.content_results.len(), 1);
+    assert!(!s.content_truncated);
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_tree_reload_keeps_content_search_working() {
+    let root = search_temp_dir("reload_content");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("a.txt"), "needle\n").unwrap();
+
+    let mut s = SearchState::new(&root, false, true, 0, None);
+    s.toggle_mode();
+    s.query = "needle".into();
+    s.refresh_now();
+    s.wait_for_content();
+    assert_eq!(s.content_results.len(), 1);
+
+    fs::write(root.join("b.txt"), "needle too\n").unwrap();
+    s.reload_files(&root, false, true, None);
+    s.wait_for_content();
+    assert_eq!(s.content_results.len(), 2);
+    fs::remove_dir_all(&root).ok();
 }
