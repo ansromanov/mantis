@@ -189,30 +189,6 @@ impl App {
         if rect_contains(self.geo.statusbar_area, ev.column, ev.row) {
             match ev.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
-                    if let Some(text) = crate::ui::statusbar::segment_at(
-                        self,
-                        self.geo.statusbar_area,
-                        ev.column,
-                        ev.row,
-                    ) {
-                        if text.contains("git mode") {
-                            self.toggle_git_mode();
-                            return;
-                        } else if text.contains("diff:") {
-                            self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
-                            if let Some(path) = self.current_file.clone() {
-                                self.show_working_tree_diff(&path);
-                            }
-                            return;
-                        } else if text.contains("sxs") || text.contains("unified") {
-                            self.diff_side_by_side = !self.diff_side_by_side;
-                            self.config.git.diff.side_by_side = self.diff_side_by_side;
-                            self.save_config();
-                            self.content_hscroll = 0;
-                            self.clamp_content_scroll();
-                            return;
-                        }
-                    }
                     if let Some(segment) = crate::ui::statusbar::hit_test(self, ev.column, ev.row) {
                         self.activate_statusbar_segment(segment);
                     }
@@ -496,59 +472,40 @@ impl App {
         }
     }
 
-    /// Runs the existing action associated with an interactive status-bar
-    /// segment. The segment geometry itself comes from the last rendered line.
+    /// Runs the action behind a clicked status-bar segment through the same
+    /// `run_action` a key or the palette uses. Only the segment-specific
+    /// differences are handled here.
     fn activate_statusbar_segment(&mut self, segment: crate::ui::statusbar::StatusSegment) {
-        let fold_action = if segment == crate::ui::statusbar::StatusSegment::Folds
-            && !self.fold_regions.is_empty()
-            && self.folded.len() == self.fold_regions.len()
-        {
-            "unfold_all"
-        } else {
-            "fold_all"
-        };
-        let action = if segment == crate::ui::statusbar::StatusSegment::Folds {
-            fold_action
-        } else if let Some(action) = segment.action_id() {
-            action
-        } else {
-            return;
-        };
-
-        match action {
-            "compare_against" => {
+        use crate::ui::statusbar::StatusSegment;
+        let action = match segment {
+            // The branch segment opens the revision picker on its branches.
+            StatusSegment::Git => {
                 self.revision_picker = Some(crate::search::RevisionPicker::new_for_tab(
                     &self.root,
                     crate::search::RevisionTab::Branches,
                 ));
+                return;
             }
-            "worktree_picker" => {
-                self.worktree_picker = Some(crate::search::WorktreePicker::new(&self.root));
+            // Clicking the fold counter folds everything, or unfolds when all
+            // regions are folded already.
+            StatusSegment::Folds
+                if !self.fold_regions.is_empty()
+                    && self.folded.len() == self.fold_regions.len() =>
+            {
+                "unfold_all"
             }
-            "goto_line" => self.open_palette_goto_line(),
-            "theme_picker" => {
-                self.context_menu = None;
-                self.theme_picker = Some(crate::search::ThemePicker::default());
-            }
-            "fold_all" => {
-                if !self.fold_regions.is_empty() {
-                    self.fold_all();
-                    self.mark_content_scrolled();
-                }
-            }
-            "unfold_all" => {
-                if !self.fold_regions.is_empty() {
-                    self.unfold_all();
-                    self.mark_content_scrolled();
-                }
-            }
-            "show_about" => self.show_about = !self.show_about,
-            "copy_path" => {
+            // The file-info segment describes the open file: copy its path,
+            // not the tree selection.
+            StatusSegment::FileInfo => {
                 self.focus = Focus::Content;
-                self.copy_path_to_clipboard(false);
+                "copy_path"
             }
-            _ => {}
-        }
+            other => match other.action_id() {
+                Some(action) => action,
+                None => return,
+            },
+        };
+        self.run_action(action);
     }
 
     /// Returns whether a click is on the painted scrollbar or its adjacent pane border.

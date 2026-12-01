@@ -38,10 +38,16 @@ use self::fit::{
 };
 
 /// Named segment identifiers for status-bar alignment.
-/// Named segment identifiers for status-bar alignment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum StatusSegment {
     Badges,
+    /// The `[git mode]` badge; part of the `badges` group.
+    GitModeBadge,
+    /// The `[diff: …]` badge in a git-mode diff; part of the `badges` group.
+    DiffModeBadge,
+    /// The `[sxs]` / `[unified]` badge in a git-mode diff; part of the
+    /// `badges` group.
+    DiffLayoutBadge,
     Worktrees,
     Scroll,
     Lnum,
@@ -66,7 +72,10 @@ pub(crate) type StatusbarHit = (StatusSegment, u16, u16, u16);
 impl StatusSegment {
     pub(crate) fn id_str(&self) -> &str {
         match self {
-            StatusSegment::Badges => "badges",
+            StatusSegment::Badges
+            | StatusSegment::GitModeBadge
+            | StatusSegment::DiffModeBadge
+            | StatusSegment::DiffLayoutBadge => "badges",
             StatusSegment::Worktrees => "worktrees",
             StatusSegment::Scroll => "scroll",
             StatusSegment::Lnum => "lnum",
@@ -114,6 +123,9 @@ impl StatusSegment {
             StatusSegment::Folds => Some("fold_all"),
             StatusSegment::Update => Some("show_about"),
             StatusSegment::FileInfo => Some("copy_path"),
+            StatusSegment::GitModeBadge => Some("git_mode_toggle"),
+            StatusSegment::DiffModeBadge => Some("toggle_diff_staged"),
+            StatusSegment::DiffLayoutBadge => Some("toggle_diff_side_by_side"),
             _ => None,
         }
     }
@@ -318,7 +330,11 @@ fn build_normal_lines(
             } else {
                 format!(" [git mode · {key}]")
             };
-            segs.push((Span::styled(label, badge), StatusSegment::Badges, P_INFO));
+            segs.push((
+                Span::styled(label, badge),
+                StatusSegment::GitModeBadge,
+                P_INFO,
+            ));
         }
     }
     if app.show_blame && app.has_text_cursor() {
@@ -360,7 +376,7 @@ fn build_normal_lines(
                     format!(" [diff: {}]", app.config.git.diff.mode.label()),
                     badge,
                 ),
-                StatusSegment::Badges,
+                StatusSegment::DiffModeBadge,
                 P_INFO,
             ));
         } else {
@@ -369,7 +385,7 @@ fn build_normal_lines(
                     format!(" [diff: {} · {key}]", app.config.git.diff.mode.label()),
                     badge,
                 ),
-                StatusSegment::Badges,
+                StatusSegment::DiffModeBadge,
                 P_INFO,
             ));
         }
@@ -382,13 +398,13 @@ fn build_normal_lines(
         if sxs_key.is_empty() {
             segs.push((
                 Span::styled(format!(" [{layout_label}]"), badge),
-                StatusSegment::Badges,
+                StatusSegment::DiffLayoutBadge,
                 P_INFO,
             ));
         } else {
             segs.push((
                 Span::styled(format!(" [{layout_label} · {sxs_key}]"), badge),
-                StatusSegment::Badges,
+                StatusSegment::DiffLayoutBadge,
                 P_INFO,
             ));
         }
