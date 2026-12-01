@@ -216,7 +216,7 @@ fn clear_fold_state_resets_all_fold_fields() {
     app.fold_regions = vec![FoldRegion { start: 1, end: 3 }];
     app.folded.insert(0);
     app.fold_display_map = vec![0, 1, 4];
-    app.fold_gutter_rows = vec![(1, 0)];
+    app.geo.fold_gutter_rows = vec![(1, 0)];
     app.yaml_error = Some("syntax error".to_string());
     app.yaml_anchor_count = 5;
     app.yaml_alias_count = 3;
@@ -226,7 +226,7 @@ fn clear_fold_state_resets_all_fold_fields() {
     assert!(app.fold_regions.is_empty());
     assert!(app.folded.is_empty());
     assert!(app.fold_display_map.is_empty());
-    assert!(app.fold_gutter_rows.is_empty());
+    assert!(app.geo.fold_gutter_rows.is_empty());
     assert_eq!(app.yaml_error, None);
     assert_eq!(app.yaml_anchor_count, 0);
     assert_eq!(app.yaml_alias_count, 0);

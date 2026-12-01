@@ -226,7 +226,8 @@ pub(crate) fn hit_test(app: &App, column: u16, row: u16) -> Option<StatusSegment
     {
         return None;
     }
-    app.statusbar_segments
+    app.geo
+        .statusbar_segments
         .iter()
         .find(|(_, start, end, target_row)| row == *target_row && column >= *start && column < *end)
         .map(|(segment, _, _, _)| segment.clone())

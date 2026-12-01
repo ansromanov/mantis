@@ -260,8 +260,6 @@ pub struct App {
     /// image and the terminal supports inline rendering. `None` otherwise. Set
     /// by the loader; consumed by `graphics::render_overlay` after each frame.
     pub content_image: Option<crate::graphics::ContentImage>,
-    /// Clickable status-bar column ranges recorded during the last render.
-    pub(crate) statusbar_segments: Vec<crate::ui::statusbar::StatusbarHit>,
     // Time and result index of the last search-result click, for double-click.
     last_click: Option<(Instant, usize)>,
     last_breadcrumb_click: Option<(Instant, std::path::PathBuf)>,
@@ -309,9 +307,6 @@ pub struct App {
     pub(crate) latest_diagnostic_requests: HashMap<PathBuf, u64>,
     /// display_line → physical_line mapping; empty when no folds are active.
     pub fold_display_map: Vec<usize>,
-    /// (screen_y, region_idx) pairs recorded during the last render, used for
-    /// fold-gutter mouse click detection.
-    pub fold_gutter_rows: Vec<(u16, usize)>,
     /// YAML parse error message, if any; only set for `.yaml`/`.yml` files.
     pub yaml_error: Option<String>,
     /// Number of YAML anchors (`&name`) found in the current file.

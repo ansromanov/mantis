@@ -144,7 +144,7 @@ fn draw_area(
             body_area,
         );
         app.geo.statusbar_area = status_area;
-        app.statusbar_segments = statusbar::draw_statusbar(f, app, status_area);
+        app.geo.statusbar_segments = statusbar::draw_statusbar(f, app, status_area);
         app.geo.hint_targets.clear();
         if menu_visible {
             menu_bar::draw_menu_bar(f, app, menu_area);
@@ -189,7 +189,7 @@ fn draw_area(
     tree::draw_tree(f, app, tree_area);
     content::draw_content(f, app, horiz[1]);
     app.geo.statusbar_area = status_area;
-    app.statusbar_segments = statusbar::draw_statusbar(f, app, status_area);
+    app.geo.statusbar_segments = statusbar::draw_statusbar(f, app, status_area);
     app.geo.hint_targets = match hint_area {
         Some(area) => hints::draw_hints(f, app, area),
         None => Vec::new(),

@@ -123,7 +123,7 @@ fn statusbar_segment_click_opens_revision_picker_and_blank_space_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.geo.statusbar_area = Rect::new(0, 0, 30, 1);
-    app.statusbar_segments = vec![(crate::ui::statusbar::StatusSegment::Git, 4, 14, 0)];
+    app.geo.statusbar_segments = vec![(crate::ui::statusbar::StatusSegment::Git, 4, 14, 0)];
 
     app.handle_mouse(left_down_at(7, 0));
     assert_eq!(
@@ -143,7 +143,7 @@ fn statusbar_overlay_hint_line_has_no_click_targets() {
     let mut app = app_for(&root);
     app.install_palette_goto_line(crate::search::GotoLineState::new());
     app.geo.statusbar_area = Rect::new(0, 0, 30, 1);
-    app.statusbar_segments.clear();
+    app.geo.statusbar_segments.clear();
 
     app.handle_mouse(left_down_at(5, 0));
     // The hint row has no targets: the click only dismisses the popup (like
@@ -1943,7 +1943,8 @@ fn clicking_diff_header_area_cycles_mode_and_toggles_side_by_side() {
 fn statusbar_hit(app: &mut App, segment: crate::ui::statusbar::StatusSegment) -> (u16, u16) {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 24)).unwrap();
     terminal.draw(|f| crate::ui::draw(f, app)).unwrap();
-    app.statusbar_segments
+    app.geo
+        .statusbar_segments
         .iter()
         .find(|(s, ..)| *s == segment)
         .map(|(_, start, _, row)| (*start + 1, *row))
@@ -2001,7 +2002,7 @@ fn clicking_the_scope_and_diagnostics_segments_opens_their_pickers() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.geo.statusbar_area = Rect::new(0, 0, 40, 1);
-    app.statusbar_segments = vec![(StatusSegment::Diagnostics, 0, 10, 0)];
+    app.geo.statusbar_segments = vec![(StatusSegment::Diagnostics, 0, 10, 0)];
     app.status_message = None;
     app.handle_mouse(left_down_at(3, 0));
     // No diagnostics in this file: the picker explains instead of opening.
@@ -2013,7 +2014,7 @@ fn clicking_the_scope_and_diagnostics_segments_opens_their_pickers() {
     );
 
     app.status_message = None;
-    app.statusbar_segments = vec![(StatusSegment::Scope, 0, 10, 0)];
+    app.geo.statusbar_segments = vec![(StatusSegment::Scope, 0, 10, 0)];
     app.handle_mouse(left_down_at(3, 0));
     assert!(
         app.status_message

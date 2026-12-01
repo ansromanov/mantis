@@ -457,7 +457,7 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
 
     app.geo.content_area = inner;
     app.geo.blame_area = blame_area;
-    app.fold_gutter_rows = new_fold_gutter_rows;
+    app.geo.fold_gutter_rows = new_fold_gutter_rows;
 
     // Scrollbar is computed from the full pane area (area minus border).
     let full_inner_x = area.x + 1;

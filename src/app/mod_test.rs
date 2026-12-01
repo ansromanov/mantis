@@ -46,8 +46,8 @@ fn new_app_has_no_pending_tab_action() {
 fn statusbar_action_targets_keep_their_rendered_row() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.statusbar_segments = vec![(crate::ui::statusbar::StatusSegment::Git, 2, 8, 1)];
-    assert_eq!(app.statusbar_segments[0].3, 1);
+    app.geo.statusbar_segments = vec![(crate::ui::statusbar::StatusSegment::Git, 2, 8, 1)];
+    assert_eq!(app.geo.statusbar_segments[0].3, 1);
     fs::remove_dir_all(root).ok();
 }
 
@@ -4312,7 +4312,7 @@ fn mouse_fold_gutter_click_toggles_region() {
         height: 10,
     };
     app.fold_regions = vec![FoldRegion { start: 0, end: 1 }];
-    app.fold_gutter_rows = vec![(0, 0)];
+    app.geo.fold_gutter_rows = vec![(0, 0)];
     assert!(app.folded.is_empty());
     // Click at (col=0, row=0) which is in the fold gutter
     app.handle_mouse(click(0, 0));

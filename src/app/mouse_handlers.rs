@@ -308,6 +308,7 @@ impl App {
                     if fold_gw > 0 && rel_col < fold_gw {
                         // Find the fold region for this screen row.
                         let hit = self
+                            .geo
                             .fold_gutter_rows
                             .iter()
                             .find(|&&(y, _)| y == ev.row)
