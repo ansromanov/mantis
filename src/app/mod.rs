@@ -274,6 +274,11 @@ pub struct App {
     file_watcher: Option<RecommendedWatcher>,
     file_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
     file_watch_path: Option<PathBuf>,
+    /// A change to the open file is waiting for its reload (see
+    /// `FILE_RELOAD_INTERVAL`).
+    file_reload_pending: bool,
+    /// When the open file was last reloaded by its watcher.
+    pub(crate) last_file_reload: Option<std::time::Instant>,
     /// Recursive watcher on the view root, used to drive tree/git refreshes from
     /// filesystem events instead of a blind timer. `None` if it could not be
     /// installed (e.g. the OS hit a watch-descriptor limit on a huge tree), in
