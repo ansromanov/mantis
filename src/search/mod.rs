@@ -13,10 +13,12 @@
 //! and sorts typed item lists by descending fuzzy score; binary files are
 //! skipped via `is_binary_bytes`.
 
+mod content;
 mod history;
 mod pickers;
 mod repo_log;
 
+pub use content::MAX_CONTENT_RESULTS;
 pub use history::HistoryState;
 pub use repo_log::RepoLogState;
 // All picker types are re-exported for `crate::search` consumers.
@@ -29,14 +31,13 @@ pub use pickers::{
     TabPicker, TabPickerItem, ThemePicker, TreeFilter, WorktreePicker,
 };
 
-use std::collections::{HashMap, HashSet};
-use std::fs;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use fuzzy_matcher::{skim::SkimMatcherV2, FuzzyMatcher};
 
-use crate::file::is_binary_bytes;
 use crate::tree::collect_all_files;
 
 pub(crate) fn fuzzy_refilter<T>(
@@ -88,7 +89,7 @@ pub struct ContentMatch {
 pub struct SearchState {
     pub query: String,
     pub mode: SearchMode,
-    all_files: Vec<PathBuf>,
+    all_files: Arc<[PathBuf]>,
     /// `all_files` relative to the search root, as strings, built once so a
     /// keystroke does not convert every path again. The fuzzy match runs on
     /// these, so the root's own path does not match every file.
@@ -99,11 +100,12 @@ pub struct SearchState {
     matched_query: String,
     pub file_results: Vec<PathBuf>,
     pub content_results: Vec<ContentMatch>,
+    /// The last content scan stopped at `MAX_CONTENT_RESULTS`.
+    pub content_truncated: bool,
     pub selected: usize,
     matcher: SkimMatcherV2,
-    // Lines stored as (original, lowercased) so query refreshes need no per-line allocation.
-    content_cache: HashMap<PathBuf, Vec<(String, String)>>,
-    content_cache_dirty: bool,
+    /// Runs content scans on a worker thread and caches file lines.
+    content: content::ContentSearcher,
     pending_refresh: Option<Instant>,
     context_lines: usize,
     /// When `true`, the search index is scoped to a subset of files (e.g. git
@@ -193,6 +195,7 @@ impl SearchState {
     ) -> Self {
         let file_names = relative_names(root, &all_files);
         let file_results = all_files.clone();
+        let all_files: Arc<[PathBuf]> = all_files.into();
         SearchState {
             query: String::new(),
             mode: SearchMode::Files,
@@ -202,10 +205,10 @@ impl SearchState {
             matched_query: String::new(),
             file_results,
             content_results: Vec::new(),
+            content_truncated: false,
             selected: 0,
             matcher: SkimMatcherV2::default(),
-            content_cache: HashMap::new(),
-            content_cache_dirty: true,
+            content: content::ContentSearcher::default(),
             pending_refresh: None,
             context_lines,
             scoped,
@@ -270,29 +273,54 @@ impl SearchState {
         self.all_files = match changed_only {
             Some(paths) => filter_changed_paths(paths, root),
             None => collect_all_files(root, show_hidden, ignore_gitignore),
-        };
+        }
+        .into();
         self.file_names = relative_names(root, &self.all_files);
         self.matched.clear();
         self.matched_query.clear();
         self.scoped = changed_only.is_some();
-        self.content_cache.clear();
-        self.content_cache_dirty = true;
+        // Unchanged files keep their cached lines; removed ones are dropped.
+        self.content.retain(&self.all_files);
         self.pending_refresh = None;
         self.refresh();
     }
 
-    /// If a debounced content refresh is pending and 100ms have elapsed since
-    /// the last keystroke, run it now. Called from every frame tick.
-    /// Runs a debounced refresh once it is due. Returns `true` when it ran.
+    /// Called from every frame tick: starts a debounced content scan once 100ms
+    /// have passed since the last keystroke, and picks up the result of a
+    /// finished scan. Returns `true` when what the search shows changed.
     pub fn maybe_refresh(&mut self) -> bool {
+        let mut changed = false;
         if let Some(t) = self.pending_refresh {
             if t.elapsed() >= std::time::Duration::from_millis(100) {
                 self.pending_refresh = None;
                 self.refresh();
-                return true;
+                changed = true;
             }
         }
-        false
+        if let Some(batch) = self.content.poll() {
+            self.apply_content(batch);
+            changed = true;
+        }
+        changed
+    }
+
+    /// Whether a content scan is running or waiting out the debounce.
+    pub fn is_searching(&self) -> bool {
+        self.pending_refresh.is_some() || self.content.is_running()
+    }
+
+    /// Blocks until the running content scan has finished and shows its
+    /// result. For tests and benchmarks; the UI polls `maybe_refresh` instead.
+    pub fn wait_for_content(&mut self) {
+        if let Some(batch) = self.content.wait() {
+            self.apply_content(batch);
+        }
+    }
+
+    fn apply_content(&mut self, batch: content::ContentBatch) {
+        self.content_results = batch.results;
+        self.content_truncated = batch.truncated;
+        self.selected = 0;
     }
 
     /// Force an immediate refresh, bypassing any debounce.
@@ -305,7 +333,7 @@ impl SearchState {
         if self.query.is_empty() {
             self.matched.clear();
             self.matched_query.clear();
-            self.file_results = self.all_files.clone();
+            self.file_results = self.all_files.to_vec();
             return;
         }
         // A fuzzy match of the longer query implies a match of its prefix, so
@@ -337,86 +365,30 @@ impl SearchState {
             .collect();
     }
 
+    /// Starts a content scan on the worker. The previous results stay on
+    /// screen until it finishes.
     fn refresh_content(&mut self) {
-        self.content_results = Vec::new();
         // Plain substring search needs 2+ chars to avoid overly broad scans;
         // regex/whole-word narrow the match enough that a single char (e.g. a
         // one-letter word, or an anchor like `^`) is still a useful query.
         // Use char count so a single multibyte character doesn't bypass the guard.
         let min_len = if self.regex || self.whole_word { 1 } else { 2 };
         if self.query.chars().count() < min_len {
+            self.content.cancel();
+            self.content_results = Vec::new();
+            self.content_truncated = false;
             return;
         }
-        // Build cache from disk if dirty (first call or after tree reload).
-        // Each file is pre-split into (original, lowercased) line pairs so that
-        // query refreshes need no per-line allocation.
-        if self.content_cache_dirty {
-            self.content_cache.clear();
-            for path in &self.all_files {
-                let Ok(bytes) = fs::read(path) else { continue };
-                // Skip files larger than 1 MB to cap memory use.
-                if bytes.len() > 1024 * 1024 {
-                    continue;
-                }
-                if is_binary_bytes(&bytes) {
-                    continue;
-                }
-                let Ok(text) = String::from_utf8(bytes) else {
-                    continue;
-                };
-                let lines: Vec<(String, String)> = text
-                    .lines()
-                    .map(|l| (l.to_string(), l.to_lowercase()))
-                    .collect();
-                self.content_cache.insert(path.clone(), lines);
-            }
-            self.content_cache_dirty = false;
-        }
-        let ctx = self.context_lines;
-        let re = if self.regex || self.whole_word {
-            let Some(re) = build_search_regex(
-                &self.query,
-                self.regex,
-                self.whole_word,
-                self.case_sensitive,
-            ) else {
-                return;
-            };
-            Some(re)
-        } else {
-            None
-        };
-        let q = if self.case_sensitive {
-            self.query.clone()
-        } else {
-            self.query.to_lowercase()
-        };
-        for path in &self.all_files {
-            let Some(lines) = self.content_cache.get(path) else {
-                continue;
-            };
-            for (i, (orig, lower)) in lines.iter().enumerate() {
-                let matched = match &re {
-                    Some(re) => re.is_match(orig),
-                    None if self.case_sensitive => orig.contains(&q),
-                    None => lower.contains(&q),
-                };
-                if matched {
-                    let context = if ctx > 0 {
-                        let end = (i + 1 + ctx).min(lines.len());
-                        lines[i + 1..end].iter().map(|(l, _)| l.clone()).collect()
-                    } else {
-                        Vec::new()
-                    };
-                    self.content_results.push(ContentMatch {
-                        path: path.clone(),
-                        line_num: i + 1,
-                        line: orig.clone(),
-                        context,
-                    });
-                }
-            }
-        }
+        self.content.start(
+            Arc::clone(&self.all_files),
+            content::ContentQuery {
+                query: self.query.clone(),
+                regex: self.regex,
+                whole_word: self.whole_word,
+                case_sensitive: self.case_sensitive,
+                context_lines: self.context_lines,
+            },
+        );
     }
 }
 

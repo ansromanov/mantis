@@ -134,8 +134,19 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
         };
         let total = search.results_len();
         let current = if total > 0 { search.selected + 1 } else { 0 };
+        let content = search.mode == crate::search::SearchMode::Content;
+        let more = if content && search.content_truncated {
+            "+"
+        } else {
+            ""
+        };
+        let searching = if content && search.is_searching() {
+            " searching…"
+        } else {
+            ""
+        };
         spans.push(Span::styled(
-            format!("  {current}/{total}"),
+            format!("  {current}/{total}{more}{searching}"),
             Style::default().fg(theme.dim),
         ));
         f.render_widget(
@@ -318,7 +329,14 @@ fn draw_file_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &crat
         None => return,
     };
 
-    let items: Vec<ListItem> = file_results
+    let (start, end) = visible_window(
+        total,
+        selected,
+        app.geo.command_palette_offset,
+        list_area.height as usize,
+        |_| 1,
+    );
+    let items: Vec<ListItem> = file_results[start..end]
         .iter()
         .map(|p| {
             let display = p.strip_prefix(&app.root).unwrap_or(p);
@@ -331,13 +349,13 @@ fn draw_file_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &crat
 
     let mut state = ListState::default();
     if total > 0 {
-        state.select(Some(selected));
+        state.select(Some(selected - start));
     }
 
     f.render_stateful_widget(list, list_area, &mut state);
 
     app.geo.command_palette_area = list_area;
-    app.geo.command_palette_offset = state.offset();
+    app.geo.command_palette_offset = start;
 }
 
 /// Renders content-match results for the `#` (Content) route.
@@ -355,8 +373,18 @@ fn draw_content_results(
         None => return,
     };
 
+    // Only the rows that fit are turned into list items: a search can return
+    // thousands of matches, and this runs every frame.
+    let height = |i: usize| content_results.get(i).map_or(1, |m| 1 + m.context.len());
+    let (start, end) = visible_window(
+        total,
+        selected,
+        app.geo.command_palette_offset,
+        list_area.height as usize,
+        height,
+    );
     let root = app.root.clone();
-    let items: Vec<ListItem> = content_results
+    let items: Vec<ListItem> = content_results[start..end]
         .iter()
         .map(|m| {
             let file = m.path.strip_prefix(&root).unwrap_or(&m.path);
@@ -383,13 +411,44 @@ fn draw_content_results(
 
     let mut state = ListState::default();
     if total > 0 {
-        state.select(Some(selected));
+        state.select(Some(selected - start));
     }
 
     f.render_stateful_widget(list, list_area, &mut state);
 
     app.geo.command_palette_area = list_area;
-    app.geo.command_palette_offset = state.offset();
+    app.geo.command_palette_offset = start;
+}
+
+/// The range of items `start..end` to draw in a list `rows` tall, given each
+/// item's height. Keeps the previous first item `offset` when `selected` is
+/// still fully visible from it, otherwise scrolls just enough to show
+/// `selected`, as ratatui's `List` does.
+fn visible_window(
+    total: usize,
+    selected: usize,
+    offset: usize,
+    rows: usize,
+    height: impl Fn(usize) -> usize,
+) -> (usize, usize) {
+    if total == 0 {
+        return (0, 0);
+    }
+    let selected = selected.min(total - 1);
+    let mut start = offset.min(selected);
+    // Scroll down until `selected` ends inside the list.
+    let mut used: usize = (start..=selected).map(&height).sum();
+    while used > rows && start < selected {
+        used -= height(start);
+        start += 1;
+    }
+    let mut end = start;
+    let mut filled = 0;
+    while end < total && (filled < rows || end <= selected) {
+        filled += height(end);
+        end += 1;
+    }
+    (start, end)
 }
 
 /// Renders a hint for the `:` (Go to Line) route, which has no selectable list.
