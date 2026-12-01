@@ -867,13 +867,12 @@ fn statusbar_menu_selects_picker_group_by_clicked_side() {
         .unwrap()
         .success());
     let mut app = app_for(&root);
-    app.open_statusbar_context_menu("[M]".to_string(), (2, 23));
+    app.open_statusbar_context_menu(None, (2, 23));
     let labels = action_labels(app.context_menu.as_ref().unwrap());
     assert!(labels.contains(&"Open recent files".to_string()));
     assert!(labels.contains(&"Open bookmarks".to_string()));
     app.git.info = Some(crate::git::repo_info(&root).unwrap());
-    let head = app.git.info.as_ref().unwrap().head.display();
-    app.open_statusbar_context_menu(format!(" [{head}]"), (70, 23));
+    app.open_statusbar_context_menu(Some(crate::ui::statusbar::StatusSegment::Git), (70, 23));
     let labels = action_labels(app.context_menu.as_ref().unwrap());
     assert!(labels.contains(&"Open repository history".to_string()));
     assert!(labels.contains(&"Open worktree picker".to_string()));

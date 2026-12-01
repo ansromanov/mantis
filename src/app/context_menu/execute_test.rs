@@ -49,3 +49,21 @@ fn execute_diff_vs_head_toggles_git_mode() {
 
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn toggle_blame_from_the_menu_behaves_like_its_key_in_a_diff() {
+    // The menu used to flip blame on even where the key refuses (a diff has
+    // no text cursor to blame).
+    let root = temp_tree();
+    let mut app = App::new(root.clone(), Config::default(), None, None).unwrap();
+    app.is_diff = true;
+    app.show_blame = false;
+    app.status_message = None;
+    app.execute_context_action(ContextActionId::ToggleBlame);
+    assert!(!app.show_blame);
+    assert_eq!(
+        app.status_message.as_ref().map(|m| m.text.as_str()),
+        Some("blame: not available in a diff")
+    );
+    fs::remove_dir_all(&root).ok();
+}

@@ -236,6 +236,13 @@ impl App {
                 }
             }
         }
+        // Actions that don't depend on the clicked target run the same code
+        // as their key and palette entry.
+        if let Some(action) = id.registry_action() {
+            self.run_action(action);
+            self.close_context_menu();
+            return;
+        }
         match id {
             ContextActionId::Open => {
                 if self.select_context_tree_target() {
@@ -273,10 +280,6 @@ impl App {
                     }
                 }
             }
-            ContextActionId::CopyLine => self.copy_line_or_selection(),
-            ContextActionId::CopyFile => self.copy_file_content(),
-            ContextActionId::ToggleWordWrap => self.toggle_word_wrap(),
-            ContextActionId::ToggleRawMarkdown => self.toggle_raw_markdown(),
             ContextActionId::RevealInTree => {
                 let current = self.current_file.clone();
                 if let Some(p) = current {
@@ -301,8 +304,6 @@ impl App {
                     }
                 }
             }
-            ContextActionId::ExpandAll => self.expand_all(),
-            ContextActionId::CollapseAll => self.collapse_all(),
             ContextActionId::OpenInNewTab => {
                 if self.select_context_tree_target() {
                     if let Some(node) = self.nodes.get(self.tree_selected) {
@@ -379,12 +380,6 @@ impl App {
                     self.show_line_blame = true;
                 }
             }
-            ContextActionId::GotoLine => self.open_palette_goto_line(),
-            ContextActionId::FoldAll => self.fold_all(),
-            ContextActionId::UnfoldAll => self.unfold_all(),
-            ContextActionId::OpenAtRevision => self.toggle_file_revision(),
-            ContextActionId::FileHistory => self.open_file_history(),
-            ContextActionId::ToggleBlame => self.show_blame = !self.show_blame,
             ContextActionId::DiffVsHead => {
                 if let Some(path) = self.context_target_path().map(Path::to_path_buf) {
                     self.open_file(&path);
@@ -443,8 +438,6 @@ impl App {
                     self.copy_to_clipboard(author.clone(), "author");
                 }
             }
-            ContextActionId::NextHunk => self.diff_next_hunk(),
-            ContextActionId::PreviousHunk => self.diff_prev_hunk(),
             ContextActionId::CopyHunk => {
                 if let Some(ContextMenuTarget::DiffHunk { header_row }) =
                     self.context_menu.as_ref().map(|m| &m.target)
@@ -464,15 +457,26 @@ impl App {
                     self.copy_to_clipboard(hunk, "diff hunk");
                 }
             }
-            ContextActionId::StatusRecentFiles => self.open_recent_files(),
-            ContextActionId::StatusBookmarks => self.open_bookmarks(),
-            ContextActionId::StatusThemePicker => {
-                self.theme_picker = Some(crate::search::ThemePicker::default())
-            }
-            ContextActionId::StatusWorktreePicker => {
-                self.worktree_picker = Some(crate::search::WorktreePicker::new(&self.root));
-            }
-            ContextActionId::StatusRepoLog => self.open_repo_log(),
+            // Run through `run_action` above (`registry_action`).
+            ContextActionId::ToggleWordWrap
+            | ContextActionId::ToggleRawMarkdown
+            | ContextActionId::ExpandAll
+            | ContextActionId::CollapseAll
+            | ContextActionId::CopyLine
+            | ContextActionId::CopyFile
+            | ContextActionId::GotoLine
+            | ContextActionId::FoldAll
+            | ContextActionId::UnfoldAll
+            | ContextActionId::OpenAtRevision
+            | ContextActionId::FileHistory
+            | ContextActionId::ToggleBlame
+            | ContextActionId::NextHunk
+            | ContextActionId::PreviousHunk
+            | ContextActionId::StatusRecentFiles
+            | ContextActionId::StatusBookmarks
+            | ContextActionId::StatusThemePicker
+            | ContextActionId::StatusWorktreePicker
+            | ContextActionId::StatusRepoLog => {}
         }
         self.close_context_menu();
     }

@@ -24,9 +24,13 @@ mod types;
 
 impl App {
     /// Opens a context menu for the clicked status-bar segment.
-    pub(super) fn open_statusbar_context_menu(&mut self, segment: String, anchor: (u16, u16)) {
+    pub(super) fn open_statusbar_context_menu(
+        &mut self,
+        segment: Option<crate::ui::statusbar::StatusSegment>,
+        anchor: (u16, u16),
+    ) {
         self.context_menu = Some(ContextMenuState {
-            entries: statusbar_entries(self, &segment),
+            entries: statusbar_entries(self, segment),
             selected: 0,
             anchor,
             target: ContextMenuTarget::Statusbar,

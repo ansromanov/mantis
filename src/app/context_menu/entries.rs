@@ -302,61 +302,50 @@ pub(super) fn markdown_code_fence(text: &str) -> String {
     "`".repeat(max_run.max(2) + 1)
 }
 
-pub(super) fn statusbar_entries(app: &App, segment: &str) -> Vec<ContextMenuEntry> {
-    let label = segment.trim().to_ascii_lowercase();
-    if label.starts_with("cursor ln") {
-        return if app.check_applicability("goto_line").is_ok() {
-            vec![action(ContextActionId::GotoLine, "Go to line")]
-        } else {
-            Vec::new()
-        };
-    }
-    if app
-        .git
-        .info
-        .as_ref()
-        .is_some_and(|info| label.contains(&info.head.display().to_ascii_lowercase()))
-    {
-        let git_mode_label = if app.git.mode {
-            "Exit git mode"
-        } else {
-            "Toggle git mode (changed files)"
-        };
-        return vec![
-            action(ContextActionId::DiffVsHead, git_mode_label),
-            action(ContextActionId::StatusRepoLog, "Open repository history"),
-            action(
-                ContextActionId::StatusWorktreePicker,
-                "Open worktree picker",
-            ),
-        ];
-    }
-    if label.contains("worktree") {
-        return vec![action(
+/// Entries for a right-click on the status bar, chosen by the segment under
+/// the pointer (`None` off any actionable segment).
+pub(super) fn statusbar_entries(
+    app: &App,
+    segment: Option<crate::ui::statusbar::StatusSegment>,
+) -> Vec<ContextMenuEntry> {
+    use crate::ui::statusbar::StatusSegment;
+    match segment {
+        Some(StatusSegment::Lnum) => {
+            if app.check_applicability("goto_line").is_ok() {
+                vec![action(ContextActionId::GotoLine, "Go to line")]
+            } else {
+                Vec::new()
+            }
+        }
+        Some(StatusSegment::Git) if app.git.info.is_some() => {
+            let git_mode_label = if app.git.mode {
+                "Exit git mode"
+            } else {
+                "Toggle git mode (changed files)"
+            };
+            vec![
+                action(ContextActionId::DiffVsHead, git_mode_label),
+                action(ContextActionId::StatusRepoLog, "Open repository history"),
+                action(
+                    ContextActionId::StatusWorktreePicker,
+                    "Open worktree picker",
+                ),
+            ]
+        }
+        Some(StatusSegment::Worktrees) => vec![action(
             ContextActionId::StatusWorktreePicker,
             "Open worktree picker",
-        )];
-    }
-    if label.contains("bookmark") {
-        return vec![action(ContextActionId::StatusBookmarks, "Open bookmarks")];
-    }
-    if label.contains("theme") {
-        return vec![action(
+        )],
+        Some(StatusSegment::Type) => vec![action(
             ContextActionId::StatusThemePicker,
             "Open theme picker",
-        )];
+        )],
+        _ => vec![
+            action(ContextActionId::StatusRecentFiles, "Open recent files"),
+            action(ContextActionId::StatusBookmarks, "Open bookmarks"),
+            action(ContextActionId::StatusThemePicker, "Open theme picker"),
+        ],
     }
-    if label.contains("recent") {
-        return vec![action(
-            ContextActionId::StatusRecentFiles,
-            "Open recent files",
-        )];
-    }
-    vec![
-        action(ContextActionId::StatusRecentFiles, "Open recent files"),
-        action(ContextActionId::StatusBookmarks, "Open bookmarks"),
-        action(ContextActionId::StatusThemePicker, "Open theme picker"),
-    ]
 }
 
 #[cfg(test)]
