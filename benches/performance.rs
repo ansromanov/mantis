@@ -779,6 +779,22 @@ fn bench_startup(c: &mut Criterion) {
     c.bench_function("startup/app_new/git_repo_1000_files", |b| {
         b.iter(|| black_box(App::new(dir.clone(), Config::default(), None, None).unwrap()))
     });
+    // A restored workspace of five tabs, built as `run_app` does: the active
+    // tab eagerly, the others deferred until shown.
+    c.bench_function("startup/workspace/5_tabs_git_repo_1000_files", |b| {
+        b.iter(|| {
+            let apps: Vec<App> = (0..5)
+                .map(|i| {
+                    if i == 0 {
+                        App::new(dir.clone(), Config::default(), None, None).unwrap()
+                    } else {
+                        App::new_deferred(dir.clone(), Config::default(), None, None)
+                    }
+                })
+                .collect();
+            black_box(mantis::workspace::Tabs::new(apps, 0))
+        })
+    });
     fs::remove_dir_all(&dir).ok();
 }
 

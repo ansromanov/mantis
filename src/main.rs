@@ -488,8 +488,15 @@ fn run_app(
     events: &mut dyn EventSource,
 ) -> anyhow::Result<()> {
     let mut apps = Vec::with_capacity(roots.len());
-    for root in roots {
+    let active = active.min(roots.len().saturating_sub(1));
+    for (i, root) in roots.into_iter().enumerate() {
         let (cfg, cfg_path, cfg_error) = config::load(&root);
+        if i != active {
+            // Other tabs load when first shown (`Tabs::ensure_active_loaded`),
+            // so only the active one is on the path to the first frame.
+            apps.push(App::new_deferred(root, cfg, cfg_path, cfg_error));
+            continue;
+        }
         let mut app = App::new(root, cfg, cfg_path, cfg_error)?;
         // Drive tree/git refreshes from filesystem events rather than a blind timer.
         app.watch_root();
@@ -583,6 +590,7 @@ fn run_event_loop(
             break;
         }
 
+        tabs.ensure_active_loaded();
         dirty |= tabs.active_app_mut().tick();
         tabs.tick_background();
     }

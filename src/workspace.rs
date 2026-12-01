@@ -82,7 +82,17 @@ impl Tabs {
             drag_tab: None,
         };
         tabs.ensure_active_visible();
+        tabs.ensure_active_loaded();
         tabs
+    }
+
+    /// Loads the active tab if it was built deferred (`App::new_deferred`).
+    /// Called by the event loop before each tick, so a tab loads the first
+    /// time it is shown, whichever way it was selected.
+    pub fn ensure_active_loaded(&mut self) {
+        if let Some(app) = self.apps.get_mut(self.active) {
+            app.ensure_loaded();
+        }
     }
 
     /// Runs `App::background_tick` on every tab but the active one.
@@ -351,6 +361,12 @@ impl Tabs {
     /// `close_tab`/`next_tab`/`prev_tab`/`open_root`, set via keybinding, overlay,
     /// or the command palette) and acts on it.
     pub fn dispatch_event(&mut self, event: Event) {
+        self.route_event(event);
+        // An event may have switched tabs; the next one must reach a loaded tab.
+        self.ensure_active_loaded();
+    }
+
+    fn route_event(&mut self, event: Event) {
         if self.tab_picker.is_some() {
             match event {
                 Event::Key(key) => self.handle_tab_picker_key(key),
