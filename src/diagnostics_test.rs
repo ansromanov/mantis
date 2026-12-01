@@ -20,9 +20,9 @@ fn collect_reports_open_file_facts_without_its_name() {
     let tmp = fixture_root();
     let mut app = app_for(tmp.path());
     app.current_file = Some(tmp.path().join("secret_notes.rs"));
-    app.file_encoding = Some("UTF-8".into());
-    app.file_line_ending = Some("LF".into());
-    app.current_syntax = Some("Rust".into());
+    app.doc.file_encoding = Some("UTF-8".into());
+    app.doc.file_line_ending = Some("LF".into());
+    app.doc.current_syntax = Some("Rust".into());
 
     let report = DiagnosticReport::collect(&app);
     assert!(report.file_open);

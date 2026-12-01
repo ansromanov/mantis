@@ -373,7 +373,7 @@ impl App {
                         self.open_tree_context_menu(index, anchor);
                     }
                 } else if rect_contains(self.geo.content_area, ev.column, ev.row) {
-                    if !self.is_diff && self.has_text_cursor() {
+                    if !self.doc.is_diff && self.has_text_cursor() {
                         let pos = self.content_pos(ev.column, ev.row);
                         self.set_active_line_from_physical(pos.0);
                     }
@@ -381,6 +381,7 @@ impl App {
                         .content_scroll
                         .saturating_add(ev.row.saturating_sub(self.geo.content_area.y) as usize);
                     let header_row = self
+                        .doc
                         .is_diff
                         .then(|| self.diff_hunk_header_for_row(row))
                         .flatten();

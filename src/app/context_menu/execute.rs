@@ -444,13 +444,15 @@ impl App {
                     self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     let end = self
+                        .doc
                         .content
                         .iter()
                         .enumerate()
                         .skip(header_row.saturating_add(1))
                         .find_map(|(i, line)| line.starts_with("@@").then_some(i))
-                        .unwrap_or(self.content.len());
+                        .unwrap_or(self.doc.content.len());
                     let hunk = self
+                        .doc
                         .content
                         .get(*header_row..end)
                         .map(|rows| rows.join("\n"))

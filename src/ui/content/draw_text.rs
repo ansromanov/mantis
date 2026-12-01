@@ -142,7 +142,7 @@ pub(crate) fn render_virtual_file<'a>(
         .enumerate()
         .map(|(offset, &physical_idx)| {
             let regions_owned: Vec<(Style, String)> =
-                if app.is_log && app.config.content.log_colorizing {
+                if app.doc.is_log && app.config.content.log_colorizing {
                     let mut cache = app.log_highlight_cache.borrow_mut();
                     if let Some(cached) = cache.get(&physical_idx) {
                         cached.clone()
@@ -232,7 +232,7 @@ pub(crate) fn render_inline_fallback<'a>(
     let fold_gw = app.fold_gutter_width();
     let lw = phys_total.to_string().len().max(1);
     let ln_style = Style::default().fg(app.theme.dim);
-    let has_highlight = !app.highlighted.is_empty();
+    let has_highlight = !app.doc.highlighted.is_empty();
 
     let display_phys: Vec<usize> = (scroll..visible_end)
         .map(|d| app.display_to_physical(d))
@@ -285,7 +285,7 @@ pub(crate) fn render_inline_fallback<'a>(
         .iter()
         .map(|&physical_idx| {
             let regions_owned: Vec<(Style, String)> =
-                if app.is_log && app.config.content.log_colorizing {
+                if app.doc.is_log && app.config.content.log_colorizing {
                     let mut cache = app.log_highlight_cache.borrow_mut();
                     if let Some(cached) = cache.get(&physical_idx) {
                         cached.clone()
@@ -296,7 +296,7 @@ pub(crate) fn render_inline_fallback<'a>(
                         colorized
                     }
                 } else if has_highlight {
-                    if let Some(regions) = app.highlighted.get(physical_idx) {
+                    if let Some(regions) = app.doc.highlighted.get(physical_idx) {
                         regions.iter().map(|(s, t)| (*s, t.clone())).collect()
                     } else {
                         vec![(

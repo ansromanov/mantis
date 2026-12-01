@@ -27,7 +27,7 @@ fn draw_diff_info_bar_renders_mode_and_hunks() {
     let mut terminal = Terminal::new(backend).unwrap();
     let mut app = test_app();
     app.config.git.diff.mode = crate::app::DiffMode::Unstaged;
-    app.content = vec![
+    app.doc.content = vec![
         "@@ -1,3 +1,4 @@".to_string(),
         "+added line".to_string(),
         "@@ -10,3 +11,4 @@".to_string(),

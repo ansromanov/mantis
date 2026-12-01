@@ -16,11 +16,11 @@ use super::super::App;
 
 impl App {
     pub(super) fn open_json_query(&mut self) {
-        if !self.is_json && !self.is_jsonl {
+        if !self.doc.is_json && !self.doc.is_jsonl {
             self.set_status("JSON query: requires JSON or JSONL content");
             return;
         }
-        self.json_query_original = self.content.clone();
+        self.json_query_original = self.doc.content.clone();
         self.json_query = Some(String::new());
     }
 
@@ -35,14 +35,15 @@ impl App {
                 return;
             }
         };
-        let values: Vec<Value> = if self.is_jsonl {
-            self.jsonl_source
+        let values: Vec<Value> = if self.doc.is_jsonl {
+            self.doc
+                .jsonl_source
                 .iter()
                 .filter_map(|line| serde_json::from_str(line).ok())
                 .flat_map(|value| crate::json_query::evaluate(&parsed, &value))
                 .collect()
         } else {
-            let source = self.json_pretty_text.join("\n");
+            let source = self.doc.json_pretty_text.join("\n");
             serde_json::from_str(&source)
                 .ok()
                 .map_or_else(Vec::new, |value| {
@@ -50,7 +51,7 @@ impl App {
                 })
         };
         self.display_revision += 1;
-        self.content = values
+        self.doc.content = values
             .iter()
             .flat_map(|value| {
                 serde_json::to_string_pretty(value)
@@ -60,14 +61,14 @@ impl App {
                     .collect::<Vec<_>>()
             })
             .collect();
-        if self.content.is_empty() {
-            self.content.push("[query returned no results]".into());
+        if self.doc.content.is_empty() {
+            self.doc.content.push("[query returned no results]".into());
         }
-        self.highlighted = self.highlighter.highlight(
+        self.doc.highlighted = self.highlighter.highlight(
             self.current_file
                 .as_deref()
                 .unwrap_or(std::path::Path::new("")),
-            &self.content,
+            &self.doc.content,
         );
         self.active_line = 0;
         self.set_content_scroll(0);
@@ -76,13 +77,13 @@ impl App {
     pub(super) fn handle_json_query_key(&mut self, key: KeyEvent) {
         if key.code == KeyCode::Esc {
             self.display_revision += 1;
-            self.content = std::mem::take(&mut self.json_query_original);
+            self.doc.content = std::mem::take(&mut self.json_query_original);
             self.json_query = None;
-            self.highlighted = self.highlighter.highlight(
+            self.doc.highlighted = self.highlighter.highlight(
                 self.current_file
                     .as_deref()
                     .unwrap_or(std::path::Path::new("")),
-                &self.content,
+                &self.doc.content,
             );
             self.clamp_content_scroll();
             return;
@@ -94,12 +95,12 @@ impl App {
                 }
                 if self.json_query.as_deref() == Some("") {
                     self.display_revision += 1;
-                    self.content = self.json_query_original.clone();
-                    self.highlighted = self.highlighter.highlight(
+                    self.doc.content = self.json_query_original.clone();
+                    self.doc.highlighted = self.highlighter.highlight(
                         self.current_file
                             .as_deref()
                             .unwrap_or(std::path::Path::new("")),
-                        &self.content,
+                        &self.doc.content,
                     );
                 } else {
                     self.apply_json_query();

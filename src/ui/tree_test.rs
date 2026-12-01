@@ -1281,7 +1281,7 @@ fn draw_tree_git_mode_placeholder_hint_uses_canonical_action_id() {
 fn draw_blame_pane_does_not_panic() {
     use crate::ui::content::blame::draw_blame_annotations;
     let mut app = App::new(PathBuf::from("."), Config::default(), None, None).unwrap();
-    app.content = (0..10).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..10).map(|i| format!("line {i}")).collect();
     let backend = TestBackend::new(40, 20);
     let mut terminal = Terminal::new(backend).unwrap();
     let blame_lines = vec![];

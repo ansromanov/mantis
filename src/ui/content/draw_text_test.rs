@@ -44,7 +44,7 @@ fn render_virtual_file_shows_line_numbers_and_text() {
     let path = dir.path().join("f.txt");
     app.open_file(&path);
     assert!(
-        app.virtual_file.is_some(),
+        app.doc.virtual_file.is_some(),
         "plain file should mmap as virtual"
     );
 
@@ -80,9 +80,9 @@ fn render_inline_fallback_renders_loaded_content() {
     let (mut app, _dir) = render_app();
     let screen = render(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["alpha".to_string(), "beta".to_string()];
-        app.highlighted = vec![
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["alpha".to_string(), "beta".to_string()];
+        app.doc.highlighted = vec![
             vec![(Style::default(), "alpha".to_string())],
             vec![(Style::default(), "beta".to_string())],
         ];
@@ -96,9 +96,9 @@ fn render_inline_fallback_empty_does_not_panic() {
     let (mut app, _dir) = render_app();
     let screen = render(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = Vec::new();
-        app.highlighted = Vec::new();
+        app.doc.virtual_file = None;
+        app.doc.content = Vec::new();
+        app.doc.highlighted = Vec::new();
     });
     assert!(!screen.is_empty());
 }
@@ -107,7 +107,7 @@ fn render_inline_fallback_empty_does_not_panic() {
 fn highlight_cache_populated_after_first_render() {
     let (mut app, dir) = render_app();
     app.open_file(&dir.path().join("f.txt"));
-    assert!(app.virtual_file.is_some());
+    assert!(app.doc.virtual_file.is_some());
     assert!(
         app.content_highlight_cache.borrow().is_none(),
         "cache must be empty before any render"
@@ -122,7 +122,7 @@ fn highlight_cache_populated_after_first_render() {
 #[test]
 fn render_virtual_file_highlights_using_current_syntax() {
     // render_virtual_file's call to `app.highlight_lines` was changed to route
-    // through `app.current_syntax` (resolved once at file-open time) instead
+    // through `app.doc.current_syntax` (resolved once at file-open time) instead
     // of a path, so the render must still apply real syntax highlighting.
     let dir = tempfile::TempDir::new().expect("temp dir");
     std::fs::write(dir.path().join("f.rs"), "fn main() {}\n").unwrap();
@@ -134,7 +134,7 @@ fn render_virtual_file_highlights_using_current_syntax() {
     )
     .expect("App::new");
     app.open_file(&dir.path().join("f.rs"));
-    assert_eq!(app.current_syntax.as_deref(), Some("Rust"));
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("Rust"));
 
     render(&mut app, |_| {});
     let (_, spans) = app
@@ -173,10 +173,10 @@ fn render_inline_fallback_with_blame_does_not_panic() {
     let (mut app, _dir) = render_app();
     let screen = render(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
+        app.doc.virtual_file = None;
         app.show_blame = true;
-        app.content = vec!["line1".to_string(), "line2".to_string()];
-        app.highlighted = vec![
+        app.doc.content = vec!["line1".to_string(), "line2".to_string()];
+        app.doc.highlighted = vec![
             vec![(Style::default(), "line1".to_string())],
             vec![(Style::default(), "line2".to_string())],
         ];
@@ -361,9 +361,9 @@ fn draw_word_wrap_gutter_shows_number_on_first_visual_row_only() {
     let (mut app, _dir) = render_app();
     let buf = render_buffer(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["x".repeat(160)]; // wraps into ~3 rows at 78 cols
-        app.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["x".repeat(160)]; // wraps into ~3 rows at 78 cols
+        app.doc.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
         app.config.content.line_numbers = true;
         app.word_wrap = true;
     });
@@ -396,10 +396,10 @@ fn draw_word_wrap_mixed_lines_show_correct_gutter_numbers() {
     let (mut app, _dir) = render_app();
     let buf = render_buffer(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
+        app.doc.virtual_file = None;
         // Line 0: short (fits); line 1: long (wraps to 2 rows); line 2: short
-        app.content = vec!["first".to_string(), "x".repeat(140), "last".to_string()];
-        app.highlighted = vec![
+        app.doc.content = vec!["first".to_string(), "x".repeat(140), "last".to_string()];
+        app.doc.highlighted = vec![
             vec![(Style::default(), "first".to_string())],
             vec![(Style::default(), "x".repeat(140))],
             vec![(Style::default(), "last".to_string())],
@@ -443,9 +443,9 @@ fn draw_word_wrap_active_line_highlights_all_visual_rows() {
     let active_bg = app.theme.active_line_bg;
     let buf = render_buffer(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["x".repeat(160)]; // wraps into ~3 rows
-        app.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["x".repeat(160)]; // wraps into ~3 rows
+        app.doc.highlighted = vec![vec![(Style::default(), "x".repeat(160))]];
         app.config.content.line_numbers = true;
         app.word_wrap = true;
         app.active_line = 0; // line 0 (the only line)
@@ -469,9 +469,9 @@ fn draw_word_wrap_off_behaves_unchanged() {
     let (mut app, _dir) = render_app();
     let buf = render_buffer(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["hello".to_string(), "x".repeat(160), "world".to_string()];
-        app.highlighted = vec![
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["hello".to_string(), "x".repeat(160), "world".to_string()];
+        app.doc.highlighted = vec![
             vec![(Style::default(), "hello".to_string())],
             vec![(Style::default(), "x".repeat(160))],
             vec![(Style::default(), "world".to_string())],

@@ -26,41 +26,43 @@ impl App {
                 return lines.len();
             }
         }
-        if self.is_json && self.show_pretty_json && !self.json_pretty_lines.is_empty() {
-            self.json_pretty_lines.len()
-        } else if self.is_csv && self.show_csv_table && !self.csv_table_lines.is_empty() {
-            self.csv_table_lines.len()
-        } else if let Some(vf) = &self.virtual_file {
+        if self.doc.is_json && self.doc.show_pretty_json && !self.doc.json_pretty_lines.is_empty() {
+            self.doc.json_pretty_lines.len()
+        } else if self.doc.is_csv && self.doc.show_csv_table && !self.doc.csv_table_lines.is_empty()
+        {
+            self.doc.csv_table_lines.len()
+        } else if let Some(vf) = &self.doc.virtual_file {
             vf.line_count()
         } else {
-            self.content.len()
+            self.doc.content.len()
         }
     }
 
     /// Rebuilds the visible JSONL rows after an object is expanded or
     /// collapsed, preserving the physical source-line mapping.
     pub(crate) fn rebuild_jsonl_display(&mut self) {
-        if !self.is_jsonl {
+        if !self.doc.is_jsonl {
             return;
         }
-        let (display, map) = crate::jsonl::build_display(&self.jsonl_source, &self.jsonl_expanded);
-        self.content = display;
-        self.jsonl_display_map = map;
+        let (display, map) =
+            crate::jsonl::build_display(&self.doc.jsonl_source, &self.doc.jsonl_expanded);
+        self.doc.content = display;
+        self.doc.jsonl_display_map = map;
         self.display_revision += 1;
-        self.json_path_map.clear();
-        for (source_line, raw) in self.jsonl_source.iter().enumerate() {
+        self.doc.json_path_map.clear();
+        for (source_line, raw) in self.doc.jsonl_source.iter().enumerate() {
             let paths = serde_json::from_str::<serde_json::Value>(raw)
                 .map(|value| crate::json_path::build_path_map(&value))
                 .unwrap_or_else(|_| vec![None]);
-            if self.jsonl_expanded.contains(&source_line) {
-                self.json_path_map.extend(paths);
+            if self.doc.jsonl_expanded.contains(&source_line) {
+                self.doc.json_path_map.extend(paths);
             } else {
-                self.json_path_map.push(None);
+                self.doc.json_path_map.push(None);
             }
         }
-        self.highlighted = self.highlighter.highlight(
+        self.doc.highlighted = self.highlighter.highlight(
             &self.current_file.clone().unwrap_or_default(),
-            &self.content,
+            &self.doc.content,
         );
     }
 
@@ -72,14 +74,15 @@ impl App {
                 return lines.get(index).map(|s| s.as_str());
             }
         }
-        if self.is_json && self.show_pretty_json && !self.json_pretty_text.is_empty() {
-            self.json_pretty_text.get(index).map(|s| s.as_str())
-        } else if self.is_csv && self.show_csv_table && !self.csv_table_text.is_empty() {
-            self.csv_table_text.get(index).map(|s| s.as_str())
-        } else if let Some(vf) = &self.virtual_file {
+        if self.doc.is_json && self.doc.show_pretty_json && !self.doc.json_pretty_text.is_empty() {
+            self.doc.json_pretty_text.get(index).map(|s| s.as_str())
+        } else if self.doc.is_csv && self.doc.show_csv_table && !self.doc.csv_table_text.is_empty()
+        {
+            self.doc.csv_table_text.get(index).map(|s| s.as_str())
+        } else if let Some(vf) = &self.doc.virtual_file {
             vf.line_text(index)
         } else {
-            self.content.get(index).map(|s| s.as_str())
+            self.doc.content.get(index).map(|s| s.as_str())
         }
     }
 
@@ -92,10 +95,11 @@ impl App {
                     .map(|spans| spans.iter().map(|(_, text)| text.width()).sum());
             }
         }
-        let derived_view =
-            (self.is_json && self.show_pretty_json && !self.json_pretty_text.is_empty())
-                || (self.is_csv && self.show_csv_table && !self.csv_table_text.is_empty());
-        match &self.virtual_file {
+        let derived_view = (self.doc.is_json
+            && self.doc.show_pretty_json
+            && !self.doc.json_pretty_text.is_empty())
+            || (self.doc.is_csv && self.doc.show_csv_table && !self.doc.csv_table_text.is_empty());
+        match &self.doc.virtual_file {
             // The pretty-JSON and CSV views replace the file's lines; measure
             // what is shown, as `line_count` / `line_text` do.
             Some(vf) if !derived_view => vf.line_width(index),
@@ -110,15 +114,15 @@ impl App {
     /// rather than re-detecting it from disk on every scroll redraw.
     pub fn highlight_lines(&self, lines: &[&str]) -> Vec<Vec<(ratatui::style::Style, String)>> {
         self.highlighter
-            .highlight_range(self.current_syntax.as_deref(), lines)
+            .highlight_range(self.doc.current_syntax.as_deref(), lines)
     }
 
     /// Whether the diff should currently render in the side-by-side layout: the
     /// toggle is on, a diff is loaded, and the content pane is wide enough.
     pub fn diff_sbs_active(&self) -> bool {
-        self.is_diff
+        self.doc.is_diff
             && self.diff_side_by_side
-            && !self.diff_rows.is_empty()
+            && !self.doc.diff_rows.is_empty()
             && self.geo.content_area.width >= crate::diff::MIN_SIDE_BY_SIDE_WIDTH
     }
 
@@ -126,7 +130,7 @@ impl App {
     /// `line_count()` when no folds/filters are active.
     pub fn display_line_count(&self) -> usize {
         if self.diff_sbs_active() {
-            self.diff_rows.len()
+            self.doc.diff_rows.len()
         } else if self.filter_query.is_some() {
             self.filter_display_map.len()
         } else if self.fold_display_map.is_empty() {
@@ -143,8 +147,9 @@ impl App {
                 .get(display)
                 .copied()
                 .unwrap_or(display)
-        } else if self.is_jsonl && !self.jsonl_display_map.is_empty() {
-            self.jsonl_display_map
+        } else if self.doc.is_jsonl && !self.doc.jsonl_display_map.is_empty() {
+            self.doc
+                .jsonl_display_map
                 .get(display)
                 .copied()
                 .unwrap_or(display)
@@ -179,11 +184,12 @@ impl App {
                 .iter()
                 .position(|&p| p >= physical)
                 .unwrap_or(self.filter_display_map.len().saturating_sub(1))
-        } else if self.is_jsonl && !self.jsonl_display_map.is_empty() {
-            self.jsonl_display_map
+        } else if self.doc.is_jsonl && !self.doc.jsonl_display_map.is_empty() {
+            self.doc
+                .jsonl_display_map
                 .iter()
                 .position(|&line| line >= physical)
-                .unwrap_or(self.jsonl_display_map.len().saturating_sub(1))
+                .unwrap_or(self.doc.jsonl_display_map.len().saturating_sub(1))
         } else if self.fold_display_map.is_empty() {
             physical
         } else {

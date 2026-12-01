@@ -94,14 +94,14 @@ fn pretty_json_keeps_the_viewport_on_both_paths() {
             let path = app.root.join("big.json");
             app.open_file(&path);
             app.focus = Focus::Content;
-            app.show_pretty_json = true;
+            app.doc.show_pretty_json = true;
             app.set_content_scroll(3);
             app.active_line = 3;
         },
         key('J'),
         "toggle_pretty_json",
         |app, path| {
-            assert!(!app.show_pretty_json, "{path}: toggled to raw");
+            assert!(!app.doc.show_pretty_json, "{path}: toggled to raw");
             // The raw view is shorter; both paths clamp the same way.
             assert_eq!(
                 app.active_line,
@@ -136,11 +136,11 @@ fn pretty_json_explains_why_it_does_nothing_on_both_paths() {
 fn fold_toggle_expands_a_jsonl_row_on_both_paths() {
     both_paths(
         |app| {
-            app.virtual_file = None;
+            app.doc.virtual_file = None;
             app.current_file = Some(app.root.join("events.jsonl"));
-            app.is_jsonl = true;
-            app.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
-            app.content = vec!["{ nested={ok=true} }".into()];
+            app.doc.is_jsonl = true;
+            app.doc.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
+            app.doc.content = vec!["{ nested={ok=true} }".into()];
             app.active_line = 0;
             app.focus = Focus::Content;
         },

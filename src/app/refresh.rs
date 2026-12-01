@@ -63,7 +63,7 @@ impl App {
         if file_changed {
             if self.follow_mode {
                 if let Some(ref path) = self.current_file.clone() {
-                    if let Some(ref mut vf) = self.virtual_file {
+                    if let Some(ref mut vf) = self.doc.virtual_file {
                         let lines_before = vf.line_count();
                         match vf.update_growth(path) {
                             Some(true) => {

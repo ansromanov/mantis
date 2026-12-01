@@ -45,8 +45,8 @@ fn active_line_initialises_to_zero_on_open() {
 fn draw_content_sanitizes_terminal_controls_in_title() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content_title = Some("safe\u{1b}]0;hijack\u{07}".to_string());
-    app.content = vec!["content".to_string()];
+    app.doc.content_title = Some("safe\u{1b}]0;hijack\u{07}".to_string());
+    app.doc.content = vec!["content".to_string()];
     let output = render_to_string(&mut app);
     assert!(!output.contains("hijack"));
     assert!(output.contains("safe"));
@@ -58,9 +58,9 @@ fn draw_content_clears_glyphs_left_by_a_previous_file() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = None;
-    app.virtual_file = None;
-    app.content = vec!["previously-long-content".to_string()];
-    app.highlighted = vec![vec![(
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["previously-long-content".to_string()];
+    app.doc.highlighted = vec![vec![(
         Style::default(),
         "previously-long-content".to_string(),
     )]];
@@ -70,8 +70,8 @@ fn draw_content_clears_glyphs_left_by_a_previous_file() {
     terminal
         .draw(|frame| draw_content(frame, &mut app, frame.area()))
         .unwrap();
-    app.content = vec!["x".to_string()];
-    app.highlighted = vec![vec![(Style::default(), "x".to_string())]];
+    app.doc.content = vec!["x".to_string()];
+    app.doc.highlighted = vec![vec![(Style::default(), "x".to_string())]];
     terminal
         .draw(|frame| draw_content(frame, &mut app, frame.area()))
         .unwrap();
@@ -90,8 +90,8 @@ fn draw_content_clears_glyphs_left_by_a_previous_file() {
 fn wrapped_draw_handles_a_long_single_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["x".repeat(500), "tail".into()];
-    app.virtual_file = None;
+    app.doc.content = vec!["x".repeat(500), "tail".into()];
+    app.doc.virtual_file = None;
     app.word_wrap = true;
     app.geo.content_area = ratatui::layout::Rect::new(0, 0, 30, 8);
     let backend = TestBackend::new(30, 8);
@@ -153,8 +153,8 @@ fn active_line_saturates_at_last_line() {
 fn active_line_highlight_guard_skipped_in_diff_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
-    assert!(app.is_diff);
+    app.doc.is_diff = true;
+    assert!(app.doc.is_diff);
     assert_eq!(app.active_line, 0);
     fs::remove_dir_all(&root).ok();
 }
@@ -194,7 +194,7 @@ fn active_line_highlight_absent_in_diff_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
-    app.is_diff = true;
+    app.doc.is_diff = true;
     assert!(
         !renders_active_line_highlight(&mut app),
         "diff mode must skip the active-line highlight"
@@ -505,9 +505,9 @@ fn empty_state_shows_orientation_hint_when_no_file_open() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = None;
-    app.content = Vec::new();
-    app.highlighted = Vec::new();
-    app.virtual_file = None;
+    app.doc.content = Vec::new();
+    app.doc.highlighted = Vec::new();
+    app.doc.virtual_file = None;
     let out = render_to_string(&mut app);
     assert!(
         out.contains("to search") && out.contains("to open a file"),
@@ -523,9 +523,9 @@ fn empty_state_hint_mentions_help_key() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = None;
-    app.content = Vec::new();
-    app.highlighted = Vec::new();
-    app.virtual_file = None;
+    app.doc.content = Vec::new();
+    app.doc.highlighted = Vec::new();
+    app.doc.virtual_file = None;
     let out = render_to_string(&mut app);
     assert!(
         out.contains("for help"),
@@ -543,9 +543,9 @@ fn empty_state_hint_survives_word_wrap_with_line_number_gutter() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = None;
-    app.content = Vec::new();
-    app.highlighted = Vec::new();
-    app.virtual_file = None;
+    app.doc.content = Vec::new();
+    app.doc.highlighted = Vec::new();
+    app.doc.virtual_file = None;
     app.word_wrap = true;
     app.config.content.line_numbers = true;
     let out = render_to_string(&mut app);
@@ -599,13 +599,16 @@ fn draw_content_reserves_a_blanked_region_and_shows_the_caption_for_an_inline_im
     };
     fs::write(&path, &png_1x1).unwrap();
     app.current_file = Some(path);
-    app.content = vec![
+    app.doc.content = vec![
         "[image file — PNG, 1x1, 70 B]".into(),
         "".into(),
         "press o to open with the system default app".into(),
     ];
-    app.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
-    assert!(app.content_image.is_some(), "precondition: image decodes");
+    app.doc.content_image = crate::graphics::ContentImage::from_bytes(&png_1x1);
+    assert!(
+        app.doc.content_image.is_some(),
+        "precondition: image decodes"
+    );
 
     let out = render_to_string(&mut app);
 
@@ -629,8 +632,8 @@ fn draw_content_renders_csv_table_view() {
     let f = root.join("table.csv");
     std::fs::write(&f, "heading1,heading2\nval1,val2\n").unwrap();
     app.open_file(&f);
-    assert!(app.is_csv);
-    assert!(app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(app.doc.show_csv_table);
 
     let out = render_to_string(&mut app);
     assert!(out.contains('┌'), "table top border rendered: {out}");
@@ -645,8 +648,8 @@ fn gutter_wider_than_a_narrow_pane_at_the_frame_edge_does_not_panic() {
     let root = temp_tree();
     for word_wrap in [false, true] {
         let mut app = app_for(&root);
-        app.content = (1..=120_000).map(|i| format!("line {i}")).collect();
-        app.content_title = Some("huge.rs".to_string());
+        app.doc.content = (1..=120_000).map(|i| format!("line {i}")).collect();
+        app.doc.content_title = Some("huge.rs".to_string());
         app.word_wrap = word_wrap;
         let backend = TestBackend::new(40, 10);
         let mut terminal = ratatui::Terminal::new(backend).unwrap();
@@ -668,8 +671,8 @@ fn gutter_wider_than_a_narrow_pane_at_the_frame_edge_does_not_panic() {
 fn draw_content_when_diff_renders_diff_header_bar() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
-    app.content = vec![
+    app.doc.is_diff = true;
+    app.doc.content = vec![
         "@@ -1,1 +1,1 @@".to_string(),
         "-old".to_string(),
         "+new".to_string(),
@@ -744,15 +747,16 @@ fn wrapped_rendered_text_with_spaces_matches_the_scroll_math() {
 fn resizing_the_pane_keeps_the_same_line_at_the_top() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.rendered_content.clear();
     app.rendered_text.clear();
     app.rendered_active = false;
     app.word_wrap = true;
-    app.content = (0..40)
+    app.doc.content = (0..40)
         .map(|i| format!("line {i}: the quick brown fox jumps over the lazy dog and runs far away"))
         .collect();
-    app.highlighted = app
+    app.doc.highlighted = app
+        .doc
         .content
         .iter()
         .map(|l| vec![(Style::default(), l.clone())])
@@ -789,13 +793,13 @@ fn resizing_the_pane_keeps_the_same_line_at_the_top() {
 fn wrapped_text_breaks_between_words_not_inside_them() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.rendered_content.clear();
     app.rendered_text.clear();
     app.rendered_active = false;
     app.word_wrap = true;
-    app.content = vec!["alpha beta gamma delta epsilon zeta".to_string()];
-    app.highlighted = vec![vec![(Style::default(), app.content[0].clone())]];
+    app.doc.content = vec!["alpha beta gamma delta epsilon zeta".to_string()];
+    app.doc.highlighted = vec![vec![(Style::default(), app.doc.content[0].clone())]];
 
     let backend = TestBackend::new(18, 8);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();

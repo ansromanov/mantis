@@ -36,10 +36,13 @@ fn diff_of(lines: usize) -> DiffLoad {
 }
 
 fn assert_no_jsonl_state(app: &App, what: &str) {
-    assert!(!app.is_jsonl, "{what}: is_jsonl leaked");
-    assert!(app.jsonl_source.is_empty(), "{what}: jsonl_source leaked");
+    assert!(!app.doc.is_jsonl, "{what}: is_jsonl leaked");
     assert!(
-        app.jsonl_display_map.is_empty(),
+        app.doc.jsonl_source.is_empty(),
+        "{what}: jsonl_source leaked"
+    );
+    assert!(
+        app.doc.jsonl_display_map.is_empty(),
         "{what}: jsonl_display_map leaked"
     );
 }
@@ -47,7 +50,7 @@ fn assert_no_jsonl_state(app: &App, what: &str) {
 fn open_jsonl(app: &mut App) {
     let file = path(app, "a.jsonl");
     app.open_file(&file);
-    assert!(app.is_jsonl, "test setup: a.jsonl opens as JSONL");
+    assert!(app.doc.is_jsonl, "test setup: a.jsonl opens as JSONL");
 }
 
 #[test]
@@ -57,7 +60,7 @@ fn a_deleted_file_placeholder_does_not_inherit_jsonl_state() {
     let gone = path(&app, "gone.txt");
     app.show_deleted(&gone);
     assert_no_jsonl_state(&app, "show_deleted");
-    assert_eq!(app.line_count(), app.content.len());
+    assert_eq!(app.line_count(), app.doc.content.len());
 }
 
 #[test]
@@ -100,11 +103,11 @@ fn a_diff_of_a_rendered_markdown_file_counts_the_diff_lines() {
 fn opening_another_jsonl_file_starts_with_every_row_collapsed() {
     let (_dir, mut app) = setup();
     open_jsonl(&mut app);
-    app.jsonl_expanded.insert(0);
+    app.doc.jsonl_expanded.insert(0);
     let other = path(&app, "b.jsonl");
     app.open_file(&other);
     assert!(
-        app.jsonl_expanded.is_empty(),
+        app.doc.jsonl_expanded.is_empty(),
         "expanded rows of a.jsonl must not carry over"
     );
 }
@@ -113,10 +116,13 @@ fn opening_another_jsonl_file_starts_with_every_row_collapsed() {
 fn reopening_the_same_jsonl_file_keeps_its_expanded_rows() {
     let (_dir, mut app) = setup();
     open_jsonl(&mut app);
-    app.jsonl_expanded.insert(0);
+    app.doc.jsonl_expanded.insert(0);
     let same: &Path = &path(&app, "a.jsonl");
     app.open_file(same);
-    assert!(app.jsonl_expanded.contains(&0), "a reload keeps view state");
+    assert!(
+        app.doc.jsonl_expanded.contains(&0),
+        "a reload keeps view state"
+    );
 }
 
 #[test]
@@ -124,12 +130,15 @@ fn line_width_measures_the_pretty_json_view_over_an_mmapped_file() {
     let (_dir, mut app) = setup();
     let file = path(&app, "wide.json");
     fs::write(&file, "{\"key\":\"a long single line of raw json text\"}\n").unwrap();
-    app.virtual_file = crate::virtual_file::VirtualFile::open(&file);
-    assert!(app.virtual_file.is_some(), "test setup: file is mmapped");
+    app.doc.virtual_file = crate::virtual_file::VirtualFile::open(&file);
+    assert!(
+        app.doc.virtual_file.is_some(),
+        "test setup: file is mmapped"
+    );
     app.current_file = Some(file);
-    app.is_json = true;
-    app.show_pretty_json = true;
-    app.json_pretty_text = vec!["{".into(), "  \"key\": 1".into(), "}".into()];
+    app.doc.is_json = true;
+    app.doc.show_pretty_json = true;
+    app.doc.json_pretty_text = vec!["{".into(), "  \"key\": 1".into(), "}".into()];
     assert_eq!(
         app.line_width(1),
         Some(10),

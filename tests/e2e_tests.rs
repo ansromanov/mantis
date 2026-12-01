@@ -26,7 +26,7 @@ fn test_rust_highlighting_and_search() {
     app.open_file(&rust_file);
 
     assert_eq!(app.current_file.as_ref().unwrap(), &rust_file);
-    assert_eq!(app.current_syntax.as_deref(), Some("Rust"));
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("Rust"));
     assert!(app.line_count() > 10);
 
     // Verify syntax highlighting is functional using highlight_lines
@@ -70,9 +70,9 @@ fn test_yaml_folding_and_anchors() {
     let yaml_file = get_test_dir().join("yaml_sample.yml");
     app.open_file(&yaml_file);
 
-    assert_eq!(app.current_syntax.as_deref(), Some("YAML"));
-    assert_eq!(app.yaml_anchor_count, 1);
-    assert_eq!(app.yaml_alias_count, 5);
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("YAML"));
+    assert_eq!(app.doc.yaml_anchor_count, 1);
+    assert_eq!(app.doc.yaml_alias_count, 5);
 
     // Check fold regions are detected
     assert!(
@@ -95,14 +95,14 @@ fn test_json_prettify() {
     let json_file = get_test_dir().join("json_sample.json");
     app.open_file(&json_file);
 
-    assert_eq!(app.current_syntax.as_deref(), Some("JSON"));
-    assert!(app.is_json);
-    assert!(app.show_pretty_json);
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("JSON"));
+    assert!(app.doc.is_json);
+    assert!(app.doc.show_pretty_json);
 
     // Minified JSON is 1 line, pretty JSON should be multiple lines
-    assert_eq!(app.content.len(), 1);
-    assert!(app.json_pretty_text.len() > 5);
-    assert_eq!(app.line_count(), app.json_pretty_text.len());
+    assert_eq!(app.doc.content.len(), 1);
+    assert!(app.doc.json_pretty_text.len() > 5);
+    assert_eq!(app.line_count(), app.doc.json_pretty_text.len());
 }
 
 #[test]
@@ -112,13 +112,13 @@ fn test_python_and_markdown_loading() {
     // Python
     let py_file = get_test_dir().join("python_sample.py");
     app.open_file(&py_file);
-    assert_eq!(app.current_syntax.as_deref(), Some("Python"));
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("Python"));
     assert!(app.line_count() > 5);
 
     // Markdown
     let md_file = get_test_dir().join("markdown_sample.md");
     app.open_file(&md_file);
-    assert_eq!(app.current_syntax.as_deref(), Some("Markdown"));
+    assert_eq!(app.doc.current_syntax.as_deref(), Some("Markdown"));
     assert!(app.line_count() > 5);
 }
 
@@ -128,8 +128,8 @@ fn test_crlf_normalization() {
     let crlf_file = get_test_dir().join("crlf_sample.txt");
     app.open_file(&crlf_file);
 
-    assert_eq!(app.file_line_ending.as_deref(), Some("CRLF"));
-    for line in &app.content {
+    assert_eq!(app.doc.file_line_ending.as_deref(), Some("CRLF"));
+    for line in &app.doc.content {
         assert!(
             !line.contains('\r'),
             "CRLF sample content should be normalized to LF"
@@ -143,7 +143,7 @@ fn test_bom_handling() {
     let bom_file = get_test_dir().join("bom_utf8_sample.txt");
     app.open_file(&bom_file);
 
-    assert_eq!(app.file_encoding.as_deref(), Some("UTF-8 BOM"));
+    assert_eq!(app.doc.file_encoding.as_deref(), Some("UTF-8 BOM"));
 }
 
 #[test]
@@ -152,12 +152,12 @@ fn test_binary_detection() {
     let bin_file = get_test_dir().join("binary_sample.bin");
     app.open_file(&bin_file);
 
-    assert_eq!(app.file_encoding.as_deref(), Some("BINARY"));
-    assert!(!app.content.is_empty());
+    assert_eq!(app.doc.file_encoding.as_deref(), Some("BINARY"));
+    assert!(!app.doc.content.is_empty());
     assert!(
-        app.content[0].contains("[binary file"),
+        app.doc.content[0].contains("[binary file"),
         "expected binary placeholder, got: {}",
-        app.content[0]
+        app.doc.content[0]
     );
 }
 

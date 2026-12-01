@@ -29,9 +29,9 @@ fn temp_tree() -> PathBuf {
 fn new_app_starts_without_jsonl_state() {
     let root = temp_tree();
     let app = App::new(root.clone(), Config::default(), None, None).unwrap();
-    assert!(!app.is_jsonl);
-    assert!(app.jsonl_source.is_empty());
-    assert!(app.jsonl_expanded.is_empty());
+    assert!(!app.doc.is_jsonl);
+    assert!(app.doc.jsonl_source.is_empty());
+    assert!(app.doc.jsonl_expanded.is_empty());
     fs::remove_dir_all(root).ok();
 }
 
@@ -185,9 +185,9 @@ fn file_history_opens_picker_and_shows_diff() {
     // Enter loads the diff into the content panel.
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.overlays.history.is_none());
-    assert!(app.is_diff);
-    assert!(app.content_title.is_some());
-    assert!(app.content.iter().any(|l| l.starts_with("+one")));
+    assert!(app.doc.is_diff);
+    assert!(app.doc.content_title.is_some());
+    assert!(app.doc.content.iter().any(|l| l.starts_with("+one")));
     fs::remove_dir_all(&root).ok();
 }
 
@@ -227,7 +227,7 @@ fn failed_open_clears_stale_current_file() {
     app.open_file(&missing);
     assert_eq!(app.current_file, None);
     assert!(app.background.file_watch_path.is_none());
-    assert!(app.content.iter().any(|l| l.starts_with("[error:")));
+    assert!(app.doc.content.iter().any(|l| l.starts_with("[error:")));
     fs::remove_dir_all(&root).ok();
 }
 
@@ -670,7 +670,7 @@ fn git_mode_toggle_off_restores_unchanged_files() {
     app.handle_key(ctrl_d()); // off
 
     assert!(!app.git.mode);
-    assert!(!app.is_diff, "should restore file content view");
+    assert!(!app.doc.is_diff, "should restore file content view");
     assert!(
         app.nodes.iter().any(|n| n.name == "unchanged.txt"),
         "unchanged file must reappear after exiting git mode"
@@ -720,19 +720,20 @@ fn git_mode_opens_working_tree_diff() {
     app.pump_loads();
 
     assert!(
-        app.is_diff,
+        app.doc.is_diff,
         "selecting a file in git mode must show working-tree diff"
     );
     assert!(
-        app.content_title
+        app.doc
+            .content_title
             .as_deref()
             .unwrap_or("")
             .contains("working diff"),
         "title was {:?}",
-        app.content_title
+        app.doc.content_title
     );
     assert!(
-        app.content.iter().any(|l| l.starts_with('+')),
+        app.doc.content.iter().any(|l| l.starts_with('+')),
         "diff must contain added lines"
     );
     fs::remove_dir_all(&root).ok();
@@ -749,7 +750,7 @@ fn git_mode_navigation_shows_diff_for_each_file() {
     app.pump_loads();
 
     assert!(
-        app.is_diff,
+        app.doc.is_diff,
         "navigation in git mode must keep showing diffs"
     );
     fs::remove_dir_all(&root).ok();
@@ -965,9 +966,9 @@ fn open_file_nonexistent_shows_error() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("nonexistent.txt"));
-    assert!(app.content[0].starts_with("[error:"));
-    assert!(app.highlighted.is_empty());
-    assert!(!app.is_diff);
+    assert!(app.doc.content[0].starts_with("[error:"));
+    assert!(app.doc.highlighted.is_empty());
+    assert!(!app.doc.is_diff);
     assert_eq!(app.content_scroll, 0);
     fs::remove_dir_all(&root).ok();
 }
@@ -980,14 +981,14 @@ fn open_file_binary_shows_binary_placeholder() {
     fs::write(&bin_path, [0u8, 1, 2, 3]).unwrap();
     app.open_file(&bin_path);
     assert_eq!(
-        app.content,
+        app.doc.content,
         vec![
             "[binary file — BIN file, 4 B]".to_string(),
             "".to_string(),
             "press o to open with the system default app".to_string()
         ]
     );
-    assert!(app.highlighted.is_empty());
+    assert!(app.doc.highlighted.is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -998,7 +999,7 @@ fn open_file_empty_shows_empty_placeholder() {
     let empty_path = root.join("empty.txt");
     fs::write(&empty_path, "").unwrap();
     app.open_file(&empty_path);
-    assert_eq!(app.content, vec!["[empty file]"]);
+    assert_eq!(app.doc.content, vec!["[empty file]"]);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1011,9 +1012,9 @@ fn show_deleted_sets_placeholder() {
     let path = root.join("gone.rs");
     app.show_deleted(&path);
     assert_eq!(app.current_file.as_deref(), Some(path.as_path()));
-    assert_eq!(app.content, vec!["[deleted]"]);
-    assert!(!app.is_diff);
-    assert!(app.highlighted.is_empty());
+    assert_eq!(app.doc.content, vec!["[deleted]"]);
+    assert!(!app.doc.is_diff);
+    assert!(app.doc.highlighted.is_empty());
     assert!(app.in_file_search.is_none());
     fs::remove_dir_all(&root).ok();
 }
@@ -1064,9 +1065,9 @@ fn content_scroll_max_with_multiple_lines() {
 fn line_prefix_width_zero_for_diff_and_markdown() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     assert_eq!(app.line_prefix_width(), 0);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     let md_path = root.join("doc.md");
     app.current_file = Some(md_path.clone());
     app.rendered_content.insert(
@@ -1582,7 +1583,7 @@ fn mouse_click_in_diff_does_not_start_drag() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.geo.content_area = Rect {
         x: 5,
         y: 5,
@@ -2001,13 +2002,13 @@ fn content_pos_word_wrap_plain_text_multi_span_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
     // Plain-text mode with word_wrap.
-    app.is_diff = false;
-    app.content = vec![
+    app.doc.is_diff = false;
+    app.doc.content = vec![
         "short".to_string(),        // 5 chars -> 1 visual row with width 10
         "hello world!".to_string(), // 12 chars -> 2 visual rows with width 10
     ];
     // fold_gw=2 + len("2") + 1 = 4; wrap_width = 10 - 4 = 6.
-    app.highlighted = vec![];
+    app.doc.highlighted = vec![];
     app.word_wrap = true;
     app.content_scroll = 0;
     // prefix = line_prefix_width() = 4; wrap_width = 10 - 4 = 6.
@@ -2219,7 +2220,7 @@ fn search_key_pop_without_search_is_noop() {
 // -- handle_in_file_search_key ---------------------------------------------
 
 fn setup_in_file_search(app: &mut App) {
-    app.content = vec![
+    app.doc.content = vec![
         "hello world".to_string(),
         "foo bar".to_string(),
         "hello again".to_string(),
@@ -2335,7 +2336,7 @@ fn in_file_search_backspace_and_char() {
     let mut app = app_for(&root);
     app.in_file_search = Some(InFileSearch::new());
     app.in_file_search_open = true;
-    app.content = vec!["hello".to_string()];
+    app.doc.content = vec!["hello".to_string()];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -2354,7 +2355,7 @@ fn in_file_search_no_matches_is_noop() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.in_file_search = Some(InFileSearch::new());
-    app.content = vec!["hello".to_string()];
+    app.doc.content = vec!["hello".to_string()];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -2972,7 +2973,7 @@ fn content_key_toggle_blame_toggles() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    app.is_diff = false;
+    app.doc.is_diff = false;
     assert!(!app.show_blame);
     app.handle_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
     assert!(app.show_blame);
@@ -2987,7 +2988,7 @@ fn content_key_toggle_blame_noop_when_diff() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.show_blame = false;
     app.handle_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
     assert!(!app.show_blame);
@@ -3194,7 +3195,7 @@ fn scroll_in_file_search_to_current_noop_when_no_match() {
 fn scroll_in_file_search_to_current_scrolls_if_above() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["line0".to_string(), "line1".to_string()];
+    app.doc.content = vec!["line0".to_string(), "line1".to_string()];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -3218,7 +3219,7 @@ fn scroll_in_file_search_to_current_scrolls_if_above() {
 fn scroll_in_file_search_to_current_scrolls_if_below() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -3255,7 +3256,7 @@ fn refresh_in_file_search_noop_when_no_search() {
 fn refresh_in_file_search_uses_content_lines() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello".to_string(), "world".to_string()];
+    app.doc.content = vec!["hello".to_string(), "world".to_string()];
     app.in_file_search = Some(InFileSearch::new());
     app.in_file_search.as_mut().unwrap().push('o');
     app.refresh_in_file_search();
@@ -3446,7 +3447,7 @@ fn history_mouse_single_then_double_click_opens() {
     app.handle_mouse(click(1, 0));
     assert!(app.overlays.history.is_some());
     app.handle_mouse(click(1, 0)); // second click -> double-click -> opens
-    assert!(app.overlays.history.is_none() || app.is_diff);
+    assert!(app.overlays.history.is_none() || app.doc.is_diff);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -3678,8 +3679,8 @@ fn diff_side_by_side_toggle_flips_flag_and_builds_rows() {
     app.show_working_tree_diff(&root.join("tracked.txt"));
     app.focus = Focus::Content;
 
-    assert!(app.is_diff);
-    assert!(!app.diff_rows.is_empty(), "diff rows must be parsed");
+    assert!(app.doc.is_diff);
+    assert!(!app.doc.diff_rows.is_empty(), "diff rows must be parsed");
     assert!(!app.diff_side_by_side);
 
     // D has no default binding; bind it explicitly to exercise dispatch.
@@ -3727,7 +3728,7 @@ fn diff_sbs_active_requires_min_width() {
 fn content_scroll_max_zero_total_content() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = Vec::new();
+    app.doc.content = Vec::new();
     app.geo.content_area = viewport(10);
     assert_eq!(app.content_scroll_max(), 0);
     fs::remove_dir_all(&root).ok();
@@ -3737,7 +3738,7 @@ fn content_scroll_max_zero_total_content() {
 fn content_scroll_max_lines_less_than_height() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["a".to_string(), "b".to_string()];
+    app.doc.content = vec!["a".to_string(), "b".to_string()];
     app.geo.content_area = viewport(10);
     assert_eq!(app.content_scroll_max(), 0);
     fs::remove_dir_all(&root).ok();
@@ -3747,7 +3748,7 @@ fn content_scroll_max_lines_less_than_height() {
 fn content_scroll_max_zero_height_falls_back_to_one() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["a".to_string(); 5];
+    app.doc.content = vec!["a".to_string(); 5];
     app.geo.content_area = viewport(0);
     // vh = max(0,1) = 1, so max = 5 - 1 = 4
     assert_eq!(app.content_scroll_max(), 4);
@@ -3866,8 +3867,8 @@ fn content_pos_word_wrap_zero_width_area_falls_through() {
 fn content_pos_diff_mode_prefix_zero() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["@@ -1 +1 @@".to_string(), "+hello".to_string()];
-    app.is_diff = true;
+    app.doc.content = vec!["@@ -1 +1 @@".to_string(), "+hello".to_string()];
+    app.doc.is_diff = true;
     app.content_scroll = 0;
     app.geo.content_area = Rect {
         x: 0,
@@ -3888,7 +3889,7 @@ fn content_pos_diff_mode_prefix_zero() {
 fn line_prefix_width_normal_file_with_line_numbers() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello".to_string()];
+    app.doc.content = vec!["hello".to_string()];
     // Not diff, not markdown → prefix = fold_gutter_width + len("1") + 1 = 2 + 1 + 1 = 4
     assert_eq!(app.line_prefix_width(), 4);
     fs::remove_dir_all(&root).ok();
@@ -3898,7 +3899,7 @@ fn line_prefix_width_normal_file_with_line_numbers() {
 fn line_prefix_width_with_fold_gutter() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello".to_string(); 10];
+    app.doc.content = vec!["hello".to_string(); 10];
     // Simulate fold regions
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 5 }];
     // fold_gutter_width = 2, line_width = len("10") + 1 = 3, total = 2 + 3 = 5
@@ -3912,7 +3913,7 @@ fn line_prefix_width_with_fold_gutter() {
 fn selection_text_inline_single_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello world".to_string()];
+    app.doc.content = vec!["hello world".to_string()];
     app.selection = Some(crate::selection::TextSelection {
         anchor: (0, 6),
         active: (0, 11),
@@ -3925,7 +3926,7 @@ fn selection_text_inline_single_line() {
 fn selection_text_inline_multi_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["abc".to_string(), "def".to_string()];
+    app.doc.content = vec!["abc".to_string(), "def".to_string()];
     app.selection = Some(crate::selection::TextSelection {
         anchor: (0, 1),
         active: (1, 2),
@@ -3938,7 +3939,7 @@ fn selection_text_inline_multi_line() {
 fn selection_text_inline_out_of_bounds_returns_empty() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hi".to_string()];
+    app.doc.content = vec!["hi".to_string()];
     app.selection = Some(crate::selection::TextSelection {
         anchor: (10, 0),
         active: (20, 0),
@@ -3958,7 +3959,7 @@ fn selection_text_virtual_file() {
     drop(f);
     let mut app = app_for(&root);
     app.open_file(&path);
-    assert!(app.virtual_file.is_some(), "should use virtual file");
+    assert!(app.doc.virtual_file.is_some(), "should use virtual file");
     app.selection = Some(crate::selection::TextSelection {
         anchor: (1, 1),
         active: (2, 3),
@@ -3977,7 +3978,7 @@ fn selection_text_json_pretty() {
     fs::write(&path, r#"{"a":1,"b":2}"#).unwrap();
     let mut app = app_for(&root);
     app.open_file(&path);
-    assert!(app.show_pretty_json, "JSON files open with pretty view");
+    assert!(app.doc.show_pretty_json, "JSON files open with pretty view");
     // Pretty-printed JSON has '{' on line 0, values on subsequent lines.
     app.selection = Some(crate::selection::TextSelection {
         anchor: (0, 0),
@@ -3987,7 +3988,7 @@ fn selection_text_json_pretty() {
     assert!(
         !text.is_empty(),
         "selection text should not be empty; json_pretty_text={:?}",
-        app.json_pretty_text
+        app.doc.json_pretty_text
     );
     assert!(text.contains('{'), "selection should include opening brace");
     fs::remove_dir_all(&root).ok();
@@ -3997,14 +3998,14 @@ fn selection_text_json_pretty() {
 fn selection_text_virtual_file_out_of_bounds_returns_empty() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello".to_string()];
+    app.doc.content = vec!["hello".to_string()];
     // virtual_file is None, so the VirtualFile path won't trigger.
     // Force virtual_file to be Some to test that branch:
     let path = root.join("dummy.txt");
     fs::write(&path, "hi\n").unwrap();
     let vf = crate::virtual_file::VirtualFile::open(&path);
-    app.virtual_file = vf;
-    app.content = Vec::new();
+    app.doc.virtual_file = vf;
+    app.doc.content = Vec::new();
     // start_line >= total (line_count = 1 from virtual file)
     app.selection = Some(crate::selection::TextSelection {
         anchor: (5, 0),
@@ -4020,7 +4021,7 @@ fn selection_text_virtual_file_out_of_bounds_returns_empty() {
 fn content_pos_word_wrap_visual_rows_past_content_clamps() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.content = vec!["hello".to_string()];
+    app.doc.content = vec!["hello".to_string()];
     app.word_wrap = true;
     app.content_scroll = 0;
     app.geo.content_area = Rect {
@@ -4064,6 +4065,7 @@ fn diff_hunk_navigation_jumps_between_headers() {
 
     // Header rows in the unified content.
     let headers: Vec<usize> = app
+        .doc
         .content
         .iter()
         .enumerate()
@@ -4183,12 +4185,12 @@ fn dispatch_command_toggle_pretty_json_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
-    app.is_json = true;
-    app.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
     setup_command(&mut app, "toggle_pretty_json");
-    assert!(!app.show_pretty_json);
+    assert!(!app.doc.show_pretty_json);
     app.dispatch_command();
-    assert!(app.show_pretty_json);
+    assert!(app.doc.show_pretty_json);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4196,7 +4198,7 @@ fn dispatch_command_toggle_pretty_json_toggles() {
 fn dispatch_command_toggle_diff_side_by_side_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     setup_command(&mut app, "toggle_diff_side_by_side");
     assert!(!app.diff_side_by_side);
     app.dispatch_command();
@@ -4209,7 +4211,7 @@ fn dispatch_command_unfold_all_works() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
-    app.content = vec![
+    app.doc.content = vec![
         "header:".to_string(),
         "  child1: 1".to_string(),
         "  child2: 2".to_string(),
@@ -4234,7 +4236,7 @@ fn dispatch_command_fold_toggle_toggles() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
-    app.content = vec!["header".to_string(), "  child".to_string()];
+    app.doc.content = vec!["header".to_string(), "  child".to_string()];
     app.fold_regions = vec![FoldRegion { start: 0, end: 1 }];
     app.rebuild_fold_display_map();
     setup_command(&mut app, "fold_toggle");
@@ -4253,14 +4255,14 @@ fn content_key_toggle_pretty_json_toggles() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    app.is_json = true;
-    app.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
-    assert!(!app.show_pretty_json);
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
+    assert!(!app.doc.show_pretty_json);
     // 'J' has no default binding (content-view toggles are palette-only by
     // default); bind it explicitly to exercise the dispatch logic.
     app.keys.toggle_pretty_json = global_char_binding('J');
     app.handle_key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::SHIFT));
-    assert!(app.show_pretty_json);
+    assert!(app.doc.show_pretty_json);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -4855,7 +4857,7 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     // Enter git mode so the content pane shows a working-tree diff.
     app.handle_key(ctrl_d());
     app.pump_loads();
-    assert!(app.is_diff, "git mode should show a diff");
+    assert!(app.doc.is_diff, "git mode should show a diff");
     assert_eq!(
         app.config.git.diff.mode,
         DiffMode::All,
@@ -4869,16 +4871,17 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     app.pump_loads();
     assert_eq!(app.config.git.diff.mode, DiffMode::Staged);
     assert!(
-        app.is_diff,
+        app.doc.is_diff,
         "content pane must still show a diff after mode switch"
     );
     assert!(
-        app.content_title
+        app.doc
+            .content_title
             .as_deref()
             .unwrap_or("")
             .contains("[staged]"),
         "title should reflect staged mode, was: {:?}",
-        app.content_title
+        app.doc.content_title
     );
 
     // Second s: Staged → Unstaged
@@ -4886,12 +4889,13 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     app.pump_loads();
     assert_eq!(app.config.git.diff.mode, DiffMode::Unstaged);
     assert!(
-        app.content_title
+        app.doc
+            .content_title
             .as_deref()
             .unwrap_or("")
             .contains("[unstaged]"),
         "title should reflect unstaged mode, was: {:?}",
-        app.content_title
+        app.doc.content_title
     );
 
     // Third s: Unstaged → All (full cycle)
@@ -4899,9 +4903,13 @@ fn s_key_cycles_diff_mode_in_diff_view() {
     app.pump_loads();
     assert_eq!(app.config.git.diff.mode, DiffMode::All);
     assert!(
-        app.content_title.as_deref().unwrap_or("").contains("[all]"),
+        app.doc
+            .content_title
+            .as_deref()
+            .unwrap_or("")
+            .contains("[all]"),
         "title should reflect all mode, was: {:?}",
-        app.content_title
+        app.doc.content_title
     );
 
     fs::remove_dir_all(&root).ok();
@@ -4913,7 +4921,7 @@ fn s_key_outside_diff_view_is_noop() {
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
     app.focus = Focus::Content;
-    assert!(!app.is_diff);
+    assert!(!app.doc.is_diff);
 
     // S should not change anything outside a diff view.
     app.handle_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::SHIFT));
@@ -4922,7 +4930,7 @@ fn s_key_outside_diff_view_is_noop() {
         DiffMode::All,
         "mode unchanged outside diff"
     );
-    assert!(!app.is_diff);
+    assert!(!app.doc.is_diff);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -5166,16 +5174,16 @@ fn check_applicability_csv_file() {
 
     // Non-CSV file open
     app.current_file = Some(root.join("a.txt"));
-    app.is_csv = false;
+    app.doc.is_csv = false;
     assert!(app.check_applicability("toggle_table_view").is_err());
 
     // CSV file but table lines empty
-    app.is_csv = true;
-    app.csv_table_lines = Vec::new();
+    app.doc.is_csv = true;
+    app.doc.csv_table_lines = Vec::new();
     assert!(app.check_applicability("toggle_table_view").is_err());
 
     // CSV file with valid table lines
-    app.csv_table_lines = vec![vec![(ratatui::style::Style::default(), "line".to_string())]];
+    app.doc.csv_table_lines = vec![vec![(ratatui::style::Style::default(), "line".to_string())]];
     assert!(app.check_applicability("toggle_table_view").is_ok());
 
     fs::remove_dir_all(&root).ok();

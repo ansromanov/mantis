@@ -666,16 +666,16 @@ fn entering_compare_mode_clears_previous_status_before_async_load() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.current_file = Some(root.join("a.txt"));
-    app.content = vec!["stale diff".into()];
-    app.highlighted = vec![vec![]];
+    app.doc.content = vec!["stale diff".into()];
+    app.doc.highlighted = vec![vec![]];
     app.git
         .status_map
         .insert(root.join("a.txt"), crate::git::GitStatus::Modified);
 
     app.enter_compare_mode("HEAD~3".into());
 
-    assert!(app.content.is_empty());
-    assert!(app.highlighted.is_empty());
+    assert!(app.doc.content.is_empty());
+    assert!(app.doc.highlighted.is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -901,15 +901,15 @@ fn rebuild_empty_git_mode_clears_content() {
     // Load content so current_file is set, then seed state manually.
     app.open_file(&root.join("a.txt"));
     assert!(app.current_file.is_some(), "content should be loaded");
-    app.virtual_file = None;
-    app.content = vec!["stale line".to_string()];
-    app.highlighted = vec![vec![]];
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["stale line".to_string()];
+    app.doc.highlighted = vec![vec![]];
     // Set non-default values that clear_content_state must reset.
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = true;
     app.active_line = 5;
     app.content_scroll = 10;
-    app.content_title = Some("stale title".to_string());
+    app.doc.content_title = Some("stale title".to_string());
     app.selection = Some(crate::selection::TextSelection {
         anchor: (0, 0),
         active: (1, 1),
@@ -926,23 +926,23 @@ fn rebuild_empty_git_mode_clears_content() {
         "rebuild with empty git set must clear current_file"
     );
     assert!(
-        app.content.is_empty(),
+        app.doc.content.is_empty(),
         "rebuild with empty git set must clear content buffer"
     );
     assert!(
-        !app.is_diff,
+        !app.doc.is_diff,
         "rebuild with empty git set must clear is_diff flag"
     );
     assert!(
-        app.content_title.is_none(),
+        app.doc.content_title.is_none(),
         "rebuild with empty git set must clear content_title"
     );
     assert!(
-        app.highlighted.is_empty(),
+        app.doc.highlighted.is_empty(),
         "rebuild with empty git set must clear highlighted"
     );
     assert!(
-        app.diff_rows.is_empty(),
+        app.doc.diff_rows.is_empty(),
         "rebuild with empty git set must clear diff_rows"
     );
     assert!(
@@ -973,9 +973,9 @@ fn rebuild_non_empty_git_mode_keeps_content() {
     // content directly (open_file uses lazy VirtualFile for .txt).
     app.open_file(&root.join("a.txt"));
     assert!(app.current_file.is_some(), "content should be loaded");
-    app.virtual_file = None;
-    app.content = vec!["line1".to_string(), "line2".to_string()];
-    app.highlighted = vec![vec![]; 2];
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["line1".to_string(), "line2".to_string()];
+    app.doc.highlighted = vec![vec![]; 2];
     app.git.mode = true;
     app.git
         .status_map
@@ -987,7 +987,7 @@ fn rebuild_non_empty_git_mode_keeps_content() {
         app.nodes.len()
     );
     assert!(
-        !app.content.is_empty(),
+        !app.doc.content.is_empty(),
         "rebuild with non-empty git set must preserve content"
     );
     assert!(
@@ -1005,7 +1005,7 @@ fn rebuild_empty_git_mode_clears_plugin_content() {
     let path = root.join("a.txt");
     app.open_file(&path);
     app.current_file = Some(path.clone());
-    app.content = vec!["original".to_string()];
+    app.doc.content = vec!["original".to_string()];
     app.rendered_content.insert(
         path.clone(),
         vec![vec![(

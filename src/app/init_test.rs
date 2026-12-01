@@ -430,9 +430,9 @@ fn app_new_clipboard_capture_starts_empty() {
 fn app_new_secret_masking_state_starts_clear() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(app.secret_original.is_empty());
-    assert!(!app.secret_masked);
-    assert!(!app.secret_revealed);
+    assert!(app.doc.secret_original.is_empty());
+    assert!(!app.doc.secret_masked);
+    assert!(!app.doc.secret_revealed);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -495,7 +495,7 @@ fn app_new_respects_prettify_size_limit_for_json_file() {
     // The constructor opens the first selected file (data.json).
     // With the low limit it must be shown as raw content.
     assert!(
-        !app.show_pretty_json,
+        !app.doc.show_pretty_json,
         "JSON exceeding prettify_size_limit must not be pretty-printed"
     );
     fs::remove_dir_all(&root).ok();
@@ -707,8 +707,8 @@ fn app_new_starts_with_no_context_menu() {
 fn app_new_starts_without_jsonl_state() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(!app.is_jsonl);
-    assert!(app.jsonl_source.is_empty());
+    assert!(!app.doc.is_jsonl);
+    assert!(app.doc.jsonl_source.is_empty());
     fs::remove_dir_all(&root).ok();
 }
 #[test]
@@ -724,10 +724,10 @@ fn app_new_starts_with_follow_mode_disabled() {
 fn app_new_starts_without_csv_state() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(!app.is_csv);
-    assert!(!app.show_csv_table);
-    assert!(app.csv_table_text.is_empty());
-    assert!(app.csv_table_lines.is_empty());
+    assert!(!app.doc.is_csv);
+    assert!(!app.doc.show_csv_table);
+    assert!(app.doc.csv_table_text.is_empty());
+    assert!(app.doc.csv_table_lines.is_empty());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -735,7 +735,7 @@ fn app_new_starts_without_csv_state() {
 fn app_new_starts_without_inline_image_state() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(app.content_image.is_none());
+    assert!(app.doc.content_image.is_none());
     assert_eq!(app.geo.image_area, ratatui::layout::Rect::default());
     fs::remove_dir_all(&root).ok();
 }

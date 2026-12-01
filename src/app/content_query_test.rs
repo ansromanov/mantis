@@ -64,8 +64,8 @@ fn seed_plugin(app: &mut App, path: PathBuf, lines: &[&str]) {
 fn rebuild_filter_display_map_filters_correctly() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
-    app.content = vec![
+    app.doc.virtual_file = None;
+    app.doc.content = vec![
         "error message".to_string(),
         "info msg".to_string(),
         "debug warning".to_string(),
@@ -149,12 +149,12 @@ fn line_count_md_file_rendered_uses_rendered_lines() {
 
 #[test]
 fn highlight_lines_uses_current_syntax_not_a_path_arg() {
-    // highlight_lines was changed to route through `self.current_syntax`
+    // highlight_lines was changed to route through `self.doc.current_syntax`
     // (resolved once at file-open time) instead of taking a path, so
     // repeated scroll redraws don't re-open the file to sniff its syntax.
     let root = temp_root();
     let mut app = app_for(&root);
-    app.current_syntax = Some("Rust".to_string());
+    app.doc.current_syntax = Some("Rust".to_string());
     let result = app.highlight_lines(&["fn main() {"]);
     assert!(
         result[0].len() > 1,
@@ -168,7 +168,7 @@ fn highlight_lines_uses_current_syntax_not_a_path_arg() {
 fn highlight_lines_none_current_syntax_is_plain_text() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.current_syntax = None;
+    app.doc.current_syntax = None;
     let result = app.highlight_lines(&["fn main() {"]);
     assert_eq!(
         result[0].len(),
@@ -196,10 +196,10 @@ fn content_query_works_after_opening_file() {
 fn jsonl_display_map_points_expanded_rows_to_source_line() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
-    app.is_jsonl = true;
-    app.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
-    app.jsonl_expanded.insert(0);
+    app.doc.virtual_file = None;
+    app.doc.is_jsonl = true;
+    app.doc.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
+    app.doc.jsonl_expanded.insert(0);
     app.rebuild_jsonl_display();
     assert!(app.line_count() > 1);
     assert_eq!(app.display_to_physical(0), 0);
@@ -215,8 +215,8 @@ fn content_query_csv_table_view_and_toggle() {
     std::fs::write(&f, "city,pop\nParis,2100000\nTokyo,14000000\n").unwrap();
     app.open_file(&f);
 
-    assert!(app.is_csv);
-    assert!(app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(app.doc.show_csv_table);
     // Table has top border, 3 uniform rows, and a bottom border = 5 lines.
     // CSV/TSV has no reliable header marker, so the first row is not promoted.
     assert_eq!(app.line_count(), 5);
@@ -225,7 +225,7 @@ fn content_query_csv_table_view_and_toggle() {
     assert!(app.line_text(2).unwrap().contains("Paris"));
 
     // Toggle off table view
-    app.show_csv_table = false;
+    app.doc.show_csv_table = false;
     assert_eq!(app.line_count(), 3);
     assert_eq!(app.line_text(0), Some("city,pop"));
     assert_eq!(app.line_text(1), Some("Paris,2100000"));
@@ -237,13 +237,14 @@ fn content_query_csv_table_view_and_toggle() {
 fn jsonl_display_rebuild_keeps_path_map_aligned() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
-    app.is_jsonl = true;
-    app.jsonl_source = vec![r#"{"spec":{"image":"app"}}"#.into()];
-    app.jsonl_expanded.insert(0);
+    app.doc.virtual_file = None;
+    app.doc.is_jsonl = true;
+    app.doc.jsonl_source = vec![r#"{"spec":{"image":"app"}}"#.into()];
+    app.doc.jsonl_expanded.insert(0);
     app.rebuild_jsonl_display();
-    assert_eq!(app.json_path_map.len(), app.content.len());
+    assert_eq!(app.doc.json_path_map.len(), app.doc.content.len());
     assert!(app
+        .doc
         .json_path_map
         .iter()
         .flatten()
@@ -257,7 +258,7 @@ fn line_width_uses_rendered_plugin_lines_over_virtual_file() {
     let mut app = app_for(&root);
     let path = root.join("doc.md");
     app.current_file = Some(path.clone());
-    app.virtual_file = crate::virtual_file::VirtualFile::open(&path);
+    app.doc.virtual_file = crate::virtual_file::VirtualFile::open(&path);
     app.rendered_content.insert(
         path,
         vec![vec![(

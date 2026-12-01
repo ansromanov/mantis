@@ -140,10 +140,10 @@ impl App {
                 true
             }
             "toggle_pretty_json" => {
-                if self.is_json && !self.json_pretty_lines.is_empty() {
+                if self.doc.is_json && !self.doc.json_pretty_lines.is_empty() {
                     let active_line = self.active_line;
                     let scroll = self.content_scroll;
-                    self.show_pretty_json = !self.show_pretty_json;
+                    self.doc.show_pretty_json = !self.doc.show_pretty_json;
                     self.content_hscroll = 0;
                     self.active_line = active_line.min(self.display_line_count().saturating_sub(1));
                     self.clamp_content_scroll();
@@ -151,7 +151,7 @@ impl App {
                     // old viewport offset (which may have been illegal for
                     // the representation that was active before the toggle).
                     self.set_content_scroll(scroll);
-                } else if !self.is_json {
+                } else if !self.doc.is_json {
                     self.set_status("pretty JSON: not a JSON file");
                 } else {
                     self.set_status("pretty JSON: could not parse");
@@ -159,11 +159,11 @@ impl App {
                 true
             }
             "toggle_table_view" => {
-                if self.is_csv && !self.csv_table_lines.is_empty() {
-                    self.show_csv_table = !self.show_csv_table;
+                if self.doc.is_csv && !self.doc.csv_table_lines.is_empty() {
+                    self.doc.show_csv_table = !self.doc.show_csv_table;
                     self.content_hscroll = 0;
                     self.clamp_content_scroll();
-                } else if !self.is_csv {
+                } else if !self.doc.is_csv {
                     self.set_status("table view: not a CSV/TSV file");
                 } else {
                     self.set_status("table view: could not parse table");
@@ -171,24 +171,25 @@ impl App {
                 true
             }
             "toggle_secret_reveal" => {
-                if self.secret_original.is_empty() || !self.secret_masked {
+                if self.doc.secret_original.is_empty() || !self.doc.secret_masked {
                     self.set_status("secret masking: no detected credentials");
                 } else {
-                    self.secret_revealed = !self.secret_revealed;
+                    self.doc.secret_revealed = !self.doc.secret_revealed;
                     self.display_revision += 1;
-                    self.content = if self.secret_revealed {
-                        self.secret_original.clone()
+                    self.doc.content = if self.doc.secret_revealed {
+                        self.doc.secret_original.clone()
                     } else {
-                        self.secret_original
+                        self.doc
+                            .secret_original
                             .iter()
                             .map(|line| crate::secret_mask::mask_line(line))
                             .collect()
                     };
-                    self.highlighted = self.highlighter.highlight(
+                    self.doc.highlighted = self.highlighter.highlight(
                         &self.current_file.clone().unwrap_or_default(),
-                        &self.content,
+                        &self.doc.content,
                     );
-                    self.set_status(if self.secret_revealed {
+                    self.set_status(if self.doc.secret_revealed {
                         "secrets revealed"
                     } else {
                         "secrets masked"
@@ -209,7 +210,7 @@ impl App {
                 true
             }
             "toggle_diff_side_by_side" => {
-                if self.is_diff {
+                if self.doc.is_diff {
                     self.diff_side_by_side = !self.diff_side_by_side;
                     self.config.git.diff.side_by_side = self.diff_side_by_side;
                     self.save_config();
@@ -219,7 +220,7 @@ impl App {
                 true
             }
             "toggle_diff_staged" => {
-                if self.is_diff {
+                if self.doc.is_diff {
                     self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                     if let Some(path) = self.current_file.clone() {
                         self.show_working_tree_diff(&path);
@@ -228,13 +229,13 @@ impl App {
                 true
             }
             "diff_hunk_next" => {
-                if self.is_diff {
+                if self.doc.is_diff {
                     self.diff_next_hunk();
                 }
                 true
             }
             "diff_hunk_prev" => {
-                if self.is_diff {
+                if self.doc.is_diff {
                     self.diff_prev_hunk();
                 }
                 true
@@ -270,10 +271,10 @@ impl App {
                 true
             }
             "fold_toggle" => {
-                if self.is_jsonl && self.has_text_cursor() {
+                if self.doc.is_jsonl && self.has_text_cursor() {
                     let source_line = self.display_to_physical(self.active_line);
-                    if !self.jsonl_expanded.remove(&source_line) {
-                        self.jsonl_expanded.insert(source_line);
+                    if !self.doc.jsonl_expanded.remove(&source_line) {
+                        self.doc.jsonl_expanded.insert(source_line);
                     }
                     self.rebuild_jsonl_display();
                     self.active_line = self
@@ -434,7 +435,7 @@ impl App {
     fn open_local_search(&mut self) {
         // A real file or piped stdin content (pager mode has no path but does
         // fill `content`) both count as something to search within.
-        let has_content = self.current_file.is_some() || !self.content.is_empty();
+        let has_content = self.current_file.is_some() || !self.doc.content.is_empty();
         if self.focus == Focus::Content && has_content && self.config.search.in_file_search {
             self.in_file_search = Some(crate::search::InFileSearch::new());
             self.in_file_search_open = true;

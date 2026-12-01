@@ -55,7 +55,7 @@ impl App {
     /// Opens go-to-line in the palette. Works from either pane: the line is
     /// resolved against the open file, so there is no need to focus it first.
     pub(crate) fn open_palette_goto_line(&mut self) {
-        if self.current_file.is_none() && self.content.is_empty() {
+        if self.current_file.is_none() && self.doc.content.is_empty() {
             self.set_status("go to line: no file is open");
             return;
         }
@@ -262,8 +262,9 @@ impl App {
         self.theme = theme;
         self.highlighter = Highlighter::new(&self.theme.syntax);
         self.loader_set_theme();
-        if self.is_diff {
-            self.highlighted = self
+        if self.doc.is_diff {
+            self.doc.highlighted = self
+                .doc
                 .content
                 .iter()
                 .map(|l| vec![(diff_line_style(l, &self.theme), l.clone())])

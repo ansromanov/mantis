@@ -302,8 +302,9 @@ impl App {
         let scroll_before = self.content_scroll;
         let hscroll_before = self.content_hscroll;
         let active_line_before = self.active_line;
-        let has_folds = !self.fold_regions.is_empty() || (self.is_jsonl && self.has_text_cursor());
-        let viewing_revision = self.is_diff || self.file_at_revision.is_some();
+        let has_folds =
+            !self.fold_regions.is_empty() || (self.doc.is_jsonl && self.has_text_cursor());
+        let viewing_revision = self.doc.is_diff || self.file_at_revision.is_some();
         // Content-pane actions, with the context each key needs; the bodies
         // live in `run_action`.
         let action = [
@@ -314,16 +315,20 @@ impl App {
             (
                 "toggle_diff_side_by_side",
                 &k.toggle_diff_side_by_side,
-                self.is_diff,
+                self.doc.is_diff,
             ),
-            ("toggle_diff_staged", &k.toggle_diff_staged, self.is_diff),
+            (
+                "toggle_diff_staged",
+                &k.toggle_diff_staged,
+                self.doc.is_diff,
+            ),
             (
                 "toggle_file_revision",
                 &k.toggle_file_revision,
                 viewing_revision,
             ),
-            ("diff_hunk_next", &k.diff_hunk_next, self.is_diff),
-            ("diff_hunk_prev", &k.diff_hunk_prev, self.is_diff),
+            ("diff_hunk_next", &k.diff_hunk_next, self.doc.is_diff),
+            ("diff_hunk_prev", &k.diff_hunk_prev, self.doc.is_diff),
             ("fold_toggle", &k.fold_toggle, has_folds),
             ("toggle_wrap", &k.toggle_wrap, true),
             ("toggle_line_numbers", &k.toggle_line_numbers, true),

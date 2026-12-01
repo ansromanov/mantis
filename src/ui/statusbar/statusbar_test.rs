@@ -50,7 +50,7 @@ fn worktree_status_segment_can_be_selected_in_explicit_config() {
 fn statusbar_shows_the_enclosing_symbol_scope() {
     let mut app = make_app();
     app.current_file = Some(PathBuf::from("src/lib.rs"));
-    app.content = vec![
+    app.doc.content = vec![
         "mod app {".into(),
         "    fn open() {".into(),
         "    }".into(),
@@ -132,9 +132,9 @@ fn statusbar_ranges_follow_elision_at_narrow_widths() {
         untracked: 0,
     });
     app.current_file = Some(PathBuf::from("file.rs"));
-    app.current_syntax = Some("Rust".to_string());
+    app.doc.current_syntax = Some("Rust".to_string());
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 4 }];
-    app.file_encoding = Some("UTF-8".to_string());
+    app.doc.file_encoding = Some("UTF-8".to_string());
     app.config.content.show_file_info = true;
 
     for width in [10, 20, 40, 80, 140] {
@@ -164,7 +164,7 @@ fn two_row_statusbar_hits_record_their_rendered_row() {
     let mut app = make_app();
     app.config.statusbar.height = 2;
     app.current_file = Some(PathBuf::from("file.rs"));
-    app.current_syntax = Some("Rust".to_string());
+    app.doc.current_syntax = Some("Rust".to_string());
     let backend = TestBackend::new(100, 2);
     let mut terminal = Terminal::new(backend).unwrap();
     let mut hits = Vec::new();
@@ -349,8 +349,8 @@ fn tree_focus_git_flat() {
 fn content_focus_no_keybinding_hint() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.is_json = true;
-    app.json_pretty_lines = vec![vec![]];
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![vec![]];
     let text = render_bar(&app);
     assert!(!text.contains("PgUp/PgDn"), "keybinding hint was removed");
     assert!(!text.contains("H history"));
@@ -363,7 +363,7 @@ fn scroll_percentage_shown() {
     let mut app = make_app();
     app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
-    app.content = vec!["x".to_string(); 50];
+    app.doc.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -380,7 +380,7 @@ fn status_bar_labels_viewport_and_cursor_positions() {
     let mut app = make_app();
     app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
-    app.content = vec!["x".to_string(); 50];
+    app.doc.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -410,7 +410,7 @@ fn scroll_percentage_labels_the_end_as_bottom() {
     let mut app = make_app();
     app.config.content.scroll_percentage = true;
     app.current_file = Some(PathBuf::from("Cargo.toml"));
-    app.content = vec!["x".to_string(); 50];
+    app.doc.content = vec!["x".to_string(); 50];
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -595,8 +595,8 @@ fn watch_badge_hidden_when_inactive() {
 fn file_info_shows_encoding_and_line_ending() {
     let mut app = make_app();
     app.config.content.show_file_info = true;
-    app.file_encoding = Some("UTF-8".to_string());
-    app.file_line_ending = Some("LF".to_string());
+    app.doc.file_encoding = Some("UTF-8".to_string());
+    app.doc.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[UTF-8 LF]"));
 }
@@ -605,8 +605,8 @@ fn file_info_shows_encoding_and_line_ending() {
 fn file_info_shows_encoding_without_line_ending() {
     let mut app = make_app();
     app.config.content.show_file_info = true;
-    app.file_encoding = Some("ASCII".to_string());
-    app.file_line_ending = None;
+    app.doc.file_encoding = Some("ASCII".to_string());
+    app.doc.file_line_ending = None;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[ASCII]"));
     assert!(!text.contains("[ASCII "));
@@ -616,8 +616,8 @@ fn file_info_shows_encoding_without_line_ending() {
 fn file_info_hidden_when_toggled_off() {
     let mut app = make_app();
     app.config.content.show_file_info = false;
-    app.file_encoding = Some("UTF-8".to_string());
-    app.file_line_ending = Some("LF".to_string());
+    app.doc.file_encoding = Some("UTF-8".to_string());
+    app.doc.file_line_ending = Some("LF".to_string());
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[UTF-8 LF]"));
 }
@@ -626,8 +626,8 @@ fn file_info_hidden_when_toggled_off() {
 fn file_info_mixed_endings_shown() {
     let mut app = make_app();
     app.config.content.show_file_info = true;
-    app.file_encoding = Some("UTF-8".to_string());
-    app.file_line_ending = Some("mixed".to_string());
+    app.doc.file_encoding = Some("UTF-8".to_string());
+    app.doc.file_line_ending = Some("mixed".to_string());
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[UTF-8 mixed]"));
 }
@@ -654,7 +654,7 @@ fn ln_col_hidden_when_no_file() {
 fn ln_col_hidden_when_diff() {
     let mut app = make_app();
     app.current_file = Some(PathBuf::from("file.patch"));
-    app.is_diff = true;
+    app.doc.is_diff = true;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("Cursor Ln "));
 }
@@ -663,7 +663,7 @@ fn ln_col_hidden_when_diff() {
 fn syntax_name_shown_when_present() {
     let mut app = make_app();
     app.current_file = Some(PathBuf::from("main.rs"));
-    app.current_syntax = Some("Rust".to_string());
+    app.doc.current_syntax = Some("Rust".to_string());
     app.active_line = 0;
     app.content_hscroll = 0;
     let text = render_bar_width(&app, 120);
@@ -674,7 +674,7 @@ fn syntax_name_shown_when_present() {
 fn syntax_name_hidden_when_none() {
     let mut app = make_app();
     app.current_file = Some(PathBuf::from("plain.txt"));
-    app.current_syntax = None;
+    app.doc.current_syntax = None;
     let text = render_bar_width(&app, 120);
     // No syntax badge appears; only the cursor line is shown.
     assert!(text.contains("Cursor Ln 1"));
@@ -686,7 +686,7 @@ fn syntax_name_hidden_when_none() {
 fn diff_mode_badge_shown_when_diff_and_git_mode() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::Staged;
     let text = render_bar_width(&app, 120);
@@ -697,7 +697,7 @@ fn diff_mode_badge_shown_when_diff_and_git_mode() {
 fn diff_mode_badge_uses_diff_mode_label() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::Unstaged;
     let text = render_bar_width(&app, 120);
@@ -708,7 +708,7 @@ fn diff_mode_badge_uses_diff_mode_label() {
 fn diff_mode_badge_hidden_when_not_diff() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.is_diff = false;
+    app.doc.is_diff = false;
     app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
@@ -719,7 +719,7 @@ fn diff_mode_badge_hidden_when_not_diff() {
 fn diff_mode_badge_hidden_when_not_git_mode() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.git.mode = false;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
@@ -729,7 +729,7 @@ fn diff_mode_badge_hidden_when_not_git_mode() {
 #[test]
 fn diff_mode_badge_hidden_when_neither_diff_nor_git_mode() {
     let mut app = make_app();
-    app.is_diff = false;
+    app.doc.is_diff = false;
     app.git.mode = false;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
@@ -890,8 +890,8 @@ fn fold_stats_with_yaml_anchors() {
     let mut app = make_app();
     app.focus = Focus::Content;
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 3 }];
-    app.yaml_anchor_count = 2;
-    app.yaml_alias_count = 1;
+    app.doc.yaml_anchor_count = 2;
+    app.doc.yaml_alias_count = 1;
     let text = render_bar(&app);
     // Anchor suffix must be separated from the fold count.
     assert!(
@@ -1273,16 +1273,16 @@ fn update_notice_absent_by_default() {
 #[test]
 fn statusbar_shows_secret_mask_state() {
     let mut app = make_app();
-    app.secret_masked = true;
+    app.doc.secret_masked = true;
     assert!(render_bar(&app).contains("[secrets: masked]"));
 }
 
 #[test]
 fn statusbar_shows_active_json_path() {
     let mut app = make_app();
-    app.is_json = true;
+    app.doc.is_json = true;
     app.current_file = Some("config.json".into());
-    app.json_path_map = vec![Some(".server.port".into())];
+    app.doc.json_path_map = vec![Some(".server.port".into())];
     assert!(render_bar(&app).contains(".server.port"));
 }
 
@@ -1419,10 +1419,10 @@ fn custom_separator_replaces_space_between_segments() {
 #[test]
 fn statusbar_shows_kubernetes_facts_for_the_cursor_resource() {
     let mut app = make_app();
-    app.k8s_summary = crate::k8s_facts::summarize(
+    app.doc.k8s_summary = crate::k8s_facts::summarize(
         "apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cfg\n",
     );
-    app.content = (0..9).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..9).map(|i| format!("line {i}")).collect();
     app.active_line = 7;
     let bar = render_bar(&app);
     assert!(

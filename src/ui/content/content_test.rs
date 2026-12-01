@@ -38,12 +38,12 @@ fn search_highlight_on_correct_wrapped_row() {
     let theme = app.theme.clone();
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
+        app.doc.virtual_file = None;
         app.config.content.line_numbers = false; // content starts flush at inner.x = 1
         app.active_line = usize::MAX; // disable active-line tint so only search highlights colour cells
         app.word_wrap = true;
-        app.content = vec![line.clone()];
-        app.highlighted = vec![vec![(Style::default(), line.clone())]];
+        app.doc.content = vec![line.clone()];
+        app.doc.highlighted = vec![vec![(Style::default(), line.clone())]];
         app.in_file_search = Some(make_search(
             vec![
                 // current: cols 5..9 -> visual row 0
@@ -101,12 +101,12 @@ fn search_highlight_spans_wrap_boundary() {
     let theme = app.theme.clone();
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
+        app.doc.virtual_file = None;
         app.config.content.line_numbers = false;
         app.active_line = usize::MAX; // disable active-line tint so only search highlights colour cells
         app.word_wrap = true;
-        app.content = vec![line.clone()];
-        app.highlighted = vec![vec![(Style::default(), line.clone())]];
+        app.doc.content = vec![line.clone()];
+        app.doc.highlighted = vec![vec![(Style::default(), line.clone())]];
         app.in_file_search = Some(make_search(
             vec![crate::search::InFileMatch {
                 line: 0,
@@ -172,9 +172,9 @@ where
 fn draw_inline_fallback_no_file_shows_title() {
     let (mut app, _dir) = render_app();
     app.current_file = None;
-    app.content = Vec::new();
-    app.highlighted = Vec::new();
-    app.virtual_file = None;
+    app.doc.content = Vec::new();
+    app.doc.highlighted = Vec::new();
+    app.doc.virtual_file = None;
     let buffer = render_content(&mut app, |_| {});
     let top_line: String = buffer
         .content()
@@ -193,9 +193,9 @@ fn draw_inline_fallback_with_content() {
     let (mut app, _dir) = render_app();
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["hello".to_string(), "world".to_string()];
-        app.highlighted = vec![
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["hello".to_string(), "world".to_string()];
+        app.doc.highlighted = vec![
             vec![(Style::default(), "hello".to_string())],
             vec![(Style::default(), "world".to_string())],
         ];
@@ -215,9 +215,9 @@ fn draw_inline_fallback_word_wrap() {
     let (mut app, _dir) = render_app();
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["hello world".to_string()];
-        app.highlighted = vec![vec![(Style::default(), "hello world".to_string())]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["hello world".to_string()];
+        app.doc.highlighted = vec![vec![(Style::default(), "hello world".to_string())]];
         app.word_wrap = true;
     });
     let lines: Vec<String> = buffer
@@ -237,9 +237,9 @@ fn line_number_gutter_shown_by_default() {
     let (mut app, _dir) = render_app();
     let buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["hello".to_string()];
-        app.highlighted = vec![vec![(Style::default(), "hello".to_string())]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["hello".to_string()];
+        app.doc.highlighted = vec![vec![(Style::default(), "hello".to_string())]];
     });
     // Second row (first content line) should begin with the gutter "1".
     let row: String = buffer.content().chunks(80).nth(1).unwrap()[..6]
@@ -258,9 +258,9 @@ fn line_number_gutter_hidden_when_disabled() {
     let buffer = render_content(&mut app, |app| {
         app.config.content.line_numbers = false;
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["hello".to_string()];
-        app.highlighted = vec![vec![(Style::default(), "hello".to_string())]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["hello".to_string()];
+        app.doc.highlighted = vec![vec![(Style::default(), "hello".to_string())]];
     });
     // With the gutter off, content starts flush at the inner edge: "hello".
     // Note: the fold gutter is always showing (width 2), so content starts at index 3.
@@ -279,14 +279,14 @@ fn draw_diff_mode_renders_without_panicking() {
     let (mut app, _dir) = render_app();
     let _buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.is_diff = true;
-        app.content = vec![
+        app.doc.virtual_file = None;
+        app.doc.is_diff = true;
+        app.doc.content = vec![
             "@@ -1 +1 @@".to_string(),
             "-old line".to_string(),
             "+new line".to_string(),
         ];
-        app.highlighted = vec![
+        app.doc.highlighted = vec![
             vec![(
                 Style::default().fg(Color::Yellow),
                 "@@ -1 +1 @@".to_string(),
@@ -307,7 +307,7 @@ fn draw_plugin_content_passes_through() {
     let _buffer = render_content(&mut app, |app| {
         let plugin_path = PathBuf::from("plugin.md");
         app.current_file = Some(plugin_path.clone());
-        app.virtual_file = None;
+        app.doc.virtual_file = None;
         app.rendered_content.insert(
             plugin_path,
             vec![
@@ -330,7 +330,7 @@ fn draw_virtual_file_mode() {
     let _buffer = render_content(&mut app, |app| {
         let path = _dir.path().join("f.txt");
         let vf = crate::virtual_file::VirtualFile::open(&path);
-        app.virtual_file = vf;
+        app.doc.virtual_file = vf;
         app.current_file = Some(path);
     });
     let all: String = _buffer.content().iter().map(|c| c.symbol()).collect();
@@ -342,9 +342,9 @@ fn draw_with_selection_highlights_bg() {
     let (mut app, _dir) = render_app();
     let _buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = vec!["select me".to_string()];
-        app.highlighted = vec![vec![(Style::default(), "select me".to_string())]];
+        app.doc.virtual_file = None;
+        app.doc.content = vec!["select me".to_string()];
+        app.doc.highlighted = vec![vec![(Style::default(), "select me".to_string())]];
         app.selection = Some(crate::selection::TextSelection {
             anchor: (0, 0),
             active: (0, 6),
@@ -364,9 +364,9 @@ fn draw_scrollbar_visible_when_recently_scrolled() {
     app.content_scrolled_at = std::time::Instant::now();
     let _buffer = render_content(&mut app, |app| {
         app.current_file = None;
-        app.virtual_file = None;
-        app.content = (0..100).map(|i| format!("line {i}")).collect();
-        app.highlighted = (0..100)
+        app.doc.virtual_file = None;
+        app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
+        app.doc.highlighted = (0..100)
             .map(|i| vec![(Style::default(), format!("line {i}"))])
             .collect();
         app.content_scroll = 30;

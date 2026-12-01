@@ -116,7 +116,7 @@ fn line_prefix_width_zero_for_plugin_content() {
 fn set_content_scroll_clamps_to_max() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     // Simulate a content area 10 rows tall with 20 lines of content.
     app.geo.content_area = Rect {
         x: 0,
@@ -124,7 +124,7 @@ fn set_content_scroll_clamps_to_max() {
         width: 80,
         height: 10,
     };
-    app.content = (0..20).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..20).map(|i| format!("line {i}")).collect();
     assert_eq!(app.content_scroll_max(), 20usize.saturating_sub(10)); // 10
 
     app.set_content_scroll(usize::MAX);
@@ -149,7 +149,7 @@ fn set_content_scroll_zero_always_works() {
         width: 80,
         height: 10,
     };
-    app.content = (0..5).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..5).map(|i| format!("line {i}")).collect();
     app.content_scroll = 3;
     app.set_content_scroll(0);
     assert_eq!(app.content_scroll, 0);
@@ -160,21 +160,21 @@ fn set_content_scroll_zero_always_works() {
 fn clamp_content_scroll_reduces_when_content_shrinks() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None; // clear auto-loaded vf from temp_root doc.md
+    app.doc.virtual_file = None; // clear auto-loaded vf from temp_root doc.md
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 5,
     };
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.content_scroll = 90;
     // max = 100 - 5 = 95; 90 <= 95, so no change.
     app.clamp_content_scroll();
     assert_eq!(app.content_scroll, 90);
 
     // Content shrinks to 10 lines → max = 10 - 5 = 5.
-    app.content = (0..10).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..10).map(|i| format!("line {i}")).collect();
     app.clamp_content_scroll();
     assert_eq!(app.content_scroll, 5);
 
@@ -185,17 +185,17 @@ fn clamp_content_scroll_reduces_when_content_shrinks() {
 fn clamp_content_scroll_does_not_increase_when_content_grows() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None; // clear auto-loaded vf from temp_root doc.md
+    app.doc.virtual_file = None; // clear auto-loaded vf from temp_root doc.md
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 5,
     };
-    app.content = (0..10).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..10).map(|i| format!("line {i}")).collect();
     app.content_scroll = 4;
     // Content grows → max increases, clamp leaves scroll at 4.
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.clamp_content_scroll();
     assert_eq!(app.content_scroll, 4);
     fs::remove_dir_all(&root).ok();
@@ -244,7 +244,7 @@ fn page_rows_at_least_one() {
 fn has_text_cursor_true_for_normal_text() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     app.current_file = None;
     assert!(app.has_text_cursor());
     fs::remove_dir_all(&root).ok();
@@ -254,7 +254,7 @@ fn has_text_cursor_true_for_normal_text() {
 fn has_text_cursor_false_for_diff() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     assert!(!app.has_text_cursor());
     fs::remove_dir_all(&root).ok();
 }
@@ -263,7 +263,7 @@ fn has_text_cursor_false_for_diff() {
 fn has_text_cursor_false_for_plugin_content() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     let path = root.join("doc.md");
     seed_plugin(&mut app, path, &["plugin content"]);
     assert!(!app.has_text_cursor());
@@ -276,7 +276,7 @@ fn has_text_cursor_false_for_plugin_content() {
 fn can_mouse_select_true_for_normal_text() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     assert!(app.can_mouse_select());
     fs::remove_dir_all(&root).ok();
 }
@@ -285,7 +285,7 @@ fn can_mouse_select_true_for_normal_text() {
 fn can_mouse_select_false_for_diff() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     assert!(!app.can_mouse_select());
     fs::remove_dir_all(&root).ok();
 }
@@ -294,7 +294,7 @@ fn can_mouse_select_false_for_diff() {
 fn can_mouse_select_true_for_plugin_content() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.is_diff = false;
+    app.doc.is_diff = false;
     let path = root.join("doc.md");
     seed_plugin(&mut app, path, &["plugin content"]);
     assert!(app.can_mouse_select());
@@ -307,7 +307,7 @@ fn can_mouse_select_true_for_plugin_content() {
 fn set_active_line_from_physical_maps_through_fold_display_map() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.content = (0..20).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..20).map(|i| format!("line {i}")).collect();
     // Display line 1 shows physical line 6 (physical lines 1..=5 are folded away).
     app.fold_display_map = vec![0, 6, 7, 8, 9, 10];
     app.set_active_line_from_physical(6);
@@ -322,7 +322,7 @@ fn set_active_line_from_physical_maps_through_fold_display_map() {
 fn set_active_line_from_physical_clamps_to_display_line_count() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.content = (0..20).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..20).map(|i| format!("line {i}")).collect();
     app.fold_display_map = vec![0, 1, 2];
     // Physical line 19 is past the end of the fold display map.
     app.set_active_line_from_physical(19);
@@ -342,7 +342,7 @@ fn scroll_line_into_view_already_visible_noop() {
         width: 80,
         height: 10,
     };
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.content_scroll = 10;
     app.scroll_line_into_view(12); // line 12 is within [10, 20)
     assert_eq!(app.content_scroll, 10);
@@ -353,14 +353,14 @@ fn scroll_line_into_view_already_visible_noop() {
 fn scroll_line_into_view_above_viewport() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 10,
     };
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.content_scroll = 20;
     app.scroll_line_into_view(5); // line 5 is above scroll
     assert_eq!(app.content_scroll, 5);
@@ -371,14 +371,14 @@ fn scroll_line_into_view_above_viewport() {
 fn scroll_line_into_view_below_viewport() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 10,
     };
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.content_scroll = 5;
     // viewport covers lines 5..15, line 30 is below
     app.scroll_line_into_view(30);
@@ -391,14 +391,14 @@ fn scroll_line_into_view_below_viewport() {
 fn scroll_line_into_view_last_row() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 10,
     };
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     app.content_scroll = 0;
     // line 49 is the last, viewport is 10 tall → scroll to 40
     app.scroll_line_into_view(49);
@@ -410,14 +410,14 @@ fn scroll_line_into_view_last_row() {
 fn scroll_line_into_view_clamps_to_max() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
         width: 80,
         height: 10,
     };
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
     // scroll_line_into_view of line 49 with height 10 should not exceed max
     // max = 50 - 10 = 40
     app.scroll_line_into_view(49);
@@ -429,9 +429,9 @@ fn scroll_line_into_view_clamps_to_max() {
 fn scroll_blame_into_view_nudges_scroll_when_active_line_outside_viewport() {
     let root = temp_root();
     let mut app = app_for(&root);
-    // Don't open_file — set content directly so line_count() reads app.content.
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
-    app.virtual_file = None;
+    // Don't open_file — set content directly so line_count() reads app.doc.content.
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -461,9 +461,9 @@ fn scroll_blame_into_view_nudges_scroll_when_active_line_outside_viewport() {
 fn scroll_blame_into_view_does_not_nudge_when_already_in_view() {
     let root = temp_root();
     let mut app = app_for(&root);
-    // Don't open_file — set content directly so line_count() reads app.content.
-    app.content = (0..50).map(|i| format!("line {i}")).collect();
-    app.virtual_file = None;
+    // Don't open_file — set content directly so line_count() reads app.doc.content.
+    app.doc.content = (0..50).map(|i| format!("line {i}")).collect();
+    app.doc.virtual_file = None;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -481,8 +481,8 @@ fn scroll_blame_into_view_does_not_nudge_when_already_in_view() {
 fn wrapped_content_uses_visual_rows_for_scroll_bounds() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
-    app.content = vec!["x".repeat(100), "tail".into()];
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["x".repeat(100), "tail".into()];
     app.word_wrap = true;
     app.config.content.line_numbers = false;
     app.geo.content_area = Rect::new(0, 0, 20, 4);
@@ -496,8 +496,8 @@ fn wrapped_content_uses_visual_rows_for_scroll_bounds() {
 fn wrapped_scroll_into_view_accounts_for_rows_before_cursor() {
     let root = temp_root();
     let mut app = app_for(&root);
-    app.virtual_file = None;
-    app.content = vec!["x".repeat(100), "tail".into()];
+    app.doc.virtual_file = None;
+    app.doc.content = vec!["x".repeat(100), "tail".into()];
     app.word_wrap = true;
     app.config.content.line_numbers = false;
     app.geo.content_area = Rect::new(0, 0, 20, 4);
@@ -514,8 +514,8 @@ fn selection_text_csv_table_content() {
     let path = root.join("items.csv");
     fs::write(&path, "colA,colB\n1,2\n").unwrap();
     app.open_file(&path);
-    assert!(app.is_csv);
-    assert!(app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(app.doc.show_csv_table);
 
     // Line 1 is the header row "│ colA │ colB │"
     app.selection = Some(TextSelection {
@@ -566,9 +566,9 @@ fn image_overlay_suppressed_while_about_is_open() {
 
 fn wrapped_app(root: &std::path::Path) -> App {
     let mut app = app_for(root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.word_wrap = true;
-    app.content = (0..30)
+    app.doc.content = (0..30)
         .map(|i| {
             format!(
                 "line {i}: the quick brown fox jumps over the lazy dog and keeps running far away"

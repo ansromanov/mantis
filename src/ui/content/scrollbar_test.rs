@@ -29,7 +29,7 @@ fn scrollbar_hidden_when_disabled() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = false;
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.content_scrolled_at = Instant::now();
     let buffer = render(&app, 10, 10);
     assert!(!has_thumb(&buffer), "scrollbar must not draw when disabled");
@@ -40,7 +40,7 @@ fn scrollbar_hidden_when_content_fits() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = true;
-    app.content = vec!["only line".to_string()];
+    app.doc.content = vec!["only line".to_string()];
     app.content_scrolled_at = Instant::now();
     let buffer = render(&app, 10, 10);
     assert!(
@@ -54,7 +54,7 @@ fn scrollbar_hidden_after_fade_window_elapses() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = true;
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.content_scrolled_at = Instant::now() - (SCROLLBAR_FADE + Duration::from_millis(500));
     let buffer = render(&app, 10, 10);
     assert!(
@@ -68,7 +68,7 @@ fn scrollbar_visible_when_recently_scrolled_and_overflowing() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = true;
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.content_scrolled_at = Instant::now();
     let buffer = render(&app, 10, 10);
     assert!(
@@ -82,7 +82,7 @@ fn scrollbar_thumb_moves_toward_bottom_as_scroll_increases() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = true;
-    app.content = (0..1000).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..1000).map(|i| format!("line {i}")).collect();
     app.content_scrolled_at = Instant::now();
 
     app.content_scroll = 0;
@@ -108,7 +108,7 @@ fn scrollbar_never_draws_over_the_text_columns() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = app_for(dir.path());
     app.config.content.scrollbar = true;
-    app.content = (0..100).map(|i| format!("line {i}")).collect();
+    app.doc.content = (0..100).map(|i| format!("line {i}")).collect();
     app.content_scrolled_at = Instant::now();
     let buffer = render(&app, 10, 10);
     // Text occupies columns 1..=10 of a 12-wide buffer; column 11 is the border.

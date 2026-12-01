@@ -63,8 +63,8 @@ fn palette_with_query(query: &str) -> CommandPalette {
 fn dispatch_json_query_opens_query_bar() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_json = true;
-    app.json_pretty_lines = vec![vec![]];
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![vec![]];
     app.overlays.command_palette = Some(palette_with_query("Open JSON query bar"));
     assert!(app.dispatch_command());
     assert_eq!(app.json_query.as_deref(), Some(""));
@@ -152,7 +152,7 @@ fn dispatch_blame_line(app: &mut App) {
 fn editor_blame_line_action_toggles_show_line_blame() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.open_file(&root.join("a.txt"));
     app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
@@ -175,7 +175,7 @@ fn editor_blame_line_action_toggles_show_line_blame() {
 fn editor_blame_line_action_noop_when_is_diff() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.is_diff = true;
+    app.doc.is_diff = true;
     dispatch_blame_line(&mut app);
     assert!(!app.show_line_blame);
     fs::remove_dir_all(&root).ok();
@@ -656,7 +656,7 @@ fn toggle_word_wrap_via_command_persists_to_config() {
     assert!(app.word_wrap, "app field should toggle");
     assert!(
         app.config.content.word_wrap,
-        "config.content.word_wrap should persist the toggle"
+        "config.doc.content.word_wrap should persist the toggle"
     );
     fs::remove_dir_all(&root).ok();
 }
@@ -674,7 +674,7 @@ fn toggle_line_numbers_via_command_persists_to_config() {
     );
     assert_eq!(
         app.config.content.line_numbers, !initial,
-        "config.content.line_numbers should persist the toggle"
+        "config.doc.content.line_numbers should persist the toggle"
     );
     fs::remove_dir_all(&root).ok();
 }
@@ -878,8 +878,8 @@ fn test_command_applicability_predicates() {
     // Fixture 1: No file open, outside git repo.
     app.current_file = None;
     app.git.info = None;
-    app.is_json = false;
-    app.is_diff = false;
+    app.doc.is_json = false;
+    app.doc.is_diff = false;
     app.fold_regions = Vec::new();
     app.rendered_active = false;
     app.git.mode = false;
@@ -947,7 +947,7 @@ fn test_command_applicability_predicates() {
         staged: 0,
         untracked: 0,
     });
-    app.is_json = true;
+    app.doc.is_json = true;
     app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 5 }];
     // A `.json` file that fails to parse leaves `is_json` true but
     // `json_pretty_lines` empty (see loader.rs) - must not be reported
@@ -957,20 +957,20 @@ fn test_command_applicability_predicates() {
         app.check_applicability("toggle_pretty_json"),
         Err("JSON file failed to parse")
     );
-    app.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
+    app.doc.json_pretty_lines = vec![vec![(ratatui::style::Style::default(), "{}".to_string())]];
     assert_eq!(app.check_applicability("toggle_pretty_json"), Ok(()));
     assert_eq!(app.check_applicability("blame_line"), Ok(()));
     assert_eq!(app.check_applicability("fold_toggle"), Ok(()));
 
     // Fixture 4: In a diff view.
-    app.is_diff = true;
+    app.doc.is_diff = true;
     // blame is not available in a diff
     assert_eq!(
         app.check_applicability("blame_line"),
         Err("not available in a diff")
     );
     assert_eq!(app.check_applicability("toggle_diff_staged"), Ok(()));
-    app.is_diff = false;
+    app.doc.is_diff = false;
 
     // Fixture 5: plugin-rendered content has no text cursor, so blame must
     // be reported inapplicable even though a file is open in a git repo.
@@ -989,7 +989,7 @@ fn test_dispatch_inapplicable_command_sets_status_message() {
 
     // Set up state where toggle_pretty_json is inapplicable (no JSON file)
     app.current_file = Some(std::path::PathBuf::from("test.txt"));
-    app.is_json = false;
+    app.doc.is_json = false;
     app.status_message = None;
 
     // Open palette and select toggle_pretty_json
@@ -1027,7 +1027,7 @@ fn test_dispatch_inapplicable_command_sets_status_message() {
         .text
         .contains("Toggle JSON pretty-print: requires JSON file"));
     // 3. Changes nothing else (e.g. show_pretty_json is not toggled)
-    assert!(!app.show_pretty_json);
+    assert!(!app.doc.show_pretty_json);
 }
 
 // -- tree_width_grow / tree_width_shrink via command palette (issue #665) ----
@@ -1124,20 +1124,20 @@ fn toggle_pretty_json_via_command_preserves_content_scroll() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("a.txt"));
-    app.is_json = true;
-    app.json_pretty_lines = vec![
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![
         vec![(ratatui::style::Style::default(), "{".to_string())],
         vec![(ratatui::style::Style::default(), "  \"a\": 1,".to_string())],
         vec![(ratatui::style::Style::default(), "  \"b\": 2".to_string())],
         vec![(ratatui::style::Style::default(), "}".to_string())],
     ];
-    app.json_pretty_text = vec![
+    app.doc.json_pretty_text = vec![
         "{".to_string(),
         "  \"a\": 1,".to_string(),
         "  \"b\": 2".to_string(),
         "}".to_string(),
     ];
-    app.show_pretty_json = false;
+    app.doc.show_pretty_json = false;
     app.geo.content_area = ratatui::layout::Rect {
         x: 0,
         y: 0,
@@ -1147,7 +1147,7 @@ fn toggle_pretty_json_via_command_preserves_content_scroll() {
     app.content_scroll = 2;
     app.overlays.command_palette = Some(palette_with_query("Toggle JSON pretty"));
     app.dispatch_command();
-    assert!(app.show_pretty_json);
+    assert!(app.doc.show_pretty_json);
     assert_eq!(
         app.content_scroll, 2,
         "toggle_pretty_json must preserve content_scroll"
@@ -1200,7 +1200,7 @@ fn outline_opens_with_cursor_symbol_selected_and_enter_jumps_to_declaration() {
     .unwrap();
     let mut app = app_for(&root);
     app.current_file = Some(path.clone());
-    app.content = fs::read_to_string(&path)
+    app.doc.content = fs::read_to_string(&path)
         .unwrap()
         .lines()
         .map(str::to_owned)
@@ -1335,11 +1335,11 @@ fn dispatch_repo_commit_log_noop_without_git_info() {
 fn fold_toggle_expands_jsonl_row() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.virtual_file = None;
+    app.doc.virtual_file = None;
     app.current_file = Some(root.join("events.jsonl"));
-    app.is_jsonl = true;
-    app.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
-    app.content = vec!["{ nested={ok=true} }".into()];
+    app.doc.is_jsonl = true;
+    app.doc.jsonl_source = vec![r#"{"nested":{"ok":true}}"#.into()];
+    app.doc.content = vec!["{ nested={ok=true} }".into()];
     app.active_line = 0;
     let before = app.line_count();
     app.focus = crate::app::Focus::Content;
@@ -1386,18 +1386,18 @@ fn dispatch_toggle_table_view_toggles_show_csv_table() {
     let f = root.join("test.csv");
     std::fs::write(&f, "a,b\n1,2\n").unwrap();
     app.open_file(&f);
-    assert!(app.is_csv);
-    assert!(app.show_csv_table);
+    assert!(app.doc.is_csv);
+    assert!(app.doc.show_csv_table);
 
     // Dispatch "Toggle CSV/TSV table view"
     app.overlays.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
     app.dispatch_command();
-    assert!(!app.show_csv_table);
+    assert!(!app.doc.show_csv_table);
 
     // Dispatch again
     app.overlays.command_palette = Some(palette_with_query("Toggle CSV/TSV table view"));
     app.dispatch_command();
-    assert!(app.show_csv_table);
+    assert!(app.doc.show_csv_table);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1415,6 +1415,6 @@ fn toggle_secret_reveal_switches_display_content() {
     }
     app.overlays.command_palette = Some(p);
     app.dispatch_command();
-    assert_eq!(app.content[0], "API_TOKEN=super-secret");
+    assert_eq!(app.doc.content[0], "API_TOKEN=super-secret");
     fs::remove_dir_all(&root).ok();
 }

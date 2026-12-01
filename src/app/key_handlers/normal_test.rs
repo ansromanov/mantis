@@ -232,7 +232,7 @@ fn content_gg_in_diff_mode_scrolls_to_top() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.content_scroll = 5;
     app.handle_key(key(KeyCode::Char('g')));
     app.handle_key(key(KeyCode::Char('g')));
@@ -246,7 +246,7 @@ fn content_G_in_diff_mode_scrolls_to_bottom() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.content_scroll = 0;
     app.handle_key(key(KeyCode::Char('G')));
     assert_eq!(app.content_scroll, app.content_scroll_max());
@@ -274,7 +274,7 @@ fn blame_line_key_noop_in_diff_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.handle_key(key(KeyCode::Char('B')));
     assert!(!app.show_line_blame);
     fs::remove_dir_all(&root).ok();
@@ -586,7 +586,7 @@ fn toggle_pretty_json_noop_on_non_json() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    assert!(!app.is_json);
+    assert!(!app.doc.is_json);
     // toggle_pretty_json ships unbound (palette-only); bind a key for the test.
     app.keys.toggle_pretty_json = crate::config::bind(&["J"]);
     app.handle_key(key(KeyCode::Char('J')));
@@ -594,7 +594,7 @@ fn toggle_pretty_json_noop_on_non_json() {
         app.status_message.as_ref().map(|sm| sm.text.as_str()),
         Some("pretty JSON: not a JSON file")
     );
-    assert!(!app.show_pretty_json);
+    assert!(!app.doc.show_pretty_json);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -603,7 +603,7 @@ fn toggle_blame_noop_in_diff() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.handle_key(ctrl('b'));
     assert_eq!(
         app.status_message.as_ref().map(|sm| sm.text.as_str()),
@@ -644,7 +644,7 @@ fn toggle_blame_status_clears_on_valid_keypress() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.handle_key(ctrl('b'));
     assert!(app.status_message.is_some());
     app.handle_key(key(KeyCode::Char('j')));
@@ -659,7 +659,7 @@ fn toggle_diff_side_by_side_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.diff_side_by_side = false;
     // toggle_diff_side_by_side ships unbound (palette-only); bind a key.
     app.keys.toggle_diff_side_by_side = crate::config::bind(&["D"]);
@@ -682,7 +682,7 @@ fn toggle_diff_side_by_side_preserves_content_scroll() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -707,7 +707,7 @@ fn toggle_diff_staged_persists_to_config() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.config.git.diff.mode = DiffMode::All;
     // toggle_diff_staged defaults to "s".
     app.handle_key(key(KeyCode::Char('s')));
@@ -764,20 +764,20 @@ fn toggle_pretty_json_off_clamps_scroll_when_content_shrinks() {
     let mut app = app_for(&root);
     app.open_file(&root.join("tiny.txt"));
     app.focus = Focus::Content;
-    app.is_json = true;
-    app.json_pretty_lines = vec![
+    app.doc.is_json = true;
+    app.doc.json_pretty_lines = vec![
         vec![(ratatui::style::Style::default(), "{".to_string())],
         vec![(ratatui::style::Style::default(), "  \"a\": 1,".to_string())],
         vec![(ratatui::style::Style::default(), "  \"b\": 2".to_string())],
         vec![(ratatui::style::Style::default(), "}".to_string())],
     ];
-    app.json_pretty_text = vec![
+    app.doc.json_pretty_text = vec![
         "{".to_string(),
         "  \"a\": 1,".to_string(),
         "  \"b\": 2".to_string(),
         "}".to_string(),
     ];
-    app.show_pretty_json = true;
+    app.doc.show_pretty_json = true;
     app.geo.content_area = Rect {
         x: 0,
         y: 0,
@@ -788,7 +788,7 @@ fn toggle_pretty_json_off_clamps_scroll_when_content_shrinks() {
     app.content_scroll = 2;
     app.keys.toggle_pretty_json = crate::config::bind(&["J"]);
     app.handle_key(key(KeyCode::Char('J')));
-    assert!(!app.show_pretty_json);
+    assert!(!app.doc.show_pretty_json);
     assert_eq!(
         app.content_scroll,
         app.content_scroll_max(),
@@ -815,7 +815,7 @@ fn toggle_wrap_persists_to_config() {
     assert!(app.word_wrap, "app field should toggle");
     assert!(
         app.config.content.word_wrap,
-        "config.content.word_wrap should persist the toggle"
+        "config.doc.content.word_wrap should persist the toggle"
     );
     app.handle_key(key(KeyCode::Char('z')));
     assert!(!app.word_wrap);
@@ -838,7 +838,7 @@ fn toggle_line_numbers_persists_to_config() {
     );
     assert_eq!(
         app.config.content.line_numbers, !initial,
-        "config.content.line_numbers should persist the toggle"
+        "config.doc.content.line_numbers should persist the toggle"
     );
     fs::remove_dir_all(&root).ok();
 }
@@ -1270,7 +1270,7 @@ fn content_page_down_in_diff_only_scrolls() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.content_scroll = 5;
     app.active_line = 42;
     let scroll_before = app.content_scroll;
@@ -1291,7 +1291,7 @@ fn content_page_up_in_diff_only_scrolls() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
-    app.is_diff = true;
+    app.doc.is_diff = true;
     app.content_scroll = 50;
     app.active_line = 42;
     let scroll_before = app.content_scroll;
@@ -1674,7 +1674,7 @@ fn esc_closes_file_at_revision_and_its_commit_diff() {
 
     // Simulate being in a file-at-revision snapshot.
     app.viewing_revision = Some("abc1234".into());
-    app.is_diff = false;
+    app.doc.is_diff = false;
     app.blame_before_commit = true;
     app.file_at_revision = Some(FileAtRevision {
         short: "abc1234".into(),
@@ -1696,7 +1696,7 @@ fn esc_closes_file_at_revision_and_its_commit_diff() {
         app.file_at_revision.is_none(),
         "Esc must clear file_at_revision"
     );
-    assert!(!app.is_diff, "Esc must close the transient commit diff");
+    assert!(!app.doc.is_diff, "Esc must close the transient commit diff");
     assert!(app.viewing_revision.is_none());
     assert!(
         app.show_blame,
@@ -1731,7 +1731,10 @@ fn toggle_file_revision_key_restores_diff_from_snapshot() {
     app.handle_key(ctrl('u'));
 
     assert!(app.file_at_revision.is_none());
-    assert!(app.is_diff, "Ctrl-U must restore diff mode from a snapshot");
+    assert!(
+        app.doc.is_diff,
+        "Ctrl-U must restore diff mode from a snapshot"
+    );
     assert_eq!(
         app.viewing_revision_hash.as_deref(),
         Some("abc1234def5678"),
@@ -1762,7 +1765,7 @@ fn log_follow_mode_toggles_and_navigation() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.is_log = true;
+    app.doc.is_log = true;
     app.follow_mode = false;
     app.follow_pinned = false;
 
@@ -1825,15 +1828,15 @@ fn toggle_table_view_key_toggles_show_csv_table() {
 
     // Bind custom key for toggle_table_view
     app.keys.toggle_table_view = crate::config::bind(&["T"]);
-    assert!(app.show_csv_table);
+    assert!(app.doc.show_csv_table);
 
     // Press T
     app.handle_key(key(KeyCode::Char('T')));
-    assert!(!app.show_csv_table);
+    assert!(!app.doc.show_csv_table);
 
     // Press T again
     app.handle_key(key(KeyCode::Char('T')));
-    assert!(app.show_csv_table);
+    assert!(app.doc.show_csv_table);
 
     // On non-CSV file
     let non_csv = root.join("plain.txt");

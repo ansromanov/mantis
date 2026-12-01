@@ -66,10 +66,10 @@ impl App {
         self.folded.clear();
         self.fold_display_map.clear();
         self.geo.fold_gutter_rows.clear();
-        self.yaml_error = None;
-        self.yaml_anchor_count = 0;
-        self.yaml_alias_count = 0;
-        self.k8s_summary = None;
+        self.doc.yaml_error = None;
+        self.doc.yaml_anchor_count = 0;
+        self.doc.yaml_alias_count = 0;
+        self.doc.k8s_summary = None;
     }
 }
 

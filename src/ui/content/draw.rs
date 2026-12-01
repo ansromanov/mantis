@@ -44,7 +44,7 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
         Style::default().fg(app.theme.dim)
     };
 
-    let mut title = if let Some(t) = &app.content_title {
+    let mut title = if let Some(t) = &app.doc.content_title {
         crate::ansi::sanitize_terminal_text(t)
     } else {
         app.current_file
@@ -78,9 +78,9 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
 
     // Side-by-side diff layout takes over the whole content pane when toggled
     // on and the pane is wide enough; otherwise we fall through to unified.
-    if app.is_diff
+    if app.doc.is_diff
         && app.diff_side_by_side
-        && !app.diff_rows.is_empty()
+        && !app.doc.diff_rows.is_empty()
         && inner.width >= crate::diff::MIN_SIDE_BY_SIDE_WIDTH
     {
         draw_side_by_side_diff(f, app, area, block);
@@ -91,12 +91,12 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
     // bitmap itself is written straight to the terminal by
     // `graphics::render_overlay` after ratatui paints this frame; here we just
     // paint the border, blank the region it will occupy, and caption it.
-    if app.content_image.is_some() && !app.is_diff {
+    if app.doc.content_image.is_some() && !app.doc.is_diff {
         draw_image_preview(f, app, area, block);
         return;
     }
 
-    if app.is_diff && inner.height >= 4 {
+    if app.doc.is_diff && inner.height >= 4 {
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([Constraint::Length(1), Constraint::Min(0)])
@@ -104,7 +104,7 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
         app.geo.diff_header_area = chunks[0];
         super::diff_header::draw_diff_info_bar(f, app, chunks[0]);
         inner = chunks[1];
-    } else if !app.is_diff {
+    } else if !app.doc.is_diff {
         app.geo.diff_header_area = Rect::default();
     }
 
@@ -177,9 +177,10 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
     let show_ln = app.config.content.line_numbers;
 
     // ln_width, ln_lines, content_lines, fold_gutter_rows
-    let (ln_width, mut ln_lines, mut content_lines, mut new_fold_gutter_rows) = if app.is_diff {
+    let (ln_width, mut ln_lines, mut content_lines, mut new_fold_gutter_rows) = if app.doc.is_diff {
         // Diff view: iterate all highlighted lines (diffs are never large).
         let lines = app
+            .doc
             .highlighted
             .iter()
             .enumerate()
@@ -197,10 +198,10 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
             })
             .collect();
         (0, vec![], lines, vec![])
-    } else if app.is_json && app.show_pretty_json && !app.json_pretty_lines.is_empty() {
+    } else if app.doc.is_json && app.doc.show_pretty_json && !app.doc.json_pretty_lines.is_empty() {
         render_preformatted_lines(
             app,
-            &app.json_pretty_lines,
+            &app.doc.json_pretty_lines,
             render_scroll,
             visible_end,
             show_ln,
@@ -208,10 +209,10 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
             sel,
             sel_bg,
         )
-    } else if app.is_csv && app.show_csv_table && !app.csv_table_lines.is_empty() {
+    } else if app.doc.is_csv && app.doc.show_csv_table && !app.doc.csv_table_lines.is_empty() {
         render_preformatted_lines(
             app,
-            &app.csv_table_lines,
+            &app.doc.csv_table_lines,
             render_scroll,
             visible_end,
             show_ln,
@@ -270,7 +271,7 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
             })
             .collect();
         (0, vec![], lines, vec![])
-    } else if let Some(vf) = app.virtual_file.as_ref() {
+    } else if let Some(vf) = app.doc.virtual_file.as_ref() {
         render_virtual_file(
             app,
             vf,
@@ -493,9 +494,10 @@ fn draw_image_preview(f: &mut Frame, app: &mut App, area: Rect, block: Block) {
         return;
     }
 
-    // Reserve the last rows for the caption (`app.content` holds the
+    // Reserve the last rows for the caption (`app.doc.content` holds the
     // `[image file — PNG, WxH, size]` placeholder built by the loader).
     let caption: Vec<Line> = app
+        .doc
         .content
         .iter()
         .filter(|l| !l.is_empty())

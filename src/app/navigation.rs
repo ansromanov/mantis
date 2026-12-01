@@ -213,7 +213,7 @@ impl App {
                 self.viewing_revision = None;
             }
             if let Some(path) = self.current_file.clone() {
-                if self.is_diff || was_snapshot {
+                if self.doc.is_diff || was_snapshot {
                     self.open_file(&path);
                 }
             }
