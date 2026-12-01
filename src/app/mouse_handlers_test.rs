@@ -1939,33 +1939,27 @@ fn clicking_diff_header_area_cycles_mode_and_toggles_side_by_side() {
     fs::remove_dir_all(&root).ok();
 }
 
+/// Draws the full UI so the status bar records its clickable segments, and
+/// returns the screen position of `segment`.
+fn statusbar_hit(app: &mut App, segment: crate::ui::statusbar::StatusSegment) -> (u16, u16) {
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 24)).unwrap();
+    terminal.draw(|f| crate::ui::draw(f, app)).unwrap();
+    app.statusbar_segments
+        .iter()
+        .find(|(s, ..)| *s == segment)
+        .map(|(_, start, _, row)| (*start + 1, *row))
+        .unwrap_or_else(|| panic!("{segment:?} is not on the status bar"))
+}
+
 #[test]
 fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
+    use crate::ui::statusbar::StatusSegment;
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.geo.statusbar_area = Rect::new(0, 23, 100, 1);
-    app.git_info = Some(crate::git::GitRepoInfo {
-        head: crate::git::GitHead::Branch("main".into()),
-        ahead: 0,
-        behind: 0,
-        total_changed: 1,
-        staged: 0,
-        untracked: 0,
-    });
     app.git_mode = true;
 
-    let mut git_mode_col = None;
-    for col in 0..100 {
-        if let Some(text) = crate::ui::statusbar::segment_at(&app, app.geo.statusbar_area, col, 23)
-        {
-            if text.contains("git mode") {
-                git_mode_col = Some(col);
-                break;
-            }
-        }
-    }
-    let col = git_mode_col.expect("git mode badge should be rendered in statusbar");
-    app.handle_mouse(left_down_at(col, 23));
+    let (col, row) = statusbar_hit(&mut app, StatusSegment::GitModeBadge);
+    app.handle_mouse(left_down_at(col, row));
     assert!(!app.git_mode);
 
     app.is_diff = true;
@@ -1973,27 +1967,61 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
     app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;
 
-    let mut diff_mode_col = None;
-    let mut sxs_col = None;
-    for col in 0..100 {
-        if let Some(text) = crate::ui::statusbar::segment_at(&app, app.geo.statusbar_area, col, 23)
-        {
-            if text.contains("diff:") {
-                diff_mode_col = Some(col);
-            }
-            if text.contains("unified") || text.contains("sxs") {
-                sxs_col = Some(col);
-            }
-        }
-    }
-    let diff_col = diff_mode_col.expect("diff mode badge should be rendered");
-    app.handle_mouse(left_down_at(diff_col, 23));
+    let (col, row) = statusbar_hit(&mut app, StatusSegment::DiffModeBadge);
+    app.handle_mouse(left_down_at(col, row));
     assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 
-    let s_col = sxs_col.expect("unified/sxs badge should be rendered");
-    app.handle_mouse(left_down_at(s_col, 23));
+    let (col, row) = statusbar_hit(&mut app, StatusSegment::DiffLayoutBadge);
+    app.handle_mouse(left_down_at(col, row));
     assert!(app.diff_side_by_side);
 
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_statusbar_badge_click_runs_the_same_action_as_its_key() {
+    use crate::ui::statusbar::StatusSegment;
+    // The badge clicks used to keep their own copy of each action.
+    for segment in [
+        StatusSegment::GitModeBadge,
+        StatusSegment::DiffModeBadge,
+        StatusSegment::DiffLayoutBadge,
+    ] {
+        let action = segment.action_id().expect("every badge maps to an action");
+        assert!(
+            crate::actions::ACTIONS.iter().any(|a| a.id == action),
+            "{segment:?} -> {action} is a registered action"
+        );
+    }
+}
+
+#[test]
+fn clicking_the_scope_and_diagnostics_segments_opens_their_pickers() {
+    use crate::ui::statusbar::StatusSegment;
+    // These segments mapped to actions the click handler never ran.
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    app.geo.statusbar_area = Rect::new(0, 0, 40, 1);
+    app.statusbar_segments = vec![(StatusSegment::Diagnostics, 0, 10, 0)];
+    app.status_message = None;
+    app.handle_mouse(left_down_at(3, 0));
+    // No diagnostics in this file: the picker explains instead of opening.
+    assert!(
+        app.status_message
+            .as_ref()
+            .is_some_and(|sm| sm.text.starts_with("diagnostics:")),
+        "the diagnostics segment runs the diagnostics picker action"
+    );
+
+    app.status_message = None;
+    app.statusbar_segments = vec![(StatusSegment::Scope, 0, 10, 0)];
+    app.handle_mouse(left_down_at(3, 0));
+    assert!(
+        app.status_message
+            .as_ref()
+            .is_some_and(|sm| sm.text.starts_with("symbol outline:")),
+        "the scope segment runs the symbol outline action"
+    );
     fs::remove_dir_all(&root).ok();
 }
 
