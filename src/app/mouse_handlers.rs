@@ -472,8 +472,6 @@ impl App {
         }
     }
 
-    /// Runs the existing action associated with an interactive status-bar
-    /// segment. The segment geometry itself comes from the last rendered line.
     /// Runs the action behind a clicked status-bar segment through the same
     /// `run_action` a key or the palette uses. Only the segment-specific
     /// differences are handled here.
