@@ -383,7 +383,7 @@ impl App {
             ContextActionId::DiffVsHead => {
                 if let Some(path) = self.context_target_path().map(Path::to_path_buf) {
                     self.open_file(&path);
-                    if !self.git_mode {
+                    if !self.git.mode {
                         self.toggle_git_mode();
                     }
                 } else {

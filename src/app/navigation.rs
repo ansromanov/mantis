@@ -32,12 +32,12 @@ impl App {
         // Git mode is a change review surface: deleted tracked files must be
         // visible there even when ghost rows are disabled in the normal tree.
         let deleted = super::deleted_set(
-            &self.git_status_map,
-            self.config.git.show_deleted || self.git_mode,
+            &self.git.status_map,
+            self.config.git.show_deleted || self.git.mode,
         );
 
-        if self.git_mode {
-            if self.git_mode_flat {
+        if self.git.mode {
+            if self.git.flat {
                 self.walk_errors = 0;
                 self.nodes = self.build_git_flat_nodes();
             } else {
@@ -49,7 +49,7 @@ impl App {
                     &deleted,
                 );
                 self.walk_errors = errs;
-                let map = &self.git_status_map;
+                let map = &self.git.status_map;
                 self.nodes = all
                     .into_iter()
                     .filter(|n| n.deleted || map.contains_key(&n.path))
@@ -82,7 +82,7 @@ impl App {
         // When in git mode and no changed files remain (e.g. the working tree
         // went clean or this isn't a git repo), clear the content pane so a
         // stale diff doesn't linger (Issue #307).
-        if self.git_mode && self.nodes.is_empty() {
+        if self.git.mode && self.nodes.is_empty() {
             self.clear_content_state();
         }
         if recenter {
@@ -103,7 +103,8 @@ impl App {
     /// and their full relative path as the name, sorted alphabetically.
     fn build_git_flat_nodes(&self) -> Vec<TreeNode> {
         let mut entries: Vec<(PathBuf, bool)> = self
-            .git_status_map
+            .git
+            .status_map
             .iter()
             .filter(|(path, _)| path.starts_with(&self.root) && !path.is_dir())
             .map(|(path, &status)| {
@@ -135,7 +136,8 @@ impl App {
     /// git mode's tree view.
     pub(super) fn expand_git_dirs(&mut self) {
         let dirs: Vec<PathBuf> = self
-            .git_status_map
+            .git
+            .status_map
             .iter()
             .filter(|(path, _)| {
                 path.is_dir() && path.starts_with(&self.root) && **path != self.root
@@ -163,11 +165,11 @@ impl App {
             .nodes
             .get(self.tree_selected)
             .is_some_and(|n| n.deleted);
-        if self.commit_base.is_some() {
+        if self.git.commit_base.is_some() {
             self.show_commit_diff(path);
         } else if deleted {
             self.show_deleted(path);
-        } else if self.git_mode {
+        } else if self.git.mode {
             self.request_working_tree_diff(path);
         } else {
             self.request_open_file(path);
@@ -180,20 +182,21 @@ impl App {
     /// restores the full tree and re-opens the current file as plain content.
     /// Exiting compare mode also clears `compare_base`.
     pub(super) fn toggle_git_mode(&mut self) {
-        self.git_mode = !self.git_mode;
+        self.git.mode = !self.git.mode;
         self.mark_session_dirty();
-        if self.git_mode {
+        if self.git.mode {
             // Ensure git status is populated even if git_status was disabled.
-            if !self.git_status_enabled {
-                self.git_status_enabled = true;
+            if !self.git.status_enabled {
+                self.git.status_enabled = true;
                 self.request_git_status_refresh();
             }
             self.expand_git_dirs();
             self.rebuild(true);
             self.try_open_selected();
         } else {
-            let leaving_commit = self.commit_base.take().is_some();
-            if (self.compare_base.take().is_some() || leaving_commit) && self.git_status_enabled {
+            let leaving_commit = self.git.commit_base.take().is_some();
+            if (self.git.compare_base.take().is_some() || leaving_commit) && self.git.status_enabled
+            {
                 // `git_status_map` currently holds range-status data (diffed
                 // against the compare revision). Refresh it now so a later
                 // `toggle_git_mode` back on shows real git status instead of
@@ -222,22 +225,22 @@ impl App {
     /// Sets `git_mode`, populates `git_status_map` with the range diff, expands
     /// changed directories, and opens the selected file's diff.
     pub fn enter_compare_mode(&mut self, rev: String) {
-        if self.git_info.is_some() || crate::git::repo_info(&self.root).is_some() {
+        if self.git.info.is_some() || crate::git::repo_info(&self.root).is_some() {
             if let Err(error) = crate::git::verify_revision(&self.root, &rev) {
                 self.set_status(format!("compare: {error}"));
                 return;
             }
         }
-        self.commit_base = None;
-        self.compare_base = Some(rev.clone());
-        self.git_mode = true;
-        self.git_mode_flat = false;
-        if !self.git_status_enabled {
-            self.git_status_enabled = true;
+        self.git.commit_base = None;
+        self.git.compare_base = Some(rev.clone());
+        self.git.mode = true;
+        self.git.flat = false;
+        if !self.git.status_enabled {
+            self.git.status_enabled = true;
         }
         // Avoid displaying the previously selected file's diff while the
         // range status request is in flight.
-        self.git_status_map.clear();
+        self.git.status_map.clear();
         self.rebuild(false);
         self.request_range_status(rev);
         self.expand_git_dirs();
@@ -259,12 +262,12 @@ impl App {
                 return;
             }
         };
-        self.compare_base = None;
-        self.commit_base = Some(rev);
-        self.git_mode = true;
-        self.git_mode_flat = false;
-        self.git_status_enabled = true;
-        self.git_status_map = status_map;
+        self.git.compare_base = None;
+        self.git.commit_base = Some(rev);
+        self.git.mode = true;
+        self.git.flat = false;
+        self.git.status_enabled = true;
+        self.git.status_map = status_map;
         self.expand_git_dirs();
         self.rebuild(false);
         self.try_open_selected();
@@ -273,7 +276,7 @@ impl App {
     }
 
     fn show_commit_diff(&mut self, path: &std::path::Path) {
-        let Some(rev) = self.commit_base.clone() else {
+        let Some(rev) = self.git.commit_base.clone() else {
             return;
         };
         let short = crate::git::short_revision(&self.root, &rev).unwrap_or(rev.clone());
@@ -315,11 +318,11 @@ impl App {
         } else {
             let p = node.path.clone();
             let deleted = node.deleted;
-            if self.commit_base.is_some() {
+            if self.git.commit_base.is_some() {
                 self.show_commit_diff(&p);
             } else if deleted {
                 self.show_deleted(&p);
-            } else if self.git_mode {
+            } else if self.git.mode {
                 self.request_working_tree_diff(&p);
             } else {
                 self.request_open_file(&p);
@@ -407,7 +410,7 @@ impl App {
             return;
         }
         self.root = path_buf;
-        self.worktree_count = crate::git::worktree_list(&self.root).len();
+        self.git.worktree_count = crate::git::worktree_list(&self.root).len();
         self.expanded.clear();
         self.clear_content_state();
         self.background.file_watcher = None;
@@ -415,10 +418,10 @@ impl App {
         self.background.file_watch_path = None;
         self.rendered_active_path = None;
         self.background.load_seq = self.background.load_seq.wrapping_add(1);
-        if self.git_status_enabled {
+        if self.git.status_enabled {
             self.request_git_status_refresh();
         }
-        if self.git_mode {
+        if self.git.mode {
             self.expand_git_dirs();
         }
         self.rebuild(false);

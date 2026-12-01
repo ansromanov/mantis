@@ -44,12 +44,12 @@ impl App {
         if self.viewing_revision.is_some() {
             return;
         }
-        if self.is_diff && !self.git_mode {
+        if self.is_diff && !self.git.mode {
             return;
         }
         if let Some(path) = self.current_file.clone() {
             *self.content_highlight_cache.borrow_mut() = None;
-            if self.git_mode {
+            if self.git.mode {
                 self.preserving_scroll(|s| s.show_working_tree_diff(&path));
             } else {
                 self.reopen_file(&path);
@@ -69,7 +69,7 @@ impl App {
         if self.loading || self.background.pending_reload.is_some() {
             return false;
         }
-        if self.viewing_revision.is_some() || (self.is_diff && !self.git_mode) {
+        if self.viewing_revision.is_some() || (self.is_diff && !self.git.mode) {
             return true;
         }
         let Some(path) = self.current_file.clone() else {
@@ -81,7 +81,7 @@ impl App {
             pretty: self.show_pretty_json,
             csv_table: self.show_csv_table,
         };
-        if self.git_mode {
+        if self.git.mode {
             self.request_working_tree_diff(&path);
         } else {
             self.request_open_file(&path);
@@ -146,7 +146,7 @@ impl App {
             path,
             &self.theme,
             self.config.git.diff.mode,
-            self.compare_base.as_deref(),
+            self.git.compare_base.as_deref(),
         );
         self.apply_diff_load(path, load);
     }
@@ -265,7 +265,7 @@ impl App {
     /// parent directories as needed. Used when a file path is passed on the
     /// command line.
     pub fn open_and_reveal(&mut self, path: &Path) {
-        if !path.exists() && self.git_status_map.get(path) == Some(&GitStatus::Deleted) {
+        if !path.exists() && self.git.status_map.get(path) == Some(&GitStatus::Deleted) {
             self.show_deleted(path);
         } else {
             self.open_file(path);

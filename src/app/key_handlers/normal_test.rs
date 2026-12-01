@@ -452,7 +452,7 @@ fn ctrl_g_opens_goto_line_not_git_mode() {
         app.palette_goto_line().is_some(),
         "goto_line dialog must open when ctrl+g is pressed"
     );
-    assert!(!app.git_mode, "git_mode must NOT be toggled by ctrl+g");
+    assert!(!app.git.mode, "git_mode must NOT be toggled by ctrl+g");
     #[cfg(unix)]
     CURRENT_ALT_KEYS.with(|c| c.set(AltKeys::default()));
     fs::remove_dir_all(&root).ok();
@@ -567,13 +567,13 @@ fn backspace_in_tree_calls_tree_up_dir() {
 fn git_mode_flat_toggle_noop_outside_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = false;
+    app.git.mode = false;
     app.handle_key(key(KeyCode::Char('F')));
     assert_eq!(
         app.status_message.as_ref().map(|sm| sm.text.as_str()),
         Some("flat view: only in git mode (Ctrl+D)")
     );
-    assert!(!app.git_mode_flat);
+    assert!(!app.git.flat);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -614,7 +614,7 @@ fn toggle_blame_noop_in_diff() {
 fn git_mode_flat_toggle_status_clears_on_valid_keypress() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = false;
+    app.git.mode = false;
     app.handle_key(key(KeyCode::Char('F')));
     assert!(app.status_message.is_some());
     app.handle_key(key(KeyCode::Char('j')));
@@ -1059,10 +1059,10 @@ fn copy_line_uses_display_to_physical_when_folded() {
 fn git_mode_flat_toggle_flips_flag_when_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
-    assert!(!app.git_mode_flat);
+    app.git.mode = true;
+    assert!(!app.git.flat);
     app.handle_key(key(KeyCode::Char('F')));
-    assert!(app.git_mode_flat, "F key must enable flat mode in git mode");
+    assert!(app.git.flat, "F key must enable flat mode in git mode");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1089,7 +1089,7 @@ fn esc_clears_viewing_revision_in_git_mode() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.git_mode = true;
+    app.git.mode = true;
     app.viewing_revision = Some("abc1234".to_string());
     app.handle_key(key(KeyCode::Esc));
     assert!(
@@ -1103,12 +1103,12 @@ fn esc_clears_viewing_revision_in_git_mode() {
 fn esc_exits_commit_compare_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
-    app.commit_base = Some("HEAD".to_string());
+    app.git.mode = true;
+    app.git.commit_base = Some("HEAD".to_string());
     app.focus = Focus::Tree;
     app.handle_key(key(KeyCode::Esc));
-    assert!(!app.git_mode);
-    assert!(app.commit_base.is_none());
+    assert!(!app.git.mode);
+    assert!(app.git.commit_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1116,7 +1116,7 @@ fn esc_exits_commit_compare_mode() {
 fn content_search_key_scopes_search_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.focus = Focus::Content;
     // search_content = ctrl+f; uppercase event must match case-insensitively.
     app.handle_key(ctrl('F'));
@@ -1528,13 +1528,13 @@ fn esc_exits_compare_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.enter_compare_mode("HEAD~1".to_string());
-    assert!(app.git_mode);
-    assert!(app.compare_base.is_some());
+    assert!(app.git.mode);
+    assert!(app.git.compare_base.is_some());
 
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
 
-    assert!(!app.git_mode);
-    assert!(app.compare_base.is_none());
+    assert!(!app.git.mode);
+    assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1638,7 +1638,7 @@ fn git_info() -> crate::git::GitRepoInfo {
 fn shift_l_in_tree_scope_opens_repo_log() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(git_info());
+    app.git.info = Some(git_info());
     app.focus = Focus::Tree;
     app.handle_key(key(KeyCode::Char('L')));
     assert!(app.repo_log.is_some());
@@ -1649,7 +1649,7 @@ fn shift_l_in_tree_scope_opens_repo_log() {
 fn shift_l_in_content_scope_does_not_open_repo_log() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(git_info());
+    app.git.info = Some(git_info());
     app.focus = Focus::Content;
     app.handle_key(key(KeyCode::Char('L')));
     assert!(app.repo_log.is_none());

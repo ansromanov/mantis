@@ -1439,7 +1439,7 @@ fn revision_picker_click_outside_closes() {
         "click outside revision picker must close it"
     );
     assert!(
-        app.compare_base.is_none(),
+        app.git.compare_base.is_none(),
         "closing by outside click must not enter compare mode"
     );
     fs::remove_dir_all(&root).ok();
@@ -1471,7 +1471,7 @@ fn revision_picker_double_click_selects_revision_and_enters_compare_mode() {
         "double-click must close the picker"
     );
     assert_eq!(
-        app.compare_base.as_deref(),
+        app.git.compare_base.as_deref(),
         Some("HEAD"),
         "double-click must enter compare mode"
     );
@@ -1754,7 +1754,7 @@ fn right_clicking_the_statusbar_opens_status_actions() {
 fn right_clicking_a_diff_header_opens_hunk_actions() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.is_diff = true;
     app.content = vec![
         "@@ -1 +1 @@".to_string(),
@@ -1895,7 +1895,7 @@ fn hovering_another_label_switches_an_open_menu_and_leaving_keeps_it_open() {
 fn clicking_tree_top_border_toggles_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -1904,13 +1904,13 @@ fn clicking_tree_top_border_toggles_git_mode() {
         untracked: 0,
     });
     app.geo.tree_area = Rect::new(0, 1, 30, 20);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     app.handle_mouse(left_down_at(5, 0));
-    assert!(app.git_mode);
+    assert!(app.git.mode);
 
     app.handle_mouse(left_down_at(5, 0));
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1956,14 +1956,14 @@ fn clicking_statusbar_git_badges_toggles_git_mode_and_diff_modes() {
     use crate::ui::statusbar::StatusSegment;
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
 
     let (col, row) = statusbar_hit(&mut app, StatusSegment::GitModeBadge);
     app.handle_mouse(left_down_at(col, row));
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     app.is_diff = true;
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     app.diff_side_by_side = false;
 

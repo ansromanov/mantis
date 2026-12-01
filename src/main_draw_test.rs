@@ -157,7 +157,7 @@ fn app_draw_with_history_and_git_info() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
-    app.git_info = Some(mantis::git::GitRepoInfo {
+    app.git.info = Some(mantis::git::GitRepoInfo {
         head: mantis::git::GitHead::Branch("main".into()),
         ahead: 2,
         behind: 1,

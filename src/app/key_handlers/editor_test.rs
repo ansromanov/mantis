@@ -151,7 +151,7 @@ fn editor_blame_line_action_toggles_show_line_blame() {
     let mut app = app_for(&root);
     app.virtual_file = None;
     app.open_file(&root.join("a.txt"));
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -269,12 +269,12 @@ fn blame_open_commit_dispatch_returns_true() {
 fn toggle_git_flat_noop_when_not_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(!app.git_mode);
-    assert!(!app.git_mode_flat);
+    assert!(!app.git.mode);
+    assert!(!app.git.flat);
     app.command_palette = Some(palette_with_query("Toggle git flat"));
     app.dispatch_command();
     assert!(
-        !app.git_mode_flat,
+        !app.git.flat,
         "git_mode_flat must not change when git_mode is false"
     );
     fs::remove_dir_all(&root).ok();
@@ -309,7 +309,7 @@ fn go_to_line_command_works_from_the_tree_too() {
 fn compare_against_command_opens_input_prompt() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -327,7 +327,7 @@ fn compare_against_command_opens_input_prompt() {
 fn compare_against_command_starts_with_empty_query() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -376,7 +376,7 @@ fn tree_up_dir_command_changes_root_for_top_level_file() {
 fn open_file_search_command_scoped_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.command_palette = Some(palette_with_query("Find files"));
     app.dispatch_command();
     assert!(
@@ -403,7 +403,7 @@ fn open_file_search_command_not_scoped_outside_git_mode() {
 fn open_content_search_command_scoped_in_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.command_palette = Some(palette_with_query("Open content search"));
     app.dispatch_command();
     assert!(
@@ -426,10 +426,10 @@ fn toggle_git_mode_command_flips_git_mode_flag() {
         "temporary test tree should be a Git repository"
     );
     let mut app = app_for(&root);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
     app.command_palette = Some(palette_with_query("Toggle git mode"));
     app.dispatch_command();
-    assert!(app.git_mode, "Toggle git mode command must enable git mode");
+    assert!(app.git.mode, "Toggle git mode command must enable git mode");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -676,12 +676,12 @@ fn toggle_line_numbers_via_command_persists_to_config() {
 fn toggle_git_flat_noop_outside_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(!app.git_mode);
-    let initial = app.git_mode_flat;
+    assert!(!app.git.mode);
+    let initial = app.git.flat;
     app.command_palette = Some(palette_with_query("Toggle git flat mode"));
     app.dispatch_command();
     assert_eq!(
-        app.git_mode_flat, initial,
+        app.git.flat, initial,
         "toggle_git_flat must be a noop when git_mode is off"
     );
     fs::remove_dir_all(&root).ok();
@@ -868,12 +868,12 @@ fn test_command_applicability_predicates() {
 
     // Fixture 1: No file open, outside git repo.
     app.current_file = None;
-    app.git_info = None;
+    app.git.info = None;
     app.is_json = false;
     app.is_diff = false;
     app.fold_regions = Vec::new();
     app.rendered_active = false;
-    app.git_mode = false;
+    app.git.mode = false;
 
     // Test applicability checks under this fixture
     assert_eq!(
@@ -930,7 +930,7 @@ fn test_command_applicability_predicates() {
     assert_eq!(app.check_applicability("open_in_editor"), Ok(()));
 
     // Fixture 3: File open, inside git repo, JSON file, folds exist.
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -1285,7 +1285,7 @@ fn dispatch_palette_goto_line_jumps_and_closes_palette() {
 fn dispatch_repo_commit_log_opens_overlay() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -1307,7 +1307,7 @@ fn dispatch_repo_commit_log_opens_overlay() {
 fn dispatch_repo_commit_log_noop_without_git_info() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = None;
+    app.git.info = None;
     let mut p = CommandPalette::default();
     for c in "Browse repository commits".chars() {
         p.push(c);

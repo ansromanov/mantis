@@ -163,7 +163,7 @@ impl App {
     /// Opens the repository-wide commit log as a picker overlay.
     /// Does nothing if not in a git repo.
     pub(super) fn open_repo_log(&mut self) {
-        if self.git_info.is_none() {
+        if self.git.info.is_none() {
             return;
         }
         self.repo_log = Some(crate::search::RepoLogState::new(self.root.clone()));

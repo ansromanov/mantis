@@ -254,7 +254,7 @@ impl App {
                 if ev.row == tree_top
                     && ev.column >= self.geo.tree_area.x
                     && ev.column < self.geo.tree_area.right()
-                    && (self.git_info.is_some() || self.git_mode)
+                    && (self.git.info.is_some() || self.git.mode)
                 {
                     self.toggle_git_mode();
                     return;

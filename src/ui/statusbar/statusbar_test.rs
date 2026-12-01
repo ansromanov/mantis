@@ -24,14 +24,14 @@ fn make_app() -> App {
 #[test]
 fn statusbar_displays_worktree_count() {
     let mut app = make_app();
-    app.worktree_count = 3;
+    app.git.worktree_count = 3;
     assert!(render_bar(&app).contains("[worktrees: 3]"));
 }
 
 #[test]
 fn worktree_status_segment_can_be_selected_in_explicit_config() {
     let mut app = make_app();
-    app.worktree_count = 3;
+    app.git.worktree_count = 3;
     app.config.statusbar.left = Some(vec!["worktrees".to_string()]);
     app.config.statusbar.right = Some(Vec::new());
 
@@ -121,9 +121,9 @@ fn statusbar_shows_diagnostic_counts_and_active_line_message() {
 #[test]
 fn statusbar_ranges_follow_elision_at_narrow_widths() {
     let mut app = make_app();
-    app.worktree_count = 3;
+    app.git.worktree_count = 3;
     app.config.tree.show_hidden = true;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 2,
         behind: 1,
@@ -276,7 +276,7 @@ fn tree_focus_hidden() {
 #[test]
 fn tree_focus_git_mode() {
     let mut app = make_app();
-    app.git_mode = true;
+    app.git.mode = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[git]"));
 }
@@ -285,7 +285,7 @@ fn tree_focus_git_mode() {
 fn content_focus_git_mode() {
     let mut app = make_app();
     app.focus = Focus::Content;
-    app.git_mode = true;
+    app.git.mode = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[git]"));
 }
@@ -312,8 +312,8 @@ fn status_bar_shows_textual_focus_indicator() {
 #[test]
 fn tree_focus_compare_badge_shows_revision() {
     let mut app = make_app();
-    app.git_mode = true;
-    app.compare_base = Some("HEAD~3".to_string());
+    app.git.mode = true;
+    app.git.compare_base = Some("HEAD~3".to_string());
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[compare: HEAD~3]"));
 }
@@ -321,8 +321,8 @@ fn tree_focus_compare_badge_shows_revision() {
 #[test]
 fn tree_focus_compare_badge_hidden_when_not_comparing() {
     let mut app = make_app();
-    app.git_mode = true;
-    app.compare_base = None;
+    app.git.mode = true;
+    app.git.compare_base = None;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[compare:"));
 }
@@ -330,8 +330,8 @@ fn tree_focus_compare_badge_hidden_when_not_comparing() {
 #[test]
 fn tree_focus_commit_badge_shows_revision() {
     let mut app = make_app();
-    app.git_mode = true;
-    app.commit_base = Some("abc1234".to_string());
+    app.git.mode = true;
+    app.git.commit_base = Some("abc1234".to_string());
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[commit: abc1234]"));
 }
@@ -339,8 +339,8 @@ fn tree_focus_commit_badge_shows_revision() {
 #[test]
 fn tree_focus_git_flat() {
     let mut app = make_app();
-    app.git_mode = true;
-    app.git_mode_flat = true;
+    app.git.mode = true;
+    app.git.flat = true;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[git:flat]"));
 }
@@ -426,7 +426,7 @@ fn scroll_percentage_labels_the_end_as_bottom() {
 #[test]
 fn git_info_clean() {
     let mut app = make_app();
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -441,7 +441,7 @@ fn git_info_clean() {
 #[test]
 fn git_info_dirty() {
     let mut app = make_app();
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("feature".into()),
         ahead: 3,
         behind: 2,
@@ -458,7 +458,7 @@ fn git_info_dirty() {
 #[test]
 fn git_info_detached() {
     let mut app = make_app();
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Detached,
         ahead: 0,
         behind: 0,
@@ -687,7 +687,7 @@ fn diff_mode_badge_shown_when_diff_and_git_mode() {
     let mut app = make_app();
     app.focus = Focus::Content;
     app.is_diff = true;
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::Staged;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[diff: staged"));
@@ -698,7 +698,7 @@ fn diff_mode_badge_uses_diff_mode_label() {
     let mut app = make_app();
     app.focus = Focus::Content;
     app.is_diff = true;
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::Unstaged;
     let text = render_bar_width(&app, 120);
     assert!(text.contains("[diff: unstaged"));
@@ -709,7 +709,7 @@ fn diff_mode_badge_hidden_when_not_diff() {
     let mut app = make_app();
     app.focus = Focus::Content;
     app.is_diff = false;
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
@@ -720,7 +720,7 @@ fn diff_mode_badge_hidden_when_not_git_mode() {
     let mut app = make_app();
     app.focus = Focus::Content;
     app.is_diff = true;
-    app.git_mode = false;
+    app.git.mode = false;
     app.config.git.diff.mode = crate::app::DiffMode::All;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
@@ -730,7 +730,7 @@ fn diff_mode_badge_hidden_when_not_git_mode() {
 fn diff_mode_badge_hidden_when_neither_diff_nor_git_mode() {
     let mut app = make_app();
     app.is_diff = false;
-    app.git_mode = false;
+    app.git.mode = false;
     let text = render_bar_width(&app, 120);
     assert!(!text.contains("[diff:"));
 }
@@ -780,7 +780,7 @@ fn narrow_keeps_errors_over_badges() {
 fn narrow_keeps_git_over_badges() {
     let mut app = make_app();
     app.config.tree.show_hidden = true;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 2,
         behind: 0,
@@ -803,7 +803,7 @@ fn narrow_keeps_git_over_badges() {
 #[test]
 fn narrow_keeps_git_info() {
     let mut app = make_app();
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 1,
         behind: 2,
@@ -904,10 +904,10 @@ fn fold_stats_with_yaml_anchors() {
 fn bar_never_overflows_various_widths() {
     let mut app = make_app();
     app.config.tree.show_hidden = true;
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.content.watch = true;
     app.walk_errors = 2;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 3,
         behind: 1,
@@ -1064,7 +1064,7 @@ fn default_config_lnum_right_side() {
 fn wide_bar_left_plus_gap_plus_right_equals_max() {
     let mut app = make_app();
     app.config.tree.show_hidden = true;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -1173,7 +1173,7 @@ fn git_info_none_no_branch_segment() {
     // git_info is now the sole git source (plugin_git_info removed in 0.11.22).
     // With git_info = None, no branch or git-status segment renders.
     let app = make_app(); // git.status = false → git_info stays None
-    assert!(app.git_info.is_none());
+    assert!(app.git.info.is_none());
     let text = render_bar(&app);
     assert!(!text.contains("[main]"));
     assert!(!text.contains("HEAD (detached)"));
@@ -1186,7 +1186,7 @@ fn right_segment_with_unicode_arrows_is_flush_to_edge() {
     // Render a bar with git info containing ↑↓ glyphs, verify the last
     // non-space character hits the right edge.
     let mut app = make_app();
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 3,
         behind: 2,
@@ -1312,7 +1312,7 @@ fn two_row_mode_spreads_left_and_right_groups_on_separate_rows() {
     let mut app = make_app();
     app.config.statusbar.height = 2;
     app.config.tree.show_hidden = true;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -1345,7 +1345,7 @@ fn two_row_mode_spreads_left_and_right_groups_on_separate_rows() {
 fn two_row_mode_keeps_right_group_anchored_flush() {
     let mut app = make_app();
     app.config.statusbar.height = 2;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -1389,7 +1389,7 @@ fn single_row_default_unchanged_with_height_2_in_narrow_width() {
 fn custom_separator_replaces_space_between_segments() {
     let mut app = make_app();
     app.config.tree.show_hidden = true;
-    app.git_info = Some(GitRepoInfo {
+    app.git.info = Some(GitRepoInfo {
         head: GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,

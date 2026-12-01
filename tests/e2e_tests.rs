@@ -198,12 +198,12 @@ fn test_tree_up_dir_clamped_to_initial_root() {
 #[test]
 fn test_compare_mode_records_base_revision() {
     let mut app = init_app();
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
 
     // CI uses a shallow checkout, so HEAD~1 is not guaranteed to exist.
     app.enter_compare_mode("HEAD".to_string());
 
-    assert_eq!(app.compare_base.as_deref(), Some("HEAD"));
+    assert_eq!(app.git.compare_base.as_deref(), Some("HEAD"));
 }
 
 /// Regression test for PRs #621/#638/#639: the bug-report

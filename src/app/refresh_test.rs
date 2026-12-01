@@ -132,17 +132,7 @@ fn create_base_app() -> App {
         should_quit: false,
         tab_action_request: None,
         theme,
-        git_status_enabled: false,
-        git_info: None,
-        worktree_count: 0,
-        git_status_map: HashMap::new(),
-        git_staged_files: std::collections::HashSet::new(),
-        git_unstaged_files: std::collections::HashSet::new(),
-        git_untracked_files: std::collections::HashSet::new(),
-        git_mode: false,
-        git_mode_flat: false,
-        compare_base: None,
-        commit_base: None,
+        git: Default::default(),
         revision_picker: None,
         worktree_picker: None,
         bug_report: None,
@@ -341,11 +331,11 @@ fn reload_uses_range_status_when_compare_base_is_set() {
 
     let mut app = create_base_app();
     app.root = root.canonicalize().unwrap();
-    app.git_status_enabled = true;
-    app.git_mode = true;
-    app.compare_base = Some("v0.1".to_string());
+    app.git.status_enabled = true;
+    app.git.mode = true;
+    app.git.compare_base = Some("v0.1".to_string());
 
-    assert!(app.git_status_map.is_empty());
+    assert!(app.git.status_map.is_empty());
 
     // Directly read the response to verify range_status is used.
     app.request_range_status("v0.1".to_string());
@@ -372,7 +362,7 @@ fn reload_uses_range_status_when_compare_base_is_set() {
 
     let a = app.root.join("a.txt");
     assert!(
-        app.git_status_map.contains_key(&a),
+        app.git.status_map.contains_key(&a),
         "reload with compare_base must use range_status so changed files appear"
     );
 }
@@ -401,10 +391,10 @@ fn reload_uses_git_status_refresh_when_compare_base_is_none() {
 
     let mut app = create_base_app();
     app.root = root.canonicalize().unwrap();
-    app.git_status_enabled = true;
-    app.git_mode = true;
+    app.git.status_enabled = true;
+    app.git.mode = true;
     // compare_base is None — plain git mode, not compare mode.
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
 
     app.reload();
     app.pump_loads();
@@ -412,7 +402,7 @@ fn reload_uses_git_status_refresh_when_compare_base_is_none() {
     // The regular git status should show the uncommitted modification.
     let a = app.root.join("a.txt");
     assert!(
-        app.git_status_map.contains_key(&a),
+        app.git.status_map.contains_key(&a),
         "reload without compare_base must use git_status_refresh"
     );
 }

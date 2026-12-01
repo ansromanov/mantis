@@ -258,7 +258,7 @@ impl App {
     pub(crate) fn apply_reloaded_config(&mut self, cfg: crate::config::Config) {
         self.tree_width = cfg.tree.width;
         self.set_word_wrap(cfg.content.word_wrap);
-        self.git_status_enabled = cfg.git.status;
+        self.git.status_enabled = cfg.git.status;
         self.keys = cfg.keys.clone();
 
         let theme_name = cfg.theme.name.as_deref().unwrap_or("default").to_string();
@@ -344,12 +344,12 @@ impl App {
     /// and info. When in git mode, expand git dirs and rebuild the tree so
     /// colors and filtering are current.
     pub(super) fn apply_git_status_load(&mut self, load: GitStatusLoad) {
-        self.git_status_map = load.status_map;
-        self.git_staged_files = load.staged;
-        self.git_unstaged_files = load.unstaged;
-        self.git_untracked_files = load.untracked;
-        self.git_info = load.info;
-        if self.git_mode {
+        self.git.status_map = load.status_map;
+        self.git.staged = load.staged;
+        self.git.unstaged = load.unstaged;
+        self.git.untracked = load.untracked;
+        self.git.info = load.info;
+        if self.git.mode {
             self.expand_git_dirs();
             self.rebuild(false);
         }
@@ -367,12 +367,12 @@ impl App {
             self.set_status(format!("compare: {e}"));
             return;
         }
-        self.git_status_map = load.status_map;
-        self.git_staged_files = load.staged;
-        self.git_unstaged_files = load.unstaged;
-        self.git_untracked_files = load.untracked;
-        self.git_info = load.info;
-        if self.git_mode {
+        self.git.status_map = load.status_map;
+        self.git.staged = load.staged;
+        self.git.unstaged = load.unstaged;
+        self.git.untracked = load.untracked;
+        self.git.info = load.info;
+        if self.git.mode {
             self.expand_git_dirs();
             self.rebuild(false);
             self.try_open_selected();
@@ -412,7 +412,7 @@ impl App {
             root: self.root.clone(),
             path: path.to_path_buf(),
             diff_mode: self.config.git.diff.mode,
-            compare_base: self.compare_base.clone(),
+            compare_base: self.git.compare_base.clone(),
         });
     }
 
@@ -479,7 +479,7 @@ impl App {
             let path = node.path.clone();
             if node.deleted {
                 self.show_deleted(&path);
-            } else if self.git_mode {
+            } else if self.git.mode {
                 self.show_working_tree_diff(&path);
             } else {
                 self.open_file(&path);

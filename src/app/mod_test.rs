@@ -650,7 +650,7 @@ fn git_mode_filters_tree_to_changed_files() {
 
     app.handle_key(ctrl_d());
 
-    assert!(app.git_mode);
+    assert!(app.git.mode);
     let names: Vec<&str> = app.nodes.iter().map(|n| n.name.as_str()).collect();
     // Changed items must appear.
     assert!(names.contains(&"committed.txt"), "nodes: {names:?}");
@@ -668,7 +668,7 @@ fn git_mode_toggle_off_restores_unchanged_files() {
     app.handle_key(ctrl_d()); // on
     app.handle_key(ctrl_d()); // off
 
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
     assert!(!app.is_diff, "should restore file content view");
     assert!(
         app.nodes.iter().any(|n| n.name == "unchanged.txt"),
@@ -762,7 +762,7 @@ fn git_mode_flat_shows_depth_zero_files() {
     app.handle_key(ctrl_d());
     app.handle_key(flat_key());
 
-    assert!(app.git_mode_flat);
+    assert!(app.git.flat);
     assert!(
         app.nodes.iter().all(|n| n.depth == 0 && !n.is_dir),
         "flat mode must only have depth-0 file nodes"
@@ -784,8 +784,8 @@ fn git_mode_flat_toggle_returns_to_tree_view() {
     app.handle_key(flat_key()); // flat
     app.handle_key(flat_key()); // back to tree
 
-    assert!(app.git_mode);
-    assert!(!app.git_mode_flat);
+    assert!(app.git.mode);
+    assert!(!app.git.flat);
     assert!(
         app.nodes.iter().any(|n| n.is_dir),
         "tree view should include directory nodes"
@@ -798,7 +798,7 @@ fn git_mode_search_is_scoped_to_changed_files() {
     let root = temp_git_with_changes();
     let mut app = app_for(&root);
     app.handle_key(ctrl_d());
-    assert!(app.git_mode);
+    assert!(app.git.mode);
 
     // Open the Files search picker (ctrl+t).
     app.focus = Focus::Content;
@@ -834,7 +834,7 @@ fn git_mode_search_is_scoped_to_changed_files() {
 fn git_mode_search_is_not_scoped_outside_git_mode() {
     let root = temp_git_with_changes();
     let mut app = app_for(&root);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     app.focus = Focus::Content;
     app.current_file = None;
@@ -883,9 +883,9 @@ fn git_mode_empty_changed_set_gives_empty_search() {
     let root = temp_tree(); // not a git repo, no git status
     let mut app = app_for(&root);
     app.handle_key(ctrl_d());
-    assert!(app.git_mode);
+    assert!(app.git.mode);
     // git_status_map should be empty since this is not a git repo.
-    assert!(app.git_status_map.is_empty() || app.nodes.is_empty());
+    assert!(app.git.status_map.is_empty() || app.nodes.is_empty());
 
     app.focus = Focus::Content;
     app.current_file = None;
@@ -906,11 +906,11 @@ fn git_mode_flat_key_is_noop_outside_git_mode() {
     let mut app = app_for(&root);
     let count = app.nodes.len();
 
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
     app.handle_key(flat_key());
 
-    assert!(!app.git_mode_flat);
-    assert!(!app.git_mode);
+    assert!(!app.git.flat);
+    assert!(!app.git.mode);
     assert_eq!(app.nodes.len(), count, "tree must be unchanged");
     fs::remove_dir_all(&root).ok();
 }
@@ -922,7 +922,7 @@ fn git_mode_outside_repo_gives_empty_tree() {
 
     app.handle_key(ctrl_d());
 
-    assert!(app.git_mode);
+    assert!(app.git.mode);
     assert!(
         app.nodes.is_empty(),
         "no git changes → empty filtered tree; got {} nodes",
@@ -951,7 +951,7 @@ fn git_mode_starts_normal_despite_session() {
     let app = App::new(root.to_path_buf(), Config::default(), None, None).unwrap();
 
     assert!(
-        !app.git_mode,
+        !app.git.mode,
         "must start in normal mode despite session git_mode"
     );
     fs::remove_dir_all(&root).ok();
@@ -4756,7 +4756,7 @@ fn icons_enabled_true_when_config_says_so() {
 fn panel_mode_label_normal_returns_files() {
     let root = temp_tree();
     let app = app_for(&root);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
     assert_eq!(app.panel_mode_label(), "Files");
     fs::remove_dir_all(&root).ok();
 }
@@ -4765,8 +4765,8 @@ fn panel_mode_label_normal_returns_files() {
 fn panel_mode_label_git_mode_returns_git() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
-    assert!(!app.git_mode_flat);
+    app.git.mode = true;
+    assert!(!app.git.flat);
     assert_eq!(app.panel_mode_label(), "Git");
     fs::remove_dir_all(&root).ok();
 }
@@ -4775,8 +4775,8 @@ fn panel_mode_label_git_mode_returns_git() {
 fn panel_mode_label_git_mode_flat_returns_git_flat() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
-    app.git_mode_flat = true;
+    app.git.mode = true;
+    app.git.flat = true;
     assert_eq!(app.panel_mode_label(), "Git · flat");
     fs::remove_dir_all(&root).ok();
 }
@@ -5000,21 +5000,21 @@ fn ignore_gitignore_true_colors_ignored_files_in_status_map() {
 
     let ignored = root.join("build.log");
     assert_eq!(
-        app.git_status_map.get(&ignored),
+        app.git.status_map.get(&ignored),
         Some(&crate::git::GitStatus::Ignored),
         "ignored file must have GitStatus::Ignored even when show_ignored=false"
     );
     // Untracked file must still appear correctly.
     let untracked = root.join("untracked.txt");
     assert_eq!(
-        app.git_status_map.get(&untracked),
+        app.git.status_map.get(&untracked),
         Some(&crate::git::GitStatus::New),
         "untracked file must still have GitStatus::New"
     );
     // Tracked unchanged file must not be in the map.
     let tracked = root.join("tracked.txt");
     assert!(
-        !app.git_status_map.contains_key(&tracked),
+        !app.git.status_map.contains_key(&tracked),
         "unchanged tracked file must not appear in status map"
     );
     fs::remove_dir_all(&root).ok();

@@ -389,8 +389,8 @@ fn show_working_tree_diff_uses_compare_base_when_set() {
     let root = temp_git_with_history();
     let mut app = app_for(&root);
 
-    app.git_mode = true;
-    app.compare_base = Some("HEAD~1".to_string());
+    app.git.mode = true;
+    app.git.compare_base = Some("HEAD~1".to_string());
     app.open_file(&root.join("tracked.txt"));
     app.show_working_tree_diff(&root.join("tracked.txt"));
 
@@ -413,7 +413,7 @@ fn viewing_revision_persists_across_reload_content_in_git_mode() {
     let mut app = app_for(&root);
 
     // Enter git mode and open tracked.txt.
-    app.git_mode = true;
+    app.git.mode = true;
     app.open_file(&root.join("tracked.txt"));
     app.show_working_tree_diff(&root.join("tracked.txt"));
     assert!(app.is_diff);
@@ -562,7 +562,7 @@ fn viewing_revision_cleared_by_esc_in_git_mode() {
     let mut app = app_for(&root);
 
     // Enter git mode and show working-tree diff.
-    app.git_mode = true;
+    app.git.mode = true;
     let file = root.join("tracked.txt");
     app.open_file(&file);
     app.show_working_tree_diff(&file);
@@ -772,7 +772,7 @@ fn same_diff_reload_preserves_scroll_and_in_file_search() {
     let root = temp_git_with_history();
     let f = root.join("tracked.txt");
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.open_file(&f);
     app.show_working_tree_diff(&f);
     assert!(app.is_diff, "precondition: must be showing a diff");
@@ -796,7 +796,7 @@ fn showing_a_diff_clears_a_previously_shown_inline_image() {
     let root = temp_git_with_history();
     let f = root.join("tracked.txt");
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     let png_1x1 = {
         let img = image::RgbImage::from_pixel(1, 1, image::Rgb([1, 2, 3]));
         let mut buf = Vec::new();
@@ -823,7 +823,7 @@ fn different_diff_resets_scroll_and_in_file_search() {
     let b = root.join("other_diff.txt");
     fs::write(&b, "content\n").unwrap();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.show_working_tree_diff(&a);
     app.content_scroll = 1;
     app.in_file_search = Some(InFileSearch::new());
@@ -862,7 +862,7 @@ fn same_diff_reload_clamps_scroll_when_diff_shrinks() {
     git(&["commit", "-q", "-m", "initial"]);
 
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.show_working_tree_diff(&f);
     // Now modify the file to create diff lines
     fs::write(&f, "x\nb\nc\nd\ne\nf\ng\nh\ni\ny\n").unwrap();
@@ -1002,7 +1002,7 @@ fn open_file_search_sets_search_state_in_files_mode() {
 fn open_file_search_scoped_in_git_mode() {
     let root = temp_dir();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.open_file_search();
     assert!(
         app.palette_search().unwrap().scoped,
@@ -1210,7 +1210,7 @@ fn git_info() -> crate::git::GitRepoInfo {
 fn open_repo_log_noop_without_git_info() {
     let root = temp_dir();
     let mut app = app_for(&root);
-    app.git_info = None;
+    app.git.info = None;
     app.open_repo_log();
     assert!(app.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
@@ -1265,7 +1265,7 @@ fn opening_a_different_file_clears_file_at_revision_state() {
 fn open_repo_log_opens_overlay_in_git_repo() {
     let root = temp_dir();
     let mut app = app_for(&root);
-    app.git_info = Some(git_info());
+    app.git.info = Some(git_info());
     app.open_repo_log();
     assert!(app.repo_log.is_some());
     fs::remove_dir_all(&root).ok();
@@ -1300,8 +1300,8 @@ fn show_repo_log_compare_rejects_unresolvable_selected_revision() {
     app.repo_log = Some(state);
     app.show_repo_log_compare();
     assert!(app.repo_log.is_none(), "overlay closes on activate");
-    assert!(app.compare_base.is_none());
-    assert!(app.commit_base.is_none());
+    assert!(app.git.compare_base.is_none());
+    assert!(app.git.commit_base.is_none());
     assert!(app.status_message.is_some());
     fs::remove_dir_all(&root).ok();
 }
@@ -1316,8 +1316,8 @@ fn show_repo_log_compare_without_selection_only_closes() {
     app.repo_log = Some(state);
     app.show_repo_log_compare();
     assert!(app.repo_log.is_none());
-    assert!(app.compare_base.is_none());
-    assert!(app.commit_base.is_none());
+    assert!(app.git.compare_base.is_none());
+    assert!(app.git.commit_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1333,8 +1333,8 @@ fn repo_log_commit_view_uses_commit_files_and_diff() {
 
     app.enter_commit_mode(selected.hash.clone());
 
-    assert_eq!(app.commit_base.as_deref(), Some(selected.hash.as_str()));
-    assert!(app.git_status_map.contains_key(&root.join("tracked.txt")));
+    assert_eq!(app.git.commit_base.as_deref(), Some(selected.hash.as_str()));
+    assert!(app.git.status_map.contains_key(&root.join("tracked.txt")));
     let content = app.content.join("\n");
     assert!(content.contains("-v1") && content.contains("+v2"));
     assert!(!content.contains("v3"));

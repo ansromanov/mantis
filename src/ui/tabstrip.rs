@@ -259,7 +259,7 @@ fn unique_tab_label(tabs: &Tabs, index: usize) -> String {
 }
 
 fn tab_badge(app: &crate::app::App) -> String {
-    let Some(info) = &app.git_info else {
+    let Some(info) = &app.git.info else {
         return String::new();
     };
     let mut badge = format!(" ·{}", info.head.display());

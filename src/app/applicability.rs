@@ -44,7 +44,7 @@ impl App {
                 Ok(())
             }
             crate::actions::Applicability::GitRepo => {
-                if self.git_info.is_none() {
+                if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
                 Ok(())
@@ -53,7 +53,7 @@ impl App {
                 if self.current_file.is_none() {
                     return Err("no file is open");
                 }
-                if self.git_info.is_none() {
+                if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
                 Ok(())
@@ -62,7 +62,7 @@ impl App {
                 if self.current_file.is_none() {
                     return Err("no file is open");
                 }
-                if self.git_info.is_none() {
+                if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
                 if self.is_diff {
@@ -74,7 +74,7 @@ impl App {
                 Ok(())
             }
             crate::actions::Applicability::GitRepoAndDiffView => {
-                if self.git_info.is_none() {
+                if self.git.info.is_none() {
                     return Err("not in a git repo");
                 }
                 if !self.is_diff {
@@ -135,7 +135,7 @@ impl App {
                 Ok(())
             }
             crate::actions::Applicability::GitMode => {
-                if !self.git_mode {
+                if !self.git.mode {
                     return Err("requires git mode");
                 }
                 Ok(())
