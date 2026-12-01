@@ -642,6 +642,13 @@ fn the_active_tab_is_loaded_when_the_workspace_is_built() {
 
 #[test]
 fn saving_a_deferred_tab_keeps_its_stored_session() {
+    // Other tests point MANTIS_STATE_DIR elsewhere while holding this lock;
+    // without it, the save and the load below could use different dirs.
+    let _lock = crate::session::STATE_DIR_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let state_dir = temp_dir("deferred_session_state");
+    std::env::set_var("MANTIS_STATE_DIR", &state_dir);
     let root = temp_dir("deferred_session");
     let sub = root.join("sub");
     fs::create_dir_all(&sub).unwrap();
@@ -658,5 +665,7 @@ fn saving_a_deferred_tab_keeps_its_stored_session() {
 
     deferred.ensure_loaded();
     assert!(deferred.expanded.contains(&sub), "loading restores it");
+    std::env::remove_var("MANTIS_STATE_DIR");
     fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&state_dir).ok();
 }
