@@ -17,6 +17,16 @@ use crate::git::GitStatus;
 use super::loader::{compute_diff_load, compute_file_load, DiffLoad, FileLoad};
 use super::{App, Focus};
 
+/// The view state a background reload restores (see
+/// `App::request_reload_content`).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PendingReload {
+    scroll: usize,
+    hscroll: usize,
+    pretty: bool,
+    csv_table: bool,
+}
+
 impl App {
     /// Suspends automatic follow-mode navigation after user interaction.
     pub(super) fn pause_follow_for_input(&mut self) {
@@ -45,6 +55,56 @@ impl App {
                 self.reopen_file(&path);
             }
         }
+    }
+
+    /// Watcher-driven reload: like `reload_content`, but the file (or its
+    /// working-tree diff) is read and rendered on the background loader, so a
+    /// file written many times per second never blocks input. The view state
+    /// is restored when the result lands (`finish_reload`).
+    ///
+    /// Returns `false`, leaving the reload for a later tick, while another
+    /// load is in flight: a navigation must not be cancelled by a reload of
+    /// the file being left, and a slow reload must not be superseded forever.
+    pub(super) fn request_reload_content(&mut self) -> bool {
+        if self.loading || self.pending_reload.is_some() {
+            return false;
+        }
+        if self.viewing_revision.is_some() || (self.is_diff && !self.git_mode) {
+            return true;
+        }
+        let Some(path) = self.current_file.clone() else {
+            return true;
+        };
+        let view = PendingReload {
+            scroll: self.content_scroll,
+            hscroll: self.content_hscroll,
+            pretty: self.show_pretty_json,
+            csv_table: self.show_csv_table,
+        };
+        if self.git_mode {
+            self.request_working_tree_diff(&path);
+        } else {
+            self.request_open_file(&path);
+        }
+        // The previous content stays on screen until the reload lands; a
+        // reload is not a navigation, so no "loading" title.
+        self.loading = false;
+        self.pending_reload = Some(view);
+        true
+    }
+
+    /// Restores the view after a background reload has been applied, as
+    /// `reopen_file` / `preserving_scroll` do for a synchronous one.
+    pub(super) fn finish_reload(&mut self, view: PendingReload) {
+        *self.content_highlight_cache.borrow_mut() = None;
+        if self.is_json {
+            self.show_pretty_json = view.pretty;
+        }
+        if self.is_csv {
+            self.show_csv_table = view.csv_table;
+        }
+        self.set_content_scroll(view.scroll);
+        self.content_hscroll = view.hscroll;
     }
 
     /// Runs `f` (which replaces the content buffer) while preserving the
