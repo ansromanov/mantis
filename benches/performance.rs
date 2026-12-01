@@ -783,6 +783,38 @@ fn bench_startup(c: &mut Criterion) {
 }
 
 // ---------------------------------------------------------------------------
+// Benchmarks: word wrap — scrolling and drawing a large file with wrap on.
+// ---------------------------------------------------------------------------
+
+fn bench_wrapped_scroll(c: &mut Criterion) {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let dir = fixture_dir("wrap");
+    let path = dir.join("long_lines.txt");
+    let text: String = (0..20_000)
+        .map(|i| format!("line {i}: {}\n", "lorem ipsum dolor sit amet ".repeat(8)))
+        .collect();
+    fs::write(&path, text).unwrap();
+    let mut cfg = Config::default();
+    cfg.content.word_wrap = true;
+    let mut app = App::new(dir.clone(), cfg, None, None).unwrap();
+    app.open_file(&path);
+    app.focus = mantis::app::Focus::Content;
+    let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
+    terminal.draw(|f| mantis::ui::draw(f, &mut app)).unwrap();
+    let page_down = KeyEvent::new(KeyCode::PageDown, KeyModifiers::empty());
+    c.bench_function("wrapped_scroll/page_down_and_draw/20k_lines", |b| {
+        b.iter(|| {
+            for _ in 0..10 {
+                app.handle_key(page_down);
+            }
+            terminal.draw(|f| mantis::ui::draw(f, &mut app)).unwrap();
+            black_box(app.content_scroll)
+        })
+    });
+    fs::remove_dir_all(&dir).ok();
+}
+
+// ---------------------------------------------------------------------------
 // Benchmarks: file finder — typing a query over a large project's file list.
 // ---------------------------------------------------------------------------
 
@@ -820,6 +852,7 @@ criterion_group!(
     bench_file_open,
     bench_highlight,
     bench_scroll_redraw,
+    bench_wrapped_scroll,
     bench_tree_redraw,
     bench_tabstrip_redraw,
     bench_tree_filter_sync,

@@ -49,6 +49,7 @@ impl App {
                     crate::json_query::evaluate(&parsed, &value)
                 })
         };
+        self.display_revision += 1;
         self.content = values
             .iter()
             .flat_map(|value| {
@@ -74,6 +75,7 @@ impl App {
 
     pub(super) fn handle_json_query_key(&mut self, key: KeyEvent) {
         if key.code == KeyCode::Esc {
+            self.display_revision += 1;
             self.content = std::mem::take(&mut self.json_query_original);
             self.json_query = None;
             self.highlighted = self.highlighter.highlight(
@@ -91,6 +93,7 @@ impl App {
                     query.pop();
                 }
                 if self.json_query.as_deref() == Some("") {
+                    self.display_revision += 1;
                     self.content = self.json_query_original.clone();
                     self.highlighted = self.highlighter.highlight(
                         self.current_file

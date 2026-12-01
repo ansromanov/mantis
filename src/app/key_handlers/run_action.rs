@@ -174,6 +174,7 @@ impl App {
                     self.set_status("secret masking: no detected credentials");
                 } else {
                     self.secret_revealed = !self.secret_revealed;
+                    self.display_revision += 1;
                     self.content = if self.secret_revealed {
                         self.secret_original.clone()
                     } else {
