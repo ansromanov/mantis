@@ -108,7 +108,7 @@ fn buffer_rows(terminal: &Terminal<TestBackend>) -> Vec<String> {
 fn draw_history_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.history = None;
+    app.overlays.history = None;
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -123,7 +123,7 @@ fn draw_history_none_does_not_panic() {
 fn draw_history_with_commits() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.history = Some(crate::search::HistoryState::new(
+    app.overlays.history = Some(crate::search::HistoryState::new(
         dir.path().join("test.txt"),
         vec![
             crate::git::Commit {
@@ -161,7 +161,7 @@ fn draw_history_with_commits() {
 fn draw_history_empty_commits() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.history = Some(crate::search::HistoryState::new(
+    app.overlays.history = Some(crate::search::HistoryState::new(
         dir.path().join("test.txt"),
         vec![],
     ));
@@ -182,7 +182,7 @@ fn draw_history_empty_commits() {
 fn draw_theme_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.theme_picker = None;
+    app.overlays.theme_picker = None;
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -197,7 +197,7 @@ fn draw_theme_none_does_not_panic() {
 fn draw_theme_with_presets() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.theme_picker = Some(crate::search::ThemePicker::default());
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -214,8 +214,8 @@ fn draw_theme_with_presets() {
 fn draw_theme_with_filter() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.theme_picker = Some(crate::search::ThemePicker::default());
-    if let Some(ref mut p) = app.theme_picker {
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
+    if let Some(ref mut p) = app.overlays.theme_picker {
         p.push('m');
     }
 
@@ -239,7 +239,7 @@ fn draw_help_all_sections() {
     let mut terminal = Terminal::new(backend).unwrap();
 
     let mut draw_category = |category: &str| {
-        app.help_tab = crate::ui::popups::help_tabs()
+        app.overlays.help_tab = crate::ui::popups::help_tabs()
             .iter()
             .position(|tab| *tab == category)
             .unwrap();
@@ -385,7 +385,7 @@ fn draw_command_palette_all_commands() {
     use crate::command_palette::CommandPalette;
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -406,7 +406,7 @@ fn draw_command_palette_filtered() {
     let mut app = make_app(dir.path());
     let mut cp = CommandPalette::default();
     cp.push('w');
-    app.command_palette = Some(cp);
+    app.overlays.command_palette = Some(cp);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -423,7 +423,7 @@ fn draw_command_palette_filtered() {
 fn draw_command_palette_none_returns_early() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.command_palette = None;
+    app.overlays.command_palette = None;
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -438,7 +438,7 @@ fn draw_command_palette_none_returns_early() {
 fn draw_tree_filter_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.tree_filter = None;
+    app.overlays.tree_filter = None;
 
     let area = Rect {
         x: 0,
@@ -457,8 +457,8 @@ fn draw_tree_filter_none_does_not_panic() {
 fn draw_tree_filter_with_query_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.tree_filter = Some(crate::search::TreeFilter::new());
-    if let Some(ref mut f) = app.tree_filter {
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
+    if let Some(ref mut f) = app.overlays.tree_filter {
         f.push('r');
         f.push('s');
     }
@@ -480,7 +480,7 @@ fn draw_tree_filter_with_query_does_not_panic() {
 fn draw_tree_filter_narrow_area_returns_early() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
 
     let area = Rect {
         x: 0,
@@ -519,7 +519,7 @@ fn draw_about_shows_version() {
 fn draw_recent_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.recent_files = None;
+    app.overlays.recent_files = None;
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -540,7 +540,7 @@ fn draw_recent_shows_paths_and_records_geometry() {
     std::fs::write(&a, "").unwrap();
     std::fs::write(&b, "").unwrap();
     let mut app = make_app(dir.path());
-    app.recent_files = Some(RecentFilesState::new(vec![a, b]));
+    app.overlays.recent_files = Some(RecentFilesState::new(vec![a, b]));
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();

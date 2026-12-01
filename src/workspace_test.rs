@@ -130,9 +130,10 @@ fn ctrl_enter_opens_or_activates_the_selected_worktree_tab() {
     let b = temp_dir("action_b");
     let c = temp_dir("action_c");
     let mut tabs = Tabs::new(vec![app_for(&a), app_for(&b), app_for(&c)], 2);
-    tabs.active_app_mut().worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
-        worktree_item(&b),
-    ]));
+    tabs.active_app_mut().overlays.worktree_picker =
+        Some(crate::search::WorktreePicker::for_test(vec![
+            worktree_item(&b),
+        ]));
 
     tabs.dispatch_event(ctrl_enter());
 
@@ -461,7 +462,7 @@ fn right_clicking_a_tab_opens_tab_context_menu() {
     }));
     assert_eq!(tabs.active, 0);
     assert!(
-        matches!(tabs.active_app().context_menu.as_ref().map(|m| &m.target),
+        matches!(tabs.active_app().overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::Tab { root, index: 0 }) if root == &a)
     );
     fs::remove_dir_all(&a).ok();
@@ -551,7 +552,7 @@ fn workspace_list_clicks_and_wheel_scroll_vertically() {
     tabs.dispatch_event(mouse(MouseEventKind::Down(MouseButton::Right), 0));
     assert_eq!(tabs.first_visible, 2);
     assert_eq!(tabs.active, active);
-    assert!(tabs.active_app().context_menu.is_none());
+    assert!(tabs.active_app().overlays.context_menu.is_none());
 
     for dir in &dirs {
         fs::remove_dir_all(dir).ok();
@@ -641,6 +642,13 @@ fn the_active_tab_is_loaded_when_the_workspace_is_built() {
 
 #[test]
 fn saving_a_deferred_tab_keeps_its_stored_session() {
+    // Other tests point MANTIS_STATE_DIR elsewhere while holding this lock;
+    // without it, the save and the load below could use different dirs.
+    let _lock = crate::session::STATE_DIR_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let state_dir = temp_dir("deferred_session_state");
+    std::env::set_var("MANTIS_STATE_DIR", &state_dir);
     let root = temp_dir("deferred_session");
     let sub = root.join("sub");
     fs::create_dir_all(&sub).unwrap();
@@ -657,5 +665,7 @@ fn saving_a_deferred_tab_keeps_its_stored_session() {
 
     deferred.ensure_loaded();
     assert!(deferred.expanded.contains(&sub), "loading restores it");
+    std::env::remove_var("MANTIS_STATE_DIR");
     fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&state_dir).ok();
 }

@@ -74,7 +74,7 @@ pub(crate) fn dropdown_scroll_offset(selected: usize, visible_rows: usize) -> us
 impl App {
     /// Opens the first menu in the menu bar.
     pub(crate) fn open_menu_bar(&mut self) {
-        self.menu_bar_state = Some(MenuBarState {
+        self.overlays.menu_bar_state = Some(MenuBarState {
             menu_index: 0,
             selected: 0,
         });
@@ -83,10 +83,10 @@ impl App {
     /// Handles keyboard navigation while a menu dropdown is open.
     pub(crate) fn handle_menu_bar_key(&mut self, key: KeyEvent) {
         if key.code == KeyCode::Esc || key.code == KeyCode::F(10) {
-            self.menu_bar_state = None;
+            self.overlays.menu_bar_state = None;
             return;
         }
-        let Some(mut state) = self.menu_bar_state else {
+        let Some(mut state) = self.overlays.menu_bar_state else {
             return;
         };
         match key.code {
@@ -118,14 +118,14 @@ impl App {
                 if let Some(item) = menu_actions(self, MENUS[state.menu_index]).get(state.selected)
                 {
                     let id = item.id.clone();
-                    self.menu_bar_state = None;
+                    self.overlays.menu_bar_state = None;
                     self.dispatch_action_id(&id);
                     return;
                 }
             }
             _ => {}
         }
-        self.menu_bar_state = Some(state);
+        self.overlays.menu_bar_state = Some(state);
     }
 
     /// Routes pointer movement and clicks within the menu row and dropdown.
@@ -136,34 +136,34 @@ impl App {
             event.kind,
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp
         ) {
-            if let Some(mut state) = self.menu_bar_state {
+            if let Some(mut state) = self.overlays.menu_bar_state {
                 let count = menu_actions(self, MENUS[state.menu_index]).len();
                 state.selected = match event.kind {
                     MouseEventKind::ScrollDown => (state.selected + 1).min(count.saturating_sub(1)),
                     MouseEventKind::ScrollUp => state.selected.saturating_sub(1),
                     _ => state.selected,
                 };
-                self.menu_bar_state = Some(state);
+                self.overlays.menu_bar_state = Some(state);
             }
             return;
         }
         if matches!(event.kind, MouseEventKind::Moved) {
             if in_bar {
-                let Some(state) = self.menu_bar_state else {
+                let Some(state) = self.overlays.menu_bar_state else {
                     return;
                 };
                 if let Some(index) =
                     crate::ui::menu_bar::menu_index_at(self.geo.menu_bar_area, event.column)
                 {
                     if index != state.menu_index {
-                        self.menu_bar_state = Some(MenuBarState {
+                        self.overlays.menu_bar_state = Some(MenuBarState {
                             menu_index: index,
                             selected: 0,
                         });
                     }
                 }
             } else if in_dropdown {
-                if let Some(state) = self.menu_bar_state {
+                if let Some(state) = self.overlays.menu_bar_state {
                     if event.row <= self.geo.menu_dropdown_area.y
                         || event.row >= self.geo.menu_dropdown_area.bottom().saturating_sub(1)
                     {
@@ -175,7 +175,7 @@ impl App {
                         + event.row.saturating_sub(self.geo.menu_dropdown_area.y + 1) as usize;
                     let count = menu_actions(self, MENUS[state.menu_index]).len();
                     if row < count {
-                        if let Some(state) = self.menu_bar_state.as_mut() {
+                        if let Some(state) = self.overlays.menu_bar_state.as_mut() {
                             state.selected = row;
                         }
                     }
@@ -188,9 +188,10 @@ impl App {
                 let index =
                     crate::ui::menu_bar::menu_index_at(self.geo.menu_bar_area, event.column);
                 let already_open = self
+                    .overlays
                     .menu_bar_state
                     .is_some_and(|state| Some(state.menu_index) == index);
-                self.menu_bar_state = match index {
+                self.overlays.menu_bar_state = match index {
                     Some(index) if !already_open => Some(MenuBarState {
                         menu_index: index,
                         selected: 0,
@@ -200,7 +201,7 @@ impl App {
                 return;
             }
             if in_dropdown {
-                let Some(state) = self.menu_bar_state else {
+                let Some(state) = self.overlays.menu_bar_state else {
                     return;
                 };
                 if event.row <= self.geo.menu_dropdown_area.y
@@ -213,12 +214,12 @@ impl App {
                     + event.row.saturating_sub(self.geo.menu_dropdown_area.y + 1) as usize;
                 if let Some(item) = menu_actions(self, MENUS[state.menu_index]).get(row) {
                     let id = item.id.clone();
-                    self.menu_bar_state = None;
+                    self.overlays.menu_bar_state = None;
                     self.dispatch_action_id(&id);
                 }
                 return;
             }
-            self.menu_bar_state = None;
+            self.overlays.menu_bar_state = None;
         }
     }
 }

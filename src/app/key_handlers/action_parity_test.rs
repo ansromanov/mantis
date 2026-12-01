@@ -78,8 +78,11 @@ fn file_search_opens_the_tree_filter_from_the_tree_on_both_paths() {
         key('/'),
         "search_files",
         |app, path| {
-            assert!(app.tree_filter.is_some(), "{path}: tree filter opens");
-            assert!(app.command_palette.is_none(), "{path}");
+            assert!(
+                app.overlays.tree_filter.is_some(),
+                "{path}: tree filter opens"
+            );
+            assert!(app.overlays.command_palette.is_none(), "{path}");
         },
     );
 }

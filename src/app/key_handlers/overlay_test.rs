@@ -62,9 +62,9 @@ fn ctrl_l_requests_a_full_redraw_even_while_an_overlay_is_open() {
 fn bookmarks_overlay_escape_closes_picker() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bookmarks = Some(RecentFilesState::new(vec![root.join("a.txt")]));
+    app.overlays.bookmarks = Some(RecentFilesState::new(vec![root.join("a.txt")]));
     app.handle_bookmarks_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.bookmarks.is_none());
+    assert!(app.overlays.bookmarks.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -202,9 +202,9 @@ fn handle_goto_line_key_activate_relative_uses_content_scroll_without_cursor() {
 fn handle_revision_key_esc_closes_without_entering_compare_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(RevisionPicker::new(&root));
+    app.overlays.revision_picker = Some(RevisionPicker::new(&root));
     app.handle_revision_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
@@ -213,11 +213,11 @@ fn handle_revision_key_esc_closes_without_entering_compare_mode() {
 fn handle_revision_key_char_appends_to_query() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(RevisionPicker::new(&root));
+    app.overlays.revision_picker = Some(RevisionPicker::new(&root));
     for c in "HEAD".chars() {
         app.handle_revision_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
-    assert_eq!(app.revision_picker.as_ref().unwrap().query, "HEAD");
+    assert_eq!(app.overlays.revision_picker.as_ref().unwrap().query, "HEAD");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -226,9 +226,9 @@ fn handle_revision_key_enter_with_empty_query_and_empty_items_closes_without_ent
     let root = temp_tree();
     let mut app = app_for(&root);
     // A picker with no items and empty query: nothing to select and nothing typed.
-    app.revision_picker = Some(RevisionPicker::for_test(vec![]));
+    app.overlays.revision_picker = Some(RevisionPicker::for_test(vec![]));
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     assert!(
         app.git.compare_base.is_none(),
         "empty revision must not enter compare mode"
@@ -242,9 +242,9 @@ fn handle_revision_key_enter_with_empty_query_selects_first_item() {
     let mut app = app_for(&root);
     // An unborn repository has no resolvable shortcut, so Enter must not
     // enter compare mode.
-    app.revision_picker = Some(RevisionPicker::new(&root));
+    app.overlays.revision_picker = Some(RevisionPicker::new(&root));
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
@@ -254,12 +254,12 @@ fn handle_revision_key_enter_with_selection_enters_compare_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     // Build a picker with a known item, bypassing git shell-out.
-    app.revision_picker = Some(RevisionPicker::for_test(vec![RevisionItem {
+    app.overlays.revision_picker = Some(RevisionPicker::for_test(vec![RevisionItem {
         rev: "HEAD".into(),
         display: "HEAD (current)".into(),
     }]));
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     assert_eq!(app.git.compare_base.as_deref(), Some("HEAD"));
     assert!(app.git.mode);
     fs::remove_dir_all(&root).ok();
@@ -276,9 +276,9 @@ fn handle_revision_key_enter_with_empty_filtered_list_uses_typed_query() {
     picker.query = "HEAD~3".to_string();
     // Manually clear filtered since refilter from for_test would match.
     picker.filtered = vec![];
-    app.revision_picker = Some(picker);
+    app.overlays.revision_picker = Some(picker);
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     assert_eq!(app.git.compare_base.as_deref(), Some("HEAD~3"));
     assert!(app.git.mode);
     fs::remove_dir_all(&root).ok();
@@ -288,7 +288,7 @@ fn handle_revision_key_enter_with_empty_filtered_list_uses_typed_query() {
 fn handle_revision_key_down_navigates_list() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(RevisionPicker::for_test(vec![
+    app.overlays.revision_picker = Some(RevisionPicker::for_test(vec![
         RevisionItem {
             rev: "HEAD".into(),
             display: "HEAD (current)".into(),
@@ -299,7 +299,7 @@ fn handle_revision_key_down_navigates_list() {
         },
     ]));
     app.handle_revision_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert_eq!(app.revision_picker.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.revision_picker.as_ref().unwrap().selected, 1);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -323,29 +323,29 @@ fn handle_revision_key_left_right_switches_tabs_when_query_empty() {
     }];
     picker.rebuild_items(); // starts in Commits tab
 
-    app.revision_picker = Some(picker);
+    app.overlays.revision_picker = Some(picker);
 
     // Press Right -> switches to Tags
     app.handle_revision_key(KeyEvent::new(KeyCode::Right, KeyModifiers::empty()));
     assert_eq!(
-        app.revision_picker.as_ref().unwrap().tab,
+        app.overlays.revision_picker.as_ref().unwrap().tab,
         crate::search::RevisionTab::Tags
     );
 
     // Press Left -> switches back to Commits
     app.handle_revision_key(KeyEvent::new(KeyCode::Left, KeyModifiers::empty()));
     assert_eq!(
-        app.revision_picker.as_ref().unwrap().tab,
+        app.overlays.revision_picker.as_ref().unwrap().tab,
         crate::search::RevisionTab::Commits
     );
 
     // Let's type something so query is NOT empty
-    app.revision_picker.as_mut().unwrap().query = "abc".to_string();
+    app.overlays.revision_picker.as_mut().unwrap().query = "abc".to_string();
 
     // Press Right -> should NOT switch tab because query is not empty
     app.handle_revision_key(KeyEvent::new(KeyCode::Right, KeyModifiers::empty()));
     assert_eq!(
-        app.revision_picker.as_ref().unwrap().tab,
+        app.overlays.revision_picker.as_ref().unwrap().tab,
         crate::search::RevisionTab::Commits
     );
 
@@ -371,7 +371,7 @@ fn tree_filter_jump_scrolls_match_into_view() {
         width: 40,
         height: 3,
     };
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
 
     // Type a query matching only the far-down file.
     for c in "zzz".chars() {
@@ -429,7 +429,7 @@ fn in_file_search_down_advances_current_match() {
 fn tree_filter_down_moves_to_next_match_and_clamps() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let visible = vec![0usize, 2, 5];
     app.tree_visible_indices = Some(visible.clone());
     app.geo.tree_area = Rect {
@@ -465,7 +465,7 @@ fn tree_filter_down_moves_to_next_match_and_clamps() {
 fn tree_filter_up_moves_to_prev_match_and_clamps() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let visible = vec![0usize, 2, 5];
     app.tree_visible_indices = Some(visible.clone());
     app.geo.tree_area = Rect {
@@ -501,7 +501,7 @@ fn tree_filter_up_moves_to_prev_match_and_clamps() {
 fn tree_filter_pagedown_advances_by_page_and_clamps() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     // A large visible set so we can test page scrolling.
     let visible: Vec<usize> = (0..50).collect();
     app.tree_visible_indices = Some(visible.clone());
@@ -539,7 +539,7 @@ fn tree_filter_pagedown_advances_by_page_and_clamps() {
 fn tree_filter_pageup_goes_back_by_page_and_clamps() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let visible: Vec<usize> = (0..50).collect();
     app.tree_visible_indices = Some(visible.clone());
     app.geo.tree_area = Rect {
@@ -576,9 +576,9 @@ fn tree_filter_pageup_goes_back_by_page_and_clamps() {
 fn tree_filter_typing_after_navigation_jumps_to_first_match() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     for c in "a".chars() {
-        app.tree_filter.as_mut().unwrap().push(c);
+        app.overlays.tree_filter.as_mut().unwrap().push(c);
     }
     let visible = vec![0usize, 1];
     app.tree_visible_indices = Some(visible.clone());
@@ -614,12 +614,12 @@ fn tree_filter_j_types_when_query_non_empty() {
     let mut app = app_for(&root);
     let mut f = TreeFilter::new();
     f.push('a'); // query non-empty
-    app.tree_filter = Some(f);
+    app.overlays.tree_filter = Some(f);
     app.tree_selected = 0;
     // 'j' must append to query, not navigate
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()));
     assert_eq!(
-        app.tree_filter.as_ref().map(|f| f.query.as_str()),
+        app.overlays.tree_filter.as_ref().map(|f| f.query.as_str()),
         Some("aj"),
         "'j' must append to query when query is non-empty"
     );
@@ -633,12 +633,12 @@ fn tree_filter_k_types_when_query_non_empty() {
     let mut app = app_for(&root);
     let mut f = TreeFilter::new();
     f.push('a'); // query non-empty
-    app.tree_filter = Some(f);
+    app.overlays.tree_filter = Some(f);
     app.tree_selected = 0;
     // 'k' must append to query, not navigate
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::empty()));
     assert_eq!(
-        app.tree_filter.as_ref().map(|f| f.query.as_str()),
+        app.overlays.tree_filter.as_ref().map(|f| f.query.as_str()),
         Some("ak"),
         "'k' must append to query when query is non-empty"
     );
@@ -650,9 +650,9 @@ fn tree_filter_k_types_when_query_non_empty() {
 fn tree_filter_esc_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none());
+    assert!(app.overlays.tree_filter.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -677,7 +677,7 @@ fn tree_filter_enter_on_file_opens_it() {
     let mut app = app_for(&root);
     // App::new opens the first file. Clear state so we can test Enter opens it.
     app.current_file = None;
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let file_idx = app
         .nodes
         .iter()
@@ -686,7 +686,10 @@ fn tree_filter_enter_on_file_opens_it() {
     app.tree_selected = file_idx;
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     app.pump_loads();
-    assert!(app.tree_filter.is_none(), "filter must close on Enter");
+    assert!(
+        app.overlays.tree_filter.is_none(),
+        "filter must close on Enter"
+    );
     assert_eq!(
         app.current_file.as_deref(),
         Some(root.join("a.txt").as_path())
@@ -700,7 +703,7 @@ fn tree_filter_enter_on_dir_toggles_expansion() {
     fs::create_dir_all(root.join("sub")).unwrap();
     fs::write(root.join("sub").join("c.txt"), "nested\n").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let dir_idx = app
         .nodes
         .iter()
@@ -712,7 +715,10 @@ fn tree_filter_enter_on_dir_toggles_expansion() {
         "sub must not be expanded initially"
     );
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none(), "filter must close on Enter");
+    assert!(
+        app.overlays.tree_filter.is_none(),
+        "filter must close on Enter"
+    );
     assert!(
         app.expanded.contains(&root.join("sub")),
         "sub must be expanded after Enter"
@@ -726,7 +732,7 @@ fn tree_filter_typing_finds_match_in_collapsed_subdirectory() {
     fs::create_dir_all(root.join("sub")).unwrap();
     fs::write(root.join("sub").join("needle.txt"), "hidden\n").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     assert!(
         !app.expanded.contains(&root.join("sub")),
         "sub must not be expanded initially"
@@ -756,13 +762,13 @@ fn tree_filter_esc_restores_previous_expansion_state() {
     fs::create_dir_all(root.join("sub")).unwrap();
     fs::write(root.join("sub").join("needle.txt"), "hidden\n").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     for c in "needle".chars() {
         app.handle_tree_filter_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
     assert!(app.expanded.contains(&root.join("sub")));
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none());
+    assert!(app.overlays.tree_filter.is_none());
     assert!(
         !app.expanded.contains(&root.join("sub")),
         "dismissing the filter must restore the pre-filter expansion state"
@@ -776,7 +782,7 @@ fn tree_filter_activate_restores_previous_expansion_state() {
     fs::create_dir_all(root.join("sub")).unwrap();
     fs::write(root.join("sub").join("needle.txt"), "hidden\n").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     for c in "needle".chars() {
         app.handle_tree_filter_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
@@ -784,7 +790,7 @@ fn tree_filter_activate_restores_previous_expansion_state() {
 
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
 
-    assert!(app.tree_filter.is_none());
+    assert!(app.overlays.tree_filter.is_none());
     assert!(
         !app.expanded.contains(&root.join("sub")),
         "activating a match must restore the pre-filter expansion state"
@@ -798,7 +804,7 @@ fn tree_filter_backspace_to_empty_restores_previous_expansion_state() {
     fs::create_dir_all(root.join("sub")).unwrap();
     fs::write(root.join("sub").join("needle.txt"), "hidden\n").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
     assert!(app.expanded.contains(&root.join("sub")));
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
@@ -815,7 +821,7 @@ fn tree_filter_esc_does_not_activate() {
     let mut app = app_for(&root);
     // App::new opens the first file; clear so we can test Esc doesn't open one.
     app.current_file = None;
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let file_idx = app
         .nodes
         .iter()
@@ -823,7 +829,10 @@ fn tree_filter_esc_does_not_activate() {
         .expect("a.txt must be in the tree");
     app.tree_selected = file_idx;
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_none(), "filter must close on Esc");
+    assert!(
+        app.overlays.tree_filter.is_none(),
+        "filter must close on Esc"
+    );
     assert!(app.current_file.is_none(), "Esc must not open a file");
     fs::remove_dir_all(&root).ok();
 }
@@ -837,7 +846,7 @@ fn tree_filter_regex_matches_files() {
     fs::write(root.join("readme.md"), "").unwrap();
     // Rebuild the app so it sees the new files
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
 
     // Type a regex that matches .rs files only, not .md
     for c in r"\.rs$".chars() {
@@ -854,7 +863,7 @@ fn tree_filter_regex_matches_files() {
     );
 
     // Verify the filter's matches_name works correctly for each node.
-    let filter = app.tree_filter.as_ref().unwrap();
+    let filter = app.overlays.tree_filter.as_ref().unwrap();
     assert!(filter.matches_name("main.rs"), "regex should match main.rs");
     assert!(
         filter.matches_name("main_test.rs"),
@@ -873,7 +882,7 @@ fn tree_filter_invalid_regex_falls_back_to_substring() {
     fs::write(root.join("file[1].txt"), "").unwrap();
     fs::write(root.join("file1.txt"), "").unwrap();
     let mut app = app_for(&root);
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
 
     // Unclosed bracket is not a valid regex, falls back to substring match
     for c in "[1".chars() {
@@ -896,14 +905,14 @@ fn tree_filter_invalid_regex_falls_back_to_substring() {
 fn handle_theme_key_down_keeps_picker_open_for_preview() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
-    let before = app.theme_picker.as_ref().unwrap().selected;
+    app.overlays.theme_picker = Some(ThemePicker::default());
+    let before = app.overlays.theme_picker.as_ref().unwrap().selected;
     app.handle_theme_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert!(
-        app.theme_picker.is_some(),
+        app.overlays.theme_picker.is_some(),
         "picker must stay open after navigation preview"
     );
-    let after = app.theme_picker.as_ref().unwrap().selected;
+    let after = app.overlays.theme_picker.as_ref().unwrap().selected;
     assert_ne!(after, before, "selection must advance on Down");
     fs::remove_dir_all(&root).ok();
 }
@@ -912,14 +921,14 @@ fn handle_theme_key_down_keeps_picker_open_for_preview() {
 fn handle_theme_key_up_clamps_and_does_not_close() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     // Up at index 0 should clamp, not close
     app.handle_theme_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
     assert!(
-        app.theme_picker.is_some(),
+        app.overlays.theme_picker.is_some(),
         "picker must stay open after Up at top"
     );
-    assert_eq!(app.theme_picker.as_ref().unwrap().selected, 0);
+    assert_eq!(app.overlays.theme_picker.as_ref().unwrap().selected, 0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -927,9 +936,9 @@ fn handle_theme_key_up_clamps_and_does_not_close() {
 fn handle_theme_key_down_previews_selected_theme_colors() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     app.handle_theme_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    let picker = app.theme_picker.as_ref().unwrap();
+    let picker = app.overlays.theme_picker.as_ref().unwrap();
     let previewed_name = picker.selected_name().unwrap().to_string();
     let previewed = picker.selected_theme().unwrap().clone();
     assert_eq!(
@@ -950,16 +959,19 @@ fn handle_theme_key_esc_closes_and_reverts() {
     let mut app = app_for(&root);
     let original_accent = app.theme.accent;
     let original_config_name = app.config.theme.name.clone();
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     // Navigate to create a preview state first
     app.handle_theme_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert!(
-        app.theme_picker.is_some(),
+        app.overlays.theme_picker.is_some(),
         "picker must stay open after preview"
     );
     // Esc should close and revert
     app.handle_theme_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none(), "picker must close on Esc");
+    assert!(
+        app.overlays.theme_picker.is_none(),
+        "picker must close on Esc"
+    );
     assert_eq!(
         app.theme.accent, original_accent,
         "Esc must restore the theme that was active before the picker opened"
@@ -975,8 +987,8 @@ fn handle_theme_key_esc_closes_and_reverts() {
 fn theme_activation_clears_a_stale_context_menu() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
-    app.context_menu = Some(crate::app::ContextMenuState {
+    app.overlays.theme_picker = Some(ThemePicker::default());
+    app.overlays.context_menu = Some(crate::app::ContextMenuState {
         entries: Vec::new(),
         selected: 0,
         anchor: (0, 0),
@@ -987,8 +999,8 @@ fn theme_activation_clears_a_stale_context_menu() {
         submenu_stack: Vec::new(),
     });
     app.handle_theme_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none());
-    assert!(app.context_menu.is_none());
+    assert!(app.overlays.theme_picker.is_none());
+    assert!(app.overlays.context_menu.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -999,10 +1011,13 @@ fn handle_theme_key_esc_falls_back_to_default_for_unloadable_config_theme() {
     // A config theme name that doesn't resolve to any bundled/user theme.
     app.config.theme.name = Some("does-not-exist".to_string());
     let default_accent = crate::theme::Theme::load("default").unwrap().accent;
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     app.handle_theme_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     app.handle_theme_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none(), "picker must close on Esc");
+    assert!(
+        app.overlays.theme_picker.is_none(),
+        "picker must close on Esc"
+    );
     assert_eq!(
         app.theme.accent, default_accent,
         "reverting to an unloadable config theme must fall back to the default theme"
@@ -1014,19 +1029,22 @@ fn handle_theme_key_esc_falls_back_to_default_for_unloadable_config_theme() {
 fn handle_theme_key_enter_commits_and_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     // Filter to "default" for a predictable selection
     for c in "default".chars() {
         app.handle_theme_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
-    let picker = app.theme_picker.as_ref().unwrap();
+    let picker = app.overlays.theme_picker.as_ref().unwrap();
     assert_eq!(
         picker.selected_name(),
         Some("default"),
         "typing 'default' should select the default theme"
     );
     app.handle_theme_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.theme_picker.is_none(), "picker must close on Enter");
+    assert!(
+        app.overlays.theme_picker.is_none(),
+        "picker must close on Enter"
+    );
     assert_eq!(
         app.config.theme.name.as_deref(),
         Some("default"),
@@ -1039,18 +1057,18 @@ fn handle_theme_key_enter_commits_and_closes() {
 fn handle_theme_key_query_typing_previews_first_match() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     // Typing narrows the list and resets selection — the first match is previewed.
     // "monokai" is a bundled theme; use a query short enough to match something.
     for c in "monokai".chars() {
         app.handle_theme_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
     assert!(
-        app.theme_picker.is_some(),
+        app.overlays.theme_picker.is_some(),
         "picker must stay open during query typing"
     );
     // After typing, the first (selected) item should start with "monokai".
-    let picker = app.theme_picker.as_ref().unwrap();
+    let picker = app.overlays.theme_picker.as_ref().unwrap();
     assert_eq!(
         picker.selected_name(),
         Some("monokai"),
@@ -1076,8 +1094,8 @@ fn handle_command_key_enter_dispatches_selected_command() {
         .iter()
         .position(|c| c.action_id == "quit")
         .expect("quit must be in COMMANDS");
-    app.command_palette = Some(CommandPalette::default());
-    if let Some(p) = &mut app.command_palette {
+    app.overlays.command_palette = Some(CommandPalette::default());
+    if let Some(p) = &mut app.overlays.command_palette {
         p.filtered = vec![idx];
         p.selected = 0;
     }
@@ -1088,7 +1106,7 @@ fn handle_command_key_enter_dispatches_selected_command() {
         "Enter on the 'quit' palette entry must dispatch it"
     );
     assert!(
-        app.command_palette.is_none(),
+        app.overlays.command_palette.is_none(),
         "dispatching a command must close the palette"
     );
     fs::remove_dir_all(&root).ok();
@@ -1215,20 +1233,20 @@ fn handle_bug_report_key_handling() {
 
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bug_report = Some(BugReportState::default());
+    app.overlays.bug_report = Some(BugReportState::default());
 
     // Type "Hi"
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::empty()));
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::empty()));
     assert_eq!(
-        app.bug_report.as_ref().unwrap().text,
+        app.overlays.bug_report.as_ref().unwrap().text,
         vec!["Hi".to_string()]
     );
 
     // Press Enter (newline)
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert_eq!(
-        app.bug_report.as_ref().unwrap().text,
+        app.overlays.bug_report.as_ref().unwrap().text,
         vec!["Hi".to_string(), "".to_string()]
     );
 
@@ -1237,20 +1255,20 @@ fn handle_bug_report_key_handling() {
         app.handle_bug_report_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
     }
     assert_eq!(
-        app.bug_report.as_ref().unwrap().text,
+        app.overlays.bug_report.as_ref().unwrap().text,
         vec!["Hi".to_string(), "there".to_string()]
     );
 
     // Test Backspace
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
     assert_eq!(
-        app.bug_report.as_ref().unwrap().text,
+        app.overlays.bug_report.as_ref().unwrap().text,
         vec!["Hi".to_string(), "ther".to_string()]
     );
 
     // Test Ctrl+S to submit & save
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
-    assert!(app.bug_report.is_none());
+    assert!(app.overlays.bug_report.is_none());
 
     let saved: Vec<_> = fs::read_dir(state_dir.path().join("bug-reports"))
         .unwrap()
@@ -1266,33 +1284,42 @@ fn handle_bug_report_key_handling() {
 fn handle_bug_report_key_title_editing_and_focus_toggle() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bug_report = Some(BugReportState::default());
+    app.overlays.bug_report = Some(BugReportState::default());
     assert_eq!(
-        app.bug_report.as_ref().unwrap().focus,
+        app.overlays.bug_report.as_ref().unwrap().focus,
         crate::search::BugReportFocus::Description
     );
 
     // Tab switches focus to the title field.
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
     assert_eq!(
-        app.bug_report.as_ref().unwrap().focus,
+        app.overlays.bug_report.as_ref().unwrap().focus,
         crate::search::BugReportFocus::Title
     );
 
     // Typing while the title is focused edits the title, not the description.
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Char('!'), KeyModifiers::empty()));
-    assert_eq!(app.bug_report.as_ref().unwrap().title, "App Bug Repor!");
-    assert_eq!(app.bug_report.as_ref().unwrap().text, vec!["".to_string()]);
+    assert_eq!(
+        app.overlays.bug_report.as_ref().unwrap().title,
+        "App Bug Repor!"
+    );
+    assert_eq!(
+        app.overlays.bug_report.as_ref().unwrap().text,
+        vec!["".to_string()]
+    );
 
     // Enter while the title is focused moves focus to the description instead
     // of inserting a newline into the title.
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert_eq!(
-        app.bug_report.as_ref().unwrap().focus,
+        app.overlays.bug_report.as_ref().unwrap().focus,
         crate::search::BugReportFocus::Description
     );
-    assert_eq!(app.bug_report.as_ref().unwrap().title, "App Bug Repor!");
+    assert_eq!(
+        app.overlays.bug_report.as_ref().unwrap().title,
+        "App Bug Repor!"
+    );
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1301,10 +1328,10 @@ fn handle_bug_report_key_title_editing_and_focus_toggle() {
 fn handle_bug_report_key_esc_closes_modal() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bug_report = Some(BugReportState::default());
+    app.overlays.bug_report = Some(BugReportState::default());
 
     app.handle_bug_report_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.bug_report.is_none());
+    assert!(app.overlays.bug_report.is_none());
 
     fs::remove_dir_all(&root).ok();
 }
@@ -1315,9 +1342,9 @@ fn handle_bug_report_key_esc_closes_modal() {
 fn palette_slash_prefix_creates_file_sub_picker() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
-    let p = app.command_palette.as_ref().unwrap();
+    let p = app.overlays.command_palette.as_ref().unwrap();
     assert_eq!(p.route(), crate::command_palette::PaletteRoute::Files);
     assert!(
         p.route_search().is_some(),
@@ -1330,17 +1357,17 @@ fn palette_slash_prefix_creates_file_sub_picker() {
 fn palette_tab_toggles_files_and_content_both_ways() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
     assert_eq!(
-        app.command_palette.as_ref().unwrap().route(),
+        app.overlays.command_palette.as_ref().unwrap().route(),
         crate::command_palette::PaletteRoute::Content,
         "Tab in the files route switches to content"
     );
     app.handle_command_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::empty()));
     assert_eq!(
-        app.command_palette.as_ref().unwrap().route(),
+        app.overlays.command_palette.as_ref().unwrap().route(),
         crate::command_palette::PaletteRoute::Files,
         "Tab in the content route switches back to files"
     );
@@ -1351,15 +1378,19 @@ fn palette_tab_toggles_files_and_content_both_ways() {
 fn palette_esc_in_routed_mode_returns_to_commands_then_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     app.handle_command_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    let p = app.command_palette.as_ref().expect("palette stays open");
+    let p = app
+        .overlays
+        .command_palette
+        .as_ref()
+        .expect("palette stays open");
     assert_eq!(p.route(), crate::command_palette::PaletteRoute::Commands);
     assert!(p.route_search().is_none());
     app.handle_command_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(
-        app.command_palette.is_none(),
+        app.overlays.command_palette.is_none(),
         "second Esc closes the palette"
     );
     fs::remove_dir_all(&root).ok();
@@ -1372,9 +1403,10 @@ fn palette_goto_line_route_enter_jumps_and_closes() {
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
     app.active_line = 0;
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
     app.handle_command_key(KeyEvent::new(KeyCode::Char(':'), KeyModifiers::empty()));
     assert!(app
+        .overlays
         .command_palette
         .as_ref()
         .unwrap()
@@ -1383,7 +1415,10 @@ fn palette_goto_line_route_enter_jumps_and_closes() {
     app.handle_command_key(KeyEvent::new(KeyCode::Char('2'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Char('0'), KeyModifiers::empty()));
     app.handle_command_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.command_palette.is_none(), "Enter closes the palette");
+    assert!(
+        app.overlays.command_palette.is_none(),
+        "Enter closes the palette"
+    );
     assert_eq!(
         app.active_line, 19,
         "palette goto-line matches the standalone dialog"
@@ -1413,9 +1448,9 @@ fn repo_log_with_commits(root: PathBuf, n: usize) -> crate::search::RepoLogState
 fn handle_repo_log_key_esc_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.repo_log = Some(repo_log_with_commits(root.clone(), 2));
+    app.overlays.repo_log = Some(repo_log_with_commits(root.clone(), 2));
     app.handle_repo_log_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1425,9 +1460,9 @@ fn handle_repo_log_key_enter_enters_commit_mode() {
     let mut app = app_for(&root);
     let mut s = repo_log_with_commits(root.clone(), 2);
     s.selected = 1;
-    app.repo_log = Some(s);
+    app.overlays.repo_log = Some(s);
     app.handle_repo_log_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     assert_eq!(app.git.commit_base, None);
     assert!(app.status_message.is_some());
     fs::remove_dir_all(&root).ok();
@@ -1437,9 +1472,9 @@ fn handle_repo_log_key_enter_enters_commit_mode() {
 fn handle_repo_log_key_char_appends_to_query() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.repo_log = Some(repo_log_with_commits(root.clone(), 2));
+    app.overlays.repo_log = Some(repo_log_with_commits(root.clone(), 2));
     app.handle_repo_log_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
-    assert_eq!(app.repo_log.as_ref().unwrap().query, "c");
+    assert_eq!(app.overlays.repo_log.as_ref().unwrap().query, "c");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1451,9 +1486,9 @@ fn handle_repo_log_key_j_with_query_is_text_not_paging() {
     let mut app = app_for(&root);
     let mut s = repo_log_with_commits(root.clone(), 2);
     s.push('c'); // non-empty query; both fabricated subjects match "c"
-    app.repo_log = Some(s);
+    app.overlays.repo_log = Some(s);
     app.handle_repo_log_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()));
-    assert_eq!(app.repo_log.as_ref().unwrap().query, "cj");
+    assert_eq!(app.overlays.repo_log.as_ref().unwrap().query, "cj");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1461,9 +1496,9 @@ fn handle_repo_log_key_j_with_query_is_text_not_paging() {
 fn worktree_picker_escape_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
-    assert!(app.worktree_picker.is_none());
+    assert!(app.overlays.worktree_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1472,7 +1507,7 @@ fn worktree_picker_ctrl_enter_requests_open_root_tab() {
     let root = temp_tree();
     let target = temp_tree();
     let mut app = app_for(&root);
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
         crate::git::WorktreeItem {
             worktree: crate::git::Worktree {
                 path: target.clone(),
@@ -1487,7 +1522,7 @@ fn worktree_picker_ctrl_enter_requests_open_root_tab() {
 
     app.handle_worktree_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
 
-    assert!(app.worktree_picker.is_none());
+    assert!(app.overlays.worktree_picker.is_none());
     assert_eq!(
         app.tab_action_request,
         Some(crate::app::TabAction::OpenRoot(target.clone()))
@@ -1502,7 +1537,7 @@ fn worktree_picker_enter_keeps_switching_the_current_root() {
     let root = temp_tree();
     let target = temp_tree();
     let mut app = app_for(&root);
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
         crate::git::WorktreeItem {
             worktree: crate::git::Worktree {
                 path: target.clone(),
@@ -1539,7 +1574,7 @@ fn worktree_picker_new_tab_mode_uses_enter_to_request_open_root_tab() {
         changed: 0,
     }]);
     picker.open_in_new_tab = true;
-    app.worktree_picker = Some(picker);
+    app.overlays.worktree_picker = Some(picker);
 
     app.handle_worktree_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
 
@@ -1555,9 +1590,9 @@ fn worktree_picker_new_tab_mode_uses_enter_to_request_open_root_tab() {
 fn tree_filter_key_handler_owns_navigation_while_open() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
     app.handle_tree_filter_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
-    assert!(app.tree_filter.is_some());
+    assert!(app.overlays.tree_filter.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1577,11 +1612,11 @@ fn command_palette_at_prefix_opens_symbol_picker() {
             parent: None,
         }],
     );
-    app.command_palette = Some(CommandPalette::default());
+    app.overlays.command_palette = Some(CommandPalette::default());
 
     app.handle_command_key(KeyEvent::new(KeyCode::Char('@'), KeyModifiers::empty()));
 
-    let palette = app.command_palette.as_ref().unwrap();
+    let palette = app.overlays.command_palette.as_ref().unwrap();
     assert_eq!(
         palette.route(),
         crate::command_palette::PaletteRoute::Symbols

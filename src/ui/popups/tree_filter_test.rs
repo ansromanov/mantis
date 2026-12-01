@@ -21,7 +21,7 @@ fn make_app(root: &std::path::Path) -> App {
 fn draw_tree_filter_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.tree_filter = None;
+    app.overlays.tree_filter = None;
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -33,7 +33,7 @@ fn draw_tree_filter_none_does_not_panic() {
 fn draw_tree_filter_some_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.tree_filter = Some(TreeFilter::new());
+    app.overlays.tree_filter = Some(TreeFilter::new());
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal

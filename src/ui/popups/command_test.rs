@@ -45,7 +45,7 @@ fn pinned_entries_show_star_prefix_when_query_empty() {
         }
     }
     let keymap = app.keys().clone();
-    app.command_palette = Some(CommandPalette::new(
+    app.overlays.command_palette = Some(CommandPalette::new(
         &keymap,
         order,
         1,
@@ -87,7 +87,7 @@ fn star_prefix_hidden_when_query_is_typed() {
     );
     // Typing a query disables the pin prefix.
     palette.push('h');
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -111,14 +111,14 @@ fn category_label_appears_in_palette_rendering() {
         .position(|c| c.action_id == "git_mode_toggle")
         .expect("git_mode_toggle must be in COMMANDS");
     let keymap = app.keys().clone();
-    app.command_palette = Some(CommandPalette::new(
+    app.overlays.command_palette = Some(CommandPalette::new(
         &keymap,
         (0..crate::command_palette::COMMANDS.len()).collect(),
         0,
         vec![None; crate::command_palette::COMMANDS.len()],
     ));
 
-    if let Some(p) = &mut app.command_palette {
+    if let Some(p) = &mut app.overlays.command_palette {
         p.filtered = vec![git_idx];
         p.selected = 0;
     }
@@ -144,14 +144,14 @@ fn description_appears_in_palette_rendering() {
         .position(|c| c.action_id == "help")
         .expect("help must be in COMMANDS");
     let keymap = app.keys().clone();
-    app.command_palette = Some(CommandPalette::new(
+    app.overlays.command_palette = Some(CommandPalette::new(
         &keymap,
         (0..crate::command_palette::COMMANDS.len()).collect(),
         0,
         vec![None; crate::command_palette::COMMANDS.len()],
     ));
 
-    if let Some(p) = &mut app.command_palette {
+    if let Some(p) = &mut app.overlays.command_palette {
         p.filtered = vec![help_idx];
         p.selected = 0;
     }
@@ -182,7 +182,7 @@ fn files_route_renders_title_prefix_and_results() {
     palette.enter_route(crate::command_palette::RoutePicker::Search(
         crate::search::SearchState::new(&app.root.clone(), false, false, 0, None),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -204,7 +204,7 @@ fn goto_line_route_renders_hint() {
     palette.enter_route(crate::command_palette::RoutePicker::GotoLine(
         crate::search::GotoLineState::new(),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -240,7 +240,7 @@ fn symbols_route_renders_symbol_name_and_source_line() {
             None,
         ),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();
@@ -271,7 +271,7 @@ fn diagnostics_route_renders_message_and_source_line() {
             source: "ruff:E999".into(),
         }]),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();

@@ -13,7 +13,7 @@ impl App {
     /// filtered list is empty) and Esc to close. Left/Right arrows switch
     /// between tabs when the query is empty.
     pub(super) fn handle_revision_key(&mut self, key: KeyEvent) {
-        let Some(ref mut p) = self.revision_picker else {
+        let Some(ref mut p) = self.overlays.revision_picker else {
             return;
         };
         // Left/Right switch tabs when the query is empty.
@@ -39,13 +39,13 @@ impl App {
                 } else {
                     None
                 };
-                self.revision_picker = None;
+                self.overlays.revision_picker = None;
                 if let Some(rev) = rev {
                     self.enter_compare_mode(rev);
                 }
             }
             OverlayKey::Close => {
-                self.revision_picker = None;
+                self.overlays.revision_picker = None;
             }
             _ => {}
         }
@@ -56,12 +56,12 @@ impl App {
     pub(super) fn handle_worktree_key(&mut self, key: KeyEvent) {
         use crossterm::event::KeyModifiers;
 
-        let Some(ref mut picker) = self.worktree_picker else {
+        let Some(ref mut picker) = self.overlays.worktree_picker else {
             return;
         };
         if key.code == KeyCode::Enter && key.modifiers.contains(KeyModifiers::CONTROL) {
             let path = picker.selected_path();
-            self.worktree_picker = None;
+            self.overlays.worktree_picker = None;
             if let Some(path) = path {
                 self.tab_action_request = Some(super::super::TabAction::OpenRoot(path));
             }
@@ -70,7 +70,7 @@ impl App {
         match handle_list_picker_key(picker, &key) {
             OverlayKey::Activate => {
                 let (path, open_in_new_tab) = (picker.selected_path(), picker.open_in_new_tab);
-                self.worktree_picker = None;
+                self.overlays.worktree_picker = None;
                 if let Some(path) = path {
                     if open_in_new_tab {
                         self.tab_action_request = Some(super::super::TabAction::OpenRoot(path));
@@ -79,7 +79,7 @@ impl App {
                     }
                 }
             }
-            OverlayKey::Close => self.worktree_picker = None,
+            OverlayKey::Close => self.overlays.worktree_picker = None,
             _ => {}
         }
     }

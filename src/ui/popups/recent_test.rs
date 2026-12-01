@@ -21,7 +21,7 @@ fn make_app(root: &std::path::Path) -> App {
 fn draw_recent_none_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.recent_files = None;
+    app.overlays.recent_files = None;
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -33,7 +33,7 @@ fn draw_recent_none_does_not_panic() {
 fn draw_recent_some_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.recent_files = Some(RecentFilesState::new(vec![]));
+    app.overlays.recent_files = Some(RecentFilesState::new(vec![]));
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal
@@ -45,7 +45,7 @@ fn draw_recent_some_does_not_panic() {
 fn draw_bookmarks_some_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.bookmarks = Some(RecentFilesState::new(vec![]));
+    app.overlays.bookmarks = Some(RecentFilesState::new(vec![]));
     let backend = TestBackend::new(80, 24);
     let mut terminal = Terminal::new(backend).unwrap();
     terminal

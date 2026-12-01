@@ -29,16 +29,17 @@ impl App {
         if paths.is_empty() {
             return;
         }
-        self.recent_files = Some(RecentFilesState::new(paths));
+        self.overlays.recent_files = Some(RecentFilesState::new(paths));
     }
 
     /// Opens the file selected in the recent-files overlay and closes it.
     pub(super) fn activate_recent_selection(&mut self) {
         let path = self
+            .overlays
             .recent_files
             .as_ref()
             .and_then(|r| r.selected_path().cloned());
-        self.recent_files = None;
+        self.overlays.recent_files = None;
         if let Some(path) = path {
             self.open_and_reveal(&path);
         }
@@ -71,16 +72,17 @@ impl App {
             self.set_status("bookmarks: no files bookmarked");
             return;
         }
-        self.bookmarks = Some(RecentFilesState::new(self.bookmark_paths.clone()));
+        self.overlays.bookmarks = Some(RecentFilesState::new(self.bookmark_paths.clone()));
     }
 
     /// Opens the selected bookmark and closes the picker.
     pub(super) fn activate_bookmark_selection(&mut self) {
         let path = self
+            .overlays
             .bookmarks
             .as_ref()
             .and_then(|picker| picker.selected_path().cloned());
-        self.bookmarks = None;
+        self.overlays.bookmarks = None;
         if let Some(path) = path {
             self.open_and_reveal(&path);
         }
@@ -103,16 +105,16 @@ impl App {
         if commits.is_empty() {
             return;
         }
-        self.history = Some(HistoryState::new(file, commits));
+        self.overlays.history = Some(HistoryState::new(file, commits));
     }
 
     /// Loads the diff of the selected revision into the content panel.
     pub(super) fn show_selected_revision(&mut self) {
-        let picked = self.history.as_ref().and_then(|h| {
+        let picked = self.overlays.history.as_ref().and_then(|h| {
             h.selected_commit()
                 .map(|c| (c.hash.clone(), c.short.clone(), h.file.clone()))
         });
-        self.history = None;
+        self.overlays.history = None;
         if let Some((hash, short, file)) = picked {
             let diff = crate::git::file_commit_diff(&self.root, &hash, &file);
             self.show_diff(&file, &short, &diff, Some(&hash));
@@ -166,17 +168,18 @@ impl App {
         if self.git.info.is_none() {
             return;
         }
-        self.repo_log = Some(crate::search::RepoLogState::new(self.root.clone()));
+        self.overlays.repo_log = Some(crate::search::RepoLogState::new(self.root.clone()));
     }
 
     /// Enters compare mode for the selected commit in the repo log overlay.
     /// Filters the tree to files changed since that commit.
     pub(super) fn show_repo_log_compare(&mut self) {
         let picked = self
+            .overlays
             .repo_log
             .as_ref()
             .and_then(|r| r.selected_commit().map(|c| c.hash.clone()));
-        self.repo_log = None;
+        self.overlays.repo_log = None;
         if let Some(hash) = picked {
             self.enter_commit_mode(hash);
         }

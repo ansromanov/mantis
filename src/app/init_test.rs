@@ -159,8 +159,8 @@ fn app_new_starts_with_no_compare_mode() {
     fs::write(root.join("f.txt"), "x\n").unwrap();
     let app = new_app(&root, Config::default());
     assert!(app.git.compare_base.is_none());
-    assert!(app.revision_picker.is_none());
-    assert!(app.bug_report.is_none());
+    assert!(app.overlays.revision_picker.is_none());
+    assert!(app.overlays.bug_report.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -358,11 +358,11 @@ fn help_scroll_initialises_to_zero() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
     assert_eq!(
-        app.help_scroll.scroll, 0,
+        app.overlays.help_scroll.scroll, 0,
         "help_scroll must start at zero so the help popup opens unscrolled"
     );
     assert_eq!(
-        app.help_tab, 0,
+        app.overlays.help_tab, 0,
         "help_tab must start at zero (Getting started tab)"
     );
     fs::remove_dir_all(&root).ok();
@@ -623,7 +623,10 @@ fn app_new_starts_with_welcome_disabled() {
     let app = new_app(&root, Config::default());
     std::env::remove_var("MANTIS_STATE_DIR");
 
-    assert!(!app.show_welcome, "App::new must set show_welcome = false");
+    assert!(
+        !app.overlays.show_welcome,
+        "App::new must set show_welcome = false"
+    );
     fs::remove_dir_all(&root).ok();
     fs::remove_dir_all(&state_dir).ok();
 }
@@ -632,7 +635,7 @@ fn app_new_starts_with_welcome_disabled() {
 fn app_new_starts_without_repo_log_overlay() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     assert_eq!(app.geo.repo_log_offset, 0);
     fs::remove_dir_all(&root).ok();
 }
@@ -641,7 +644,7 @@ fn app_new_starts_without_repo_log_overlay() {
 fn app_new_starts_without_worktree_picker() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert!(app.worktree_picker.is_none());
+    assert!(app.overlays.worktree_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -686,7 +689,7 @@ fn app_new_starts_with_no_context_menu() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "App::new must not open a context menu"
     );
     assert_eq!(
@@ -694,7 +697,7 @@ fn app_new_starts_with_no_context_menu() {
         ratatui::layout::Rect::default(),
         "App::new must start with a default context-menu hit area"
     );
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     assert_eq!(app.geo.menu_bar_area, ratatui::layout::Rect::default());
     assert_eq!(app.geo.menu_dropdown_area, ratatui::layout::Rect::default());
     fs::remove_dir_all(&root).ok();

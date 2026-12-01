@@ -146,7 +146,7 @@ pub(crate) fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         if i > 0 {
             tab_spans.push(Span::styled(" · ", Style::default().fg(theme.dim)));
         }
-        if i == app.help_tab {
+        if i == app.overlays.help_tab {
             tab_spans.push(Span::styled(
                 format!(" {} ", tab_name),
                 Style::default()
@@ -160,7 +160,7 @@ pub(crate) fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
             ));
         }
     }
-    let tab_scroll = help_tab_scroll_offset(app.help_tab, tab_bar_area.width);
+    let tab_scroll = help_tab_scroll_offset(app.overlays.help_tab, tab_bar_area.width);
     f.render_widget(
         Paragraph::new(Line::from(tab_spans)).scroll((0, tab_scroll)),
         tab_bar_area,
@@ -220,7 +220,10 @@ pub(crate) fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     };
 
     let mut rows: Vec<Line> = Vec::new();
-    let tab = tabs.get(app.help_tab).copied().unwrap_or("Getting started");
+    let tab = tabs
+        .get(app.overlays.help_tab)
+        .copied()
+        .unwrap_or("Getting started");
     if tab == "Getting started" {
         // Getting started
         rows.push(bold_text("Welcome to mantis!"));
@@ -405,16 +408,16 @@ pub(crate) fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
     let total_rows = rows.len();
     let visible = content_area.height as usize;
     let max_scroll = total_rows.saturating_sub(visible);
-    app.help_scroll.clamp(max_scroll);
+    app.overlays.help_scroll.clamp(max_scroll);
 
     f.render_widget(
-        Paragraph::new(rows).scroll((app.help_scroll.scroll as u16, 0)),
+        Paragraph::new(rows).scroll((app.overlays.help_scroll.scroll as u16, 0)),
         content_area,
     );
 
     if max_scroll > 0 {
         let indicator_y = if total_rows > 0 {
-            (app.help_scroll.scroll as f64 * content_area.height.saturating_sub(2) as f64
+            (app.overlays.help_scroll.scroll as f64 * content_area.height.saturating_sub(2) as f64
                 / max_scroll as f64)
                 .round() as u16
         } else {
@@ -423,9 +426,9 @@ pub(crate) fn draw_help(f: &mut Frame, app: &mut App, area: Rect) {
         let indicator_y = indicator_y
             .saturating_add(content_area.y)
             .min(content_area.bottom().saturating_sub(2));
-        let indicator_chars = if app.help_scroll.scroll == 0 {
+        let indicator_chars = if app.overlays.help_scroll.scroll == 0 {
             " ▲ "
-        } else if app.help_scroll.scroll >= max_scroll {
+        } else if app.overlays.help_scroll.scroll >= max_scroll {
             " ▼ "
         } else {
             " ║ "

@@ -113,33 +113,18 @@ fn create_base_app() -> App {
         in_file_search_open: false,
         json_query: None,
         json_query_original: Vec::new(),
-        command_palette: None,
-        history: None,
-        repo_log: None,
-        theme_picker: None,
+        overlays: Default::default(),
         recent_ring: Vec::new(),
-        recent_files: None,
         bookmark_paths: Vec::new(),
-        bookmarks: None,
         geo: Default::default(),
-        context_menu: None,
-        menu_bar_state: None,
         tree_revision: 0,
         tree_width: 28,
-        show_help: false,
-        help_scroll: crate::scroll::ScrollState::new(),
-        help_tab: 0,
         should_quit: false,
         tab_action_request: None,
         theme,
         git: Default::default(),
-        revision_picker: None,
-        worktree_picker: None,
-        bug_report: None,
         show_blame: false,
         blame_before_commit: false,
-        show_about: false,
-        show_welcome: false,
         walk_errors: 0,
         deferred: false,
         config_error: None,
@@ -190,7 +175,6 @@ fn create_base_app() -> App {
         content_highlight_cache: RefCell::new(None),
         clipboard_capture: Vec::new(),
         command_usage: crate::command_usage::UsageStats::default(),
-        tree_filter: None,
         is_log: false,
         is_jsonl: false,
         jsonl_source: Vec::new(),
@@ -281,10 +265,11 @@ fn tick_flushes_palette_content_search_debounce() {
     let mut p = crate::command_palette::CommandPalette::default();
     p.push('#');
     p.enter_route(crate::command_palette::RoutePicker::Search(s));
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
 
     let results = |app: &App| {
-        app.command_palette
+        app.overlays
+            .command_palette
             .as_ref()
             .and_then(|p| p.route_search())
             .map(|s| s.content_results.len())

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 #[test]
 fn draw_revision_picker_renders_with_items() {
     let mut app = App::new(PathBuf::from("/nonexistent"), Config::default(), None, None).unwrap();
-    app.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
+    app.overlays.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
         crate::search::RevisionItem {
             rev: "HEAD".into(),
             display: "HEAD (current)".into(),

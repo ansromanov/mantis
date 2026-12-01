@@ -17,26 +17,27 @@ impl App {
                     let row = (ev.row - self.geo.recent_area.y) as usize;
                     let index = self.geo.recent_offset + row;
                     let in_range = self
+                        .overlays
                         .recent_files
                         .as_ref()
                         .is_some_and(|r| index < r.results_len());
                     if in_range {
-                        if let Some(r) = &mut self.recent_files {
+                        if let Some(r) = &mut self.overlays.recent_files {
                             r.selected = index;
                         }
                         self.activate_recent_selection();
                     }
                 } else {
-                    self.recent_files = None;
+                    self.overlays.recent_files = None;
                 }
             }
             MouseEventKind::ScrollUp => {
-                if let Some(r) = &mut self.recent_files {
+                if let Some(r) = &mut self.overlays.recent_files {
                     r.selected = r.selected.saturating_sub(1);
                 }
             }
             MouseEventKind::ScrollDown => {
-                if let Some(r) = &mut self.recent_files {
+                if let Some(r) = &mut self.overlays.recent_files {
                     if r.selected + 1 < r.results_len() {
                         r.selected += 1;
                     }
@@ -54,26 +55,27 @@ impl App {
                     let row = (ev.row - self.geo.recent_area.y) as usize;
                     let index = self.geo.recent_offset + row;
                     let in_range = self
+                        .overlays
                         .bookmarks
                         .as_ref()
                         .is_some_and(|picker| index < picker.results_len());
                     if in_range {
-                        if let Some(picker) = &mut self.bookmarks {
+                        if let Some(picker) = &mut self.overlays.bookmarks {
                             picker.selected = index;
                         }
                         self.activate_bookmark_selection();
                     }
                 } else {
-                    self.bookmarks = None;
+                    self.overlays.bookmarks = None;
                 }
             }
             MouseEventKind::ScrollUp => {
-                if let Some(picker) = &mut self.bookmarks {
+                if let Some(picker) = &mut self.overlays.bookmarks {
                     picker.selected = picker.selected.saturating_sub(1);
                 }
             }
             MouseEventKind::ScrollDown => {
-                if let Some(picker) = &mut self.bookmarks {
+                if let Some(picker) = &mut self.overlays.bookmarks {
                     if picker.selected + 1 < picker.results_len() {
                         picker.selected += 1;
                     }
@@ -91,7 +93,7 @@ impl App {
             ev,
             self.geo.history_area,
             self.geo.history_offset,
-            &mut self.history,
+            &mut self.overlays.history,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
@@ -107,7 +109,7 @@ impl App {
             ev,
             self.geo.repo_log_area,
             self.geo.repo_log_offset,
-            &mut self.repo_log,
+            &mut self.overlays.repo_log,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
@@ -123,7 +125,7 @@ impl App {
             ev,
             self.geo.theme_area,
             self.geo.theme_offset,
-            &mut self.theme_picker,
+            &mut self.overlays.theme_picker,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
@@ -139,7 +141,7 @@ impl App {
             ev,
             self.geo.command_palette_area,
             self.geo.command_palette_offset,
-            &mut self.command_palette,
+            &mut self.overlays.command_palette,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
@@ -152,7 +154,7 @@ impl App {
         match ev.kind {
             MouseEventKind::ScrollDown => {
                 if rect_contains(self.geo.bug_report_preview_area, ev.column, ev.row) {
-                    if let Some(ref mut state) = self.bug_report {
+                    if let Some(ref mut state) = self.overlays.bug_report {
                         let body_text = state.text.join("\n");
                         let report_md = if body_text.trim().is_empty() {
                             state.diagnostics_markdown.clone()
@@ -173,7 +175,7 @@ impl App {
             }
             MouseEventKind::ScrollUp => {
                 if rect_contains(self.geo.bug_report_preview_area, ev.column, ev.row) {
-                    if let Some(ref mut state) = self.bug_report {
+                    if let Some(ref mut state) = self.overlays.bug_report {
                         state.preview_scroll.scroll_up(WHEEL_STEP);
                     }
                 }
@@ -181,7 +183,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left)
                 if !rect_contains(self.geo.bug_report_area, ev.column, ev.row) =>
             {
-                self.bug_report = None;
+                self.overlays.bug_report = None;
             }
             _ => {}
         }
@@ -190,7 +192,7 @@ impl App {
     pub(super) fn handle_welcome_mouse(&mut self, ev: MouseEvent) {
         if let MouseEventKind::Down(MouseButton::Left) = ev.kind {
             if !rect_contains(self.geo.welcome_area, ev.column, ev.row) {
-                self.show_welcome = false;
+                self.overlays.show_welcome = false;
                 crate::session::mark_welcome_shown();
             }
         }
@@ -199,29 +201,33 @@ impl App {
     pub(super) fn handle_help_mouse(&mut self, ev: MouseEvent) {
         match ev.kind {
             MouseEventKind::ScrollDown => {
-                self.help_scroll.scroll_down(WHEEL_STEP, usize::MAX);
+                self.overlays
+                    .help_scroll
+                    .scroll_down(WHEEL_STEP, usize::MAX);
             }
             MouseEventKind::ScrollUp => {
-                self.help_scroll.scroll_up(WHEEL_STEP);
+                self.overlays.help_scroll.scroll_up(WHEEL_STEP);
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 if !rect_contains(self.geo.help_area, ev.column, ev.row) {
-                    self.show_help = false;
-                    self.help_scroll.scroll = 0;
-                    self.help_tab = 0;
+                    self.overlays.show_help = false;
+                    self.overlays.help_scroll.scroll = 0;
+                    self.overlays.help_tab = 0;
                     return;
                 }
                 if ev.row == self.geo.help_area.y + 1 && ev.column > self.geo.help_area.x {
                     let available_width = self.geo.help_area.width.saturating_sub(2);
-                    let offset =
-                        crate::ui::popups::help_tab_scroll_offset(self.help_tab, available_width);
+                    let offset = crate::ui::popups::help_tab_scroll_offset(
+                        self.overlays.help_tab,
+                        available_width,
+                    );
                     let content_col = (ev.column - (self.geo.help_area.x + 1)) + offset;
                     let ranges = crate::ui::popups::help_tab_ranges(0);
                     for (i, (start, end)) in ranges.iter().enumerate() {
                         if content_col >= *start && content_col < *end {
-                            if self.help_tab != i {
-                                self.help_tab = i;
-                                self.help_scroll.scroll = 0;
+                            if self.overlays.help_tab != i {
+                                self.overlays.help_tab = i;
+                                self.overlays.help_scroll.scroll = 0;
                             }
                             return;
                         }
@@ -257,11 +263,11 @@ impl App {
             ev,
             self.geo.revision_picker_area,
             self.geo.revision_picker_offset,
-            &mut self.revision_picker,
+            &mut self.overlays.revision_picker,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
-            let rev = self.revision_picker.as_ref().and_then(|p| {
+            let rev = self.overlays.revision_picker.as_ref().and_then(|p| {
                 if p.results_len() > 0 && p.selected < p.results_len() {
                     p.selected_rev().map(|r| r.to_string())
                 } else if !p.query.is_empty() {
@@ -270,7 +276,7 @@ impl App {
                     None
                 }
             });
-            self.revision_picker = None;
+            self.overlays.revision_picker = None;
             if let Some(rev) = rev {
                 self.enter_compare_mode(rev);
             }
@@ -282,15 +288,16 @@ impl App {
             ev,
             self.geo.worktree_picker_area,
             self.geo.worktree_picker_offset,
-            &mut self.worktree_picker,
+            &mut self.overlays.worktree_picker,
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
             let path = self
+                .overlays
                 .worktree_picker
                 .as_ref()
                 .and_then(|p| p.selected_path());
-            self.worktree_picker = None;
+            self.overlays.worktree_picker = None;
             if let Some(path) = path {
                 self.set_root(&path);
             }

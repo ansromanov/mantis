@@ -199,7 +199,7 @@ fn render_bar(app: &App) -> String {
 #[test]
 fn hint_theme_picker() {
     let mut app = make_app();
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     let text = render_bar(&app);
     assert!(text.contains("Enter apply theme"));
 }
@@ -207,7 +207,7 @@ fn hint_theme_picker() {
 #[test]
 fn hint_history() {
     let mut app = make_app();
-    app.history = Some(HistoryState::new(PathBuf::from("x"), vec![]));
+    app.overlays.history = Some(HistoryState::new(PathBuf::from("x"), vec![]));
     let text = render_bar(&app);
     assert!(text.contains("Enter show diff"));
 }
@@ -215,7 +215,7 @@ fn hint_history() {
 #[test]
 fn hint_worktree_picker_shows_new_tab_binding() {
     let mut app = make_app();
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![]));
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![]));
     let text = render_bar(&app);
     assert!(text.contains("Ctrl+Enter open tab"));
 }
@@ -225,7 +225,7 @@ fn hint_worktree_new_tab_mode_shows_enter_activation() {
     let mut app = make_app();
     let mut picker = crate::search::WorktreePicker::for_test(vec![]);
     picker.open_in_new_tab = true;
-    app.worktree_picker = Some(picker);
+    app.overlays.worktree_picker = Some(picker);
     let text = render_bar(&app);
     assert!(text.contains("Enter open tab"));
 }
@@ -859,7 +859,7 @@ fn narrow_drops_meta_before_badges() {
 #[test]
 fn overlay_theme_picker_truncated_at_narrow_width() {
     let mut app = make_app();
-    app.theme_picker = Some(ThemePicker::default());
+    app.overlays.theme_picker = Some(ThemePicker::default());
     let text = render_bar_width(&app, 20);
     let char_count = text.chars().count();
     assert!(char_count == 20, "bar has {char_count} chars at width 20");

@@ -23,7 +23,7 @@ use super::entries::markdown_code_fence;
 impl App {
     /// The path the open menu's target refers to, if any.
     fn context_target_path(&self) -> Option<&Path> {
-        match &self.context_menu.as_ref()?.target {
+        match &self.overlays.context_menu.as_ref()?.target {
             ContextMenuTarget::Tree { path, .. } => Some(path),
             ContextMenuTarget::Content => self.current_file.as_deref(),
             ContextMenuTarget::Tab { root, .. } => Some(root),
@@ -40,7 +40,7 @@ impl App {
     /// right-clicked node. Returns `false` when the menu targets the content
     /// pane or no tree target is recorded.
     fn select_context_tree_target(&mut self) -> bool {
-        let Some(menu) = &self.context_menu else {
+        let Some(menu) = &self.overlays.context_menu else {
             return false;
         };
         match &menu.target {
@@ -66,7 +66,7 @@ impl App {
 
     /// Moves the context-menu selection by `delta` rows, skipping separators.
     pub(super) fn move_context_selection(&mut self, delta: isize) {
-        let Some(menu) = self.context_menu.as_mut() else {
+        let Some(menu) = self.overlays.context_menu.as_mut() else {
             return;
         };
         let n = menu.visible_entries().len();
@@ -98,11 +98,11 @@ impl App {
     /// arrow/vim navigation moves between actions (skipping separators), and
     /// Enter runs the highlighted action.
     pub(crate) fn handle_context_menu_key(&mut self, key: KeyEvent) {
-        if self.context_menu.is_none() {
+        if self.overlays.context_menu.is_none() {
             return;
         }
         if static_keys::is_close(&key) {
-            if let Some(menu) = self.context_menu.as_mut() {
+            if let Some(menu) = self.overlays.context_menu.as_mut() {
                 let at_root = menu.submenu_stack.is_empty();
                 if !at_root {
                     menu.submenu_stack.pop();
@@ -116,7 +116,7 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => self.move_context_selection(-1),
             KeyCode::Down | KeyCode::Char('j') => self.move_context_selection(1),
             KeyCode::Left => {
-                if let Some(menu) = self.context_menu.as_mut() {
+                if let Some(menu) = self.overlays.context_menu.as_mut() {
                     menu.submenu_stack.pop();
                 }
             }
@@ -138,7 +138,7 @@ impl App {
     pub(crate) fn handle_context_menu_mouse(&mut self, ev: MouseEvent) {
         match ev.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                let Some(menu) = self.context_menu.as_ref() else {
+                let Some(menu) = self.overlays.context_menu.as_ref() else {
                     return;
                 };
                 if !rect_contains(self.geo.context_menu_area, ev.column, ev.row) {
@@ -161,7 +161,7 @@ impl App {
                     menu.visible_entries().get(rel)
                 {
                     let entries = entries.clone();
-                    if let Some(menu) = self.context_menu.as_mut() {
+                    if let Some(menu) = self.overlays.context_menu.as_mut() {
                         menu.set_visible_selected(rel);
                         menu.push_submenu(entries);
                     }
@@ -189,13 +189,14 @@ impl App {
 
     fn activate_context_selection(&mut self) {
         let selected_entry = self
+            .overlays
             .context_menu
             .as_ref()
             .and_then(|menu| menu.visible_entries().get(menu.visible_selected()).cloned());
         match selected_entry {
             Some(ContextMenuEntry::Action { id, .. }) => self.execute_context_action(id),
             Some(ContextMenuEntry::Submenu { entries, .. }) => {
-                if let Some(menu) = self.context_menu.as_mut() {
+                if let Some(menu) = self.overlays.context_menu.as_mut() {
                     menu.push_submenu(entries);
                 }
             }
@@ -204,14 +205,14 @@ impl App {
     }
 
     fn open_selected_context_submenu(&mut self) {
-        let entries = self.context_menu.as_ref().and_then(|menu| {
+        let entries = self.overlays.context_menu.as_ref().and_then(|menu| {
             match menu.visible_entries().get(menu.visible_selected()) {
                 Some(ContextMenuEntry::Submenu { entries, .. }) => Some(entries.clone()),
                 _ => None,
             }
         });
         if let Some(entries) = entries {
-            if let Some(menu) = self.context_menu.as_mut() {
+            if let Some(menu) = self.overlays.context_menu.as_mut() {
                 menu.push_submenu(entries);
             }
         }
@@ -228,7 +229,7 @@ impl App {
                 | ContextActionId::DiffVsHead
         ) {
             if let Some(ContextMenuTarget::Tree { path, .. }) =
-                self.context_menu.as_ref().map(|m| &m.target)
+                self.overlays.context_menu.as_ref().map(|m| &m.target)
             {
                 let path = path.clone();
                 if path.is_file() {
@@ -392,21 +393,21 @@ impl App {
             }
             ContextActionId::CloseOtherTabs => {
                 if let Some(ContextMenuTarget::Tab { index, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.tab_action_request = Some(TabAction::CloseOthers(*index));
                 }
             }
             ContextActionId::CloseTabsToRight => {
                 if let Some(ContextMenuTarget::Tab { index, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.tab_action_request = Some(TabAction::CloseToRight(*index));
                 }
             }
             ContextActionId::DuplicateTab => {
                 if let Some(ContextMenuTarget::Tab { root, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.tab_action_request = Some(TabAction::Open(root.clone()));
                 }
@@ -418,7 +419,7 @@ impl App {
             }
             ContextActionId::OpenBlameCommit => {
                 if let Some(ContextMenuTarget::Blame { line, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.active_line = self.physical_to_display(*line);
                     self.open_blame_commit_at_active_line();
@@ -426,21 +427,21 @@ impl App {
             }
             ContextActionId::CopyBlameHash => {
                 if let Some(ContextMenuTarget::Blame { hash, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.copy_to_clipboard(hash.clone(), "commit hash");
                 }
             }
             ContextActionId::CopyBlameAuthor => {
                 if let Some(ContextMenuTarget::Blame { author, .. }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     self.copy_to_clipboard(author.clone(), "author");
                 }
             }
             ContextActionId::CopyHunk => {
                 if let Some(ContextMenuTarget::DiffHunk { header_row }) =
-                    self.context_menu.as_ref().map(|m| &m.target)
+                    self.overlays.context_menu.as_ref().map(|m| &m.target)
                 {
                     let end = self
                         .content
@@ -495,7 +496,7 @@ impl App {
         };
         let relative = path.strip_prefix(&self.root).unwrap_or(&path).display();
         let line = if matches!(
-            self.context_menu.as_ref().map(|m| &m.target),
+            self.overlays.context_menu.as_ref().map(|m| &m.target),
             Some(ContextMenuTarget::Content)
         ) {
             self.active_line.saturating_add(1)

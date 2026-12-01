@@ -14,7 +14,11 @@
 //! - [`Overlay`]: one kind of overlay.
 //! - [`App::is_overlay_open`], [`App::open_overlays`], [`App::top_overlay`].
 
-use super::App;
+use super::{menu_bar, App, ContextMenuState};
+use crate::search::{
+    BugReportState, CommandPalette, HistoryState, RecentFilesState, RepoLogState, RevisionPicker,
+    ThemePicker, TreeFilter, WorktreePicker,
+};
 
 /// One kind of overlay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,27 +82,88 @@ impl Overlay {
     }
 }
 
+/// The state each overlay keeps while it is open (`None` / `false` when
+/// closed). `App::is_overlay_open` maps these onto [`Overlay`]. Grouped out of
+/// `App` (#921).
+pub struct Overlays {
+    /// Inline tree name filter, open when the user presses `/` with the tree
+    /// focused. `None` means no filter is active; the full node list is shown.
+    pub tree_filter: Option<TreeFilter>,
+    pub command_palette: Option<CommandPalette>,
+    pub history: Option<HistoryState>,
+    /// State for the repo-wide commit log overlay. `Some` while the picker
+    /// is open; `None` otherwise.
+    pub repo_log: Option<RepoLogState>,
+    pub theme_picker: Option<ThemePicker>,
+    /// State for the recent-files overlay. `Some` while the picker is open.
+    pub recent_files: Option<RecentFilesState>,
+    /// State for the bookmarks overlay. `Some` while the picker is open.
+    pub bookmarks: Option<RecentFilesState>,
+    /// State for the right-click context menu. `Some` while the menu is open.
+    pub context_menu: Option<ContextMenuState>,
+    /// Keyboard or pointer-opened action menu dropdown state.
+    pub(crate) menu_bar_state: Option<menu_bar::MenuBarState>,
+    pub show_help: bool,
+    pub help_scroll: crate::scroll::ScrollState,
+    pub help_tab: usize,
+    /// State for the compare-against-revision picker overlay. `Some` while the
+    /// picker is open; `None` otherwise.
+    pub revision_picker: Option<RevisionPicker>,
+    /// State for the git worktree switcher overlay.
+    pub worktree_picker: Option<WorktreePicker>,
+    pub bug_report: Option<BugReportState>,
+    pub show_about: bool,
+    /// When `true`, the welcome overlay is shown on top of everything else.
+    /// Set during construction on first-ever launch; cleared on dismiss and
+    /// never set again (persisted via `welcome_shown.flag` in the state dir).
+    pub show_welcome: bool,
+}
+
+impl Default for Overlays {
+    fn default() -> Self {
+        Self {
+            tree_filter: None,
+            command_palette: None,
+            history: None,
+            repo_log: None,
+            theme_picker: None,
+            recent_files: None,
+            bookmarks: None,
+            context_menu: None,
+            menu_bar_state: None,
+            show_help: false,
+            help_scroll: crate::scroll::ScrollState::new(),
+            help_tab: 0,
+            revision_picker: None,
+            worktree_picker: None,
+            bug_report: None,
+            show_about: false,
+            show_welcome: false,
+        }
+    }
+}
+
 impl App {
     /// Whether `overlay` is currently open.
     pub(crate) fn is_overlay_open(&self, overlay: Overlay) -> bool {
         match overlay {
             Overlay::InFileBar => self.in_file_search_open || self.json_query.is_some(),
             Overlay::FilterBar => self.filter_bar.is_some(),
-            Overlay::TreeFilter => self.tree_filter.is_some(),
-            Overlay::RevisionPicker => self.revision_picker.is_some(),
-            Overlay::WorktreePicker => self.worktree_picker.is_some(),
-            Overlay::CommandPalette => self.command_palette.is_some(),
-            Overlay::History => self.history.is_some(),
-            Overlay::RepoLog => self.repo_log.is_some(),
-            Overlay::ThemePicker => self.theme_picker.is_some(),
-            Overlay::RecentFiles => self.recent_files.is_some(),
-            Overlay::Bookmarks => self.bookmarks.is_some(),
-            Overlay::BugReport => self.bug_report.is_some(),
-            Overlay::About => self.show_about,
-            Overlay::Help => self.show_help,
-            Overlay::ContextMenu => self.context_menu.is_some(),
-            Overlay::Welcome => self.show_welcome,
-            Overlay::MenuBar => self.menu_bar_state.is_some(),
+            Overlay::TreeFilter => self.overlays.tree_filter.is_some(),
+            Overlay::RevisionPicker => self.overlays.revision_picker.is_some(),
+            Overlay::WorktreePicker => self.overlays.worktree_picker.is_some(),
+            Overlay::CommandPalette => self.overlays.command_palette.is_some(),
+            Overlay::History => self.overlays.history.is_some(),
+            Overlay::RepoLog => self.overlays.repo_log.is_some(),
+            Overlay::ThemePicker => self.overlays.theme_picker.is_some(),
+            Overlay::RecentFiles => self.overlays.recent_files.is_some(),
+            Overlay::Bookmarks => self.overlays.bookmarks.is_some(),
+            Overlay::BugReport => self.overlays.bug_report.is_some(),
+            Overlay::About => self.overlays.show_about,
+            Overlay::Help => self.overlays.show_help,
+            Overlay::ContextMenu => self.overlays.context_menu.is_some(),
+            Overlay::Welcome => self.overlays.show_welcome,
+            Overlay::MenuBar => self.overlays.menu_bar_state.is_some(),
         }
     }
 

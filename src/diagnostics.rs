@@ -80,6 +80,7 @@ impl DiagnosticReport {
             .and_then(|p| fs::metadata(p).ok())
             .map(|m| m.len());
         let body = app
+            .overlays
             .bug_report
             .as_ref()
             .map(|br| br.text.join("\n"))
@@ -106,7 +107,7 @@ impl DiagnosticReport {
             tree_dirs: app.nodes.iter().filter(|n| n.is_dir).count(),
             tree_max_depth: app.nodes.iter().map(|n| n.depth).max().unwrap_or(0),
             expanded_dirs: app.expanded.len(),
-            tree_filter_active: app.tree_filter.is_some(),
+            tree_filter_active: app.overlays.tree_filter.is_some(),
             walk_errors: app.walk_errors,
             git_repo: app.git.info.is_some(),
             git_mode: app.git.mode,

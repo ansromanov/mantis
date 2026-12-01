@@ -78,7 +78,7 @@ fn hints_use_the_live_keymap() {
 fn the_row_is_empty_while_a_popup_is_open() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     assert!(hint_items(&app).is_empty());
     fs::remove_dir_all(root).ok();
 }
@@ -105,7 +105,10 @@ fn clicking_a_hint_replays_its_key() {
         row: rect.y,
         modifiers: crossterm::event::KeyModifiers::empty(),
     });
-    assert!(app.show_help, "clicking the help hint presses its key");
+    assert!(
+        app.overlays.show_help,
+        "clicking the help hint presses its key"
+    );
     fs::remove_dir_all(root).ok();
 }
 

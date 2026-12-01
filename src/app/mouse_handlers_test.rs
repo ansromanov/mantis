@@ -41,12 +41,12 @@ fn app_for(root: &std::path::Path) -> App {
 fn clicking_outside_bookmarks_closes_picker() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bookmarks = Some(crate::search::RecentFilesState::new(vec![
+    app.overlays.bookmarks = Some(crate::search::RecentFilesState::new(vec![
         root.join("long.txt")
     ]));
     app.geo.recent_area = Rect::new(10, 10, 20, 5);
     app.handle_mouse(left_down_at(0, 0));
-    assert!(app.bookmarks.is_none());
+    assert!(app.overlays.bookmarks.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -71,13 +71,13 @@ fn double_clicking_symbol_result_jumps_to_declaration() {
     palette.enter_route(crate::command_palette::RoutePicker::Symbols(
         crate::search::SymbolPicker::new(app.symbols.get(&path).unwrap().clone(), None),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(10, 5, 40, 8);
 
     app.handle_mouse(left_down_at(11, 5));
     app.handle_mouse(left_down_at(11, 5));
 
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert_eq!(app.active_line, 8);
     fs::remove_dir_all(root).ok();
 }
@@ -127,13 +127,16 @@ fn statusbar_segment_click_opens_revision_picker_and_blank_space_is_noop() {
 
     app.handle_mouse(left_down_at(7, 0));
     assert_eq!(
-        app.revision_picker.as_ref().map(|picker| picker.tab),
+        app.overlays
+            .revision_picker
+            .as_ref()
+            .map(|picker| picker.tab),
         Some(crate::search::RevisionTab::Branches)
     );
 
-    app.revision_picker = None;
+    app.overlays.revision_picker = None;
     app.handle_mouse(left_down_at(20, 0));
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -148,7 +151,7 @@ fn statusbar_overlay_hint_line_has_no_click_targets() {
     app.handle_mouse(left_down_at(5, 0));
     // The hint row has no targets: the click only dismisses the popup (like
     // any click outside a popup) and never reaches a status-bar segment.
-    assert!(app.revision_picker.is_none());
+    assert!(app.overlays.revision_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -270,10 +273,10 @@ fn help_overlay_intercepts_wheel_before_content_pane() {
         width: 80,
         height: 10,
     };
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_mouse(scroll_down_at(40, 5));
     assert_eq!(
-        app.help_scroll.scroll, 3,
+        app.overlays.help_scroll.scroll, 3,
         "wheel scroll while the help overlay is open must move help_scroll, not content_scroll"
     );
     assert_eq!(
@@ -287,10 +290,10 @@ fn help_overlay_intercepts_wheel_before_content_pane() {
 fn help_overlay_wheel_up_does_not_underflow() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.handle_mouse(scroll_up_at(40, 5));
     assert_eq!(
-        app.help_scroll.scroll, 0,
+        app.overlays.help_scroll.scroll, 0,
         "wheel-up at the top of the help overlay must saturate at zero"
     );
     fs::remove_dir_all(&root).ok();
@@ -324,14 +327,14 @@ fn closed_in_file_search_does_not_capture_mouse_wheel() {
 fn help_overlay_mouse_click_actions() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_help = true;
+    app.overlays.show_help = true;
     app.geo.help_area = Rect {
         x: 10,
         y: 10,
         width: 80,
         height: 20,
     };
-    app.help_tab = 0;
+    app.overlays.help_tab = 0;
 
     // Left click outside: should close help overlay and reset tab
     app.handle_mouse(MouseEvent {
@@ -340,11 +343,11 @@ fn help_overlay_mouse_click_actions() {
         row: 5,
         modifiers: crossterm::event::KeyModifiers::empty(),
     });
-    assert!(!app.show_help);
-    assert_eq!(app.help_tab, 0);
+    assert!(!app.overlays.show_help);
+    assert_eq!(app.overlays.help_tab, 0);
 
     // Reopen help
-    app.show_help = true;
+    app.overlays.show_help = true;
     // Click on Tab 1 "Navigation" (ranges are computed from help_area.x + 1 which is 11)
     let ranges = crate::ui::popups::help_tab_ranges(11);
     let nav_tab_x = ranges[1].0;
@@ -354,7 +357,7 @@ fn help_overlay_mouse_click_actions() {
         row: 11, // help_area.y + 1
         modifiers: crossterm::event::KeyModifiers::empty(),
     });
-    assert_eq!(app.help_tab, 1);
+    assert_eq!(app.overlays.help_tab, 1);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -801,7 +804,7 @@ fn right_click_on_tree_row_opens_context_menu_on_that_row() {
 
     app.handle_mouse(right_down_at(5, 1 + target_idx as u16));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     assert!(matches!(
         &menu.target,
         crate::app::ContextMenuTarget::Tree { path, index }
@@ -835,7 +838,7 @@ fn right_click_in_content_pane_opens_content_menu() {
 
     app.handle_mouse(right_down_at(50, 7));
 
-    let menu = app.context_menu.expect("menu must open");
+    let menu = app.overlays.context_menu.expect("menu must open");
     assert!(matches!(
         &menu.target,
         crate::app::ContextMenuTarget::Content
@@ -867,7 +870,7 @@ fn right_click_outside_panes_is_noop() {
 
     app.handle_mouse(right_down_at(100, 50));
 
-    assert!(app.context_menu.is_none());
+    assert!(app.overlays.context_menu.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -885,7 +888,7 @@ fn right_click_out_of_range_tree_row_is_noop() {
 
     app.handle_mouse(right_down_at(5, 100));
 
-    assert!(app.context_menu.is_none());
+    assert!(app.overlays.context_menu.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -901,7 +904,7 @@ fn open_context_menu_intercepts_subsequent_clicks() {
     };
     app.geo.tree_offset = 0;
     app.handle_mouse(right_down_at(5, 1));
-    assert!(app.context_menu.is_some());
+    assert!(app.overlays.context_menu.is_some());
     app.geo.context_menu_area = Rect {
         x: 10,
         y: 10,
@@ -914,7 +917,7 @@ fn open_context_menu_intercepts_subsequent_clicks() {
     let selected_before = app.tree_selected;
     app.handle_mouse(left_down_at(5, 3));
     assert!(
-        app.context_menu.is_none(),
+        app.overlays.context_menu.is_none(),
         "click outside the popup must close the menu"
     );
     assert_eq!(app.tree_selected, selected_before, "tree must be untouched");
@@ -1056,7 +1059,7 @@ fn wheel_over_tree_filter_does_not_scroll_underlying_panels() {
     let mut app = app_for(&root);
     app.content = (0..50).map(|i| format!("line {i}")).collect();
     app.geo.content_area = Rect::new(40, 0, 40, 10);
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
     app.focus = Focus::Tree;
     let content_scroll = app.content_scroll;
     let tree_scroll = app.tree_scroll;
@@ -1397,7 +1400,7 @@ fn mouse_click_in_plugin_content_starts_drag() {
 fn click_outside_welcome_dismisses_it() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
     app.geo.welcome_area = Rect {
         x: 10,
         y: 10,
@@ -1407,11 +1410,17 @@ fn click_outside_welcome_dismisses_it() {
 
     // Click inside welcome does not dismiss it.
     app.handle_mouse(left_down_at(15, 15));
-    assert!(app.show_welcome, "click inside welcome must not dismiss it");
+    assert!(
+        app.overlays.show_welcome,
+        "click inside welcome must not dismiss it"
+    );
 
     // Click outside welcome dismisses it.
     app.handle_mouse(left_down_at(5, 5));
-    assert!(!app.show_welcome, "click outside welcome must dismiss it");
+    assert!(
+        !app.overlays.show_welcome,
+        "click outside welcome must dismiss it"
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1425,7 +1434,7 @@ fn revision_picker_click_outside_closes() {
     // Clear items so we don't shell out to git; just check close-on-click-outside.
     picker.items.clear();
     picker.filtered.clear();
-    app.revision_picker = Some(picker);
+    app.overlays.revision_picker = Some(picker);
     app.geo.revision_picker_area = Rect {
         x: 10,
         y: 10,
@@ -1435,7 +1444,7 @@ fn revision_picker_click_outside_closes() {
     // Click outside the picker area.
     app.handle_mouse(left_down_at(1, 1));
     assert!(
-        app.revision_picker.is_none(),
+        app.overlays.revision_picker.is_none(),
         "click outside revision picker must close it"
     );
     assert!(
@@ -1449,7 +1458,7 @@ fn revision_picker_click_outside_closes() {
 fn revision_picker_double_click_selects_revision_and_enters_compare_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
+    app.overlays.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
         crate::search::RevisionItem {
             rev: "HEAD".into(),
             display: "HEAD (current)".into(),
@@ -1463,11 +1472,14 @@ fn revision_picker_double_click_selects_revision_and_enters_compare_mode() {
     };
     // First click: select the item.
     app.handle_mouse(left_down_at(15, 10));
-    assert!(app.revision_picker.is_some(), "first click must not close");
+    assert!(
+        app.overlays.revision_picker.is_some(),
+        "first click must not close"
+    );
     // Second click (same row within 400 ms): double-click -> activate.
     app.handle_mouse(left_down_at(15, 10));
     assert!(
-        app.revision_picker.is_none(),
+        app.overlays.revision_picker.is_none(),
         "double-click must close the picker"
     );
     assert_eq!(
@@ -1488,7 +1500,7 @@ fn revision_picker_double_click_with_empty_filtered_list_uses_typed_query() {
     }]);
     picker.query = "HEAD~3".to_string();
     picker.filtered = vec![];
-    app.revision_picker = Some(picker);
+    app.overlays.revision_picker = Some(picker);
     app.geo.revision_picker_area = Rect {
         x: 10,
         y: 10,
@@ -1498,7 +1510,7 @@ fn revision_picker_double_click_with_empty_filtered_list_uses_typed_query() {
     // First click (row maps to index 0, but filtered list is empty → outside range).
     app.handle_mouse(left_down_at(15, 10));
     assert!(
-        app.revision_picker.is_some(),
+        app.overlays.revision_picker.is_some(),
         "click on empty filtered list must not close the picker"
     );
     fs::remove_dir_all(&root).ok();
@@ -1508,7 +1520,7 @@ fn revision_picker_double_click_with_empty_filtered_list_uses_typed_query() {
 fn revision_picker_scroll_down_navigates() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
+    app.overlays.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
         crate::search::RevisionItem {
             rev: "HEAD".into(),
             display: "HEAD (current)".into(),
@@ -1526,7 +1538,7 @@ fn revision_picker_scroll_down_navigates() {
     };
     app.handle_mouse(scroll_down_at(15, 15));
     assert_eq!(
-        app.revision_picker.as_ref().unwrap().selected,
+        app.overlays.revision_picker.as_ref().unwrap().selected,
         1,
         "scroll down must move selection to next item"
     );
@@ -1537,7 +1549,7 @@ fn revision_picker_scroll_down_navigates() {
 fn revision_picker_scroll_up_navigates() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
+    app.overlays.revision_picker = Some(crate::search::RevisionPicker::for_test(vec![
         crate::search::RevisionItem {
             rev: "HEAD".into(),
             display: "HEAD (current)".into(),
@@ -1547,7 +1559,7 @@ fn revision_picker_scroll_up_navigates() {
             display: "branch: main".into(),
         },
     ]));
-    app.revision_picker.as_mut().unwrap().selected = 1;
+    app.overlays.revision_picker.as_mut().unwrap().selected = 1;
     app.geo.revision_picker_area = Rect {
         x: 10,
         y: 10,
@@ -1556,7 +1568,7 @@ fn revision_picker_scroll_up_navigates() {
     };
     app.handle_mouse(scroll_up_at(15, 15));
     assert_eq!(
-        app.revision_picker.as_ref().unwrap().selected,
+        app.overlays.revision_picker.as_ref().unwrap().selected,
         0,
         "scroll up must move selection to previous item"
     );
@@ -1574,13 +1586,13 @@ fn double_click_palette_file_route_opens_file_not_command() {
     p.enter_route(crate::command_palette::RoutePicker::Search(
         crate::search::SearchState::new(&root, false, false, 0, None),
     ));
-    app.command_palette = Some(p);
+    app.overlays.command_palette = Some(p);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
     // Double-click the first (and only) file result.
     app.handle_mouse(left_down_at(5, 0));
     app.handle_mouse(left_down_at(5, 0));
     assert!(
-        app.command_palette.is_none(),
+        app.overlays.command_palette.is_none(),
         "activating a routed result closes the palette"
     );
     assert_eq!(
@@ -1609,13 +1621,13 @@ fn double_click_palette_diagnostic_jumps_to_its_line() {
             source: "test".into(),
         }]),
     ));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
     app.geo.command_palette_area = Rect::new(0, 0, 40, 10);
 
     app.handle_mouse(left_down_at(5, 0));
     app.handle_mouse(left_down_at(5, 0));
 
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     assert_eq!(app.active_line, 8);
     fs::remove_dir_all(&root).ok();
 }
@@ -1642,11 +1654,11 @@ fn repo_log_with_commits(root: PathBuf, n: usize) -> crate::search::RepoLogState
 fn repo_log_click_inside_selects_row() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.repo_log = Some(repo_log_with_commits(root.clone(), 3));
+    app.overlays.repo_log = Some(repo_log_with_commits(root.clone(), 3));
     app.geo.repo_log_area = Rect::new(10, 10, 40, 20);
     app.geo.repo_log_offset = 0;
     app.handle_repo_log_mouse(left_down_at(12, 11));
-    assert_eq!(app.repo_log.as_ref().unwrap().selected, 1);
+    assert_eq!(app.overlays.repo_log.as_ref().unwrap().selected, 1);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1654,11 +1666,11 @@ fn repo_log_click_inside_selects_row() {
 fn repo_log_click_outside_closes_overlay() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.repo_log = Some(repo_log_with_commits(root.clone(), 3));
+    app.overlays.repo_log = Some(repo_log_with_commits(root.clone(), 3));
     app.geo.repo_log_area = Rect::new(10, 10, 40, 20);
     app.geo.repo_log_offset = 0;
     app.handle_repo_log_mouse(left_down_at(0, 0));
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1673,11 +1685,19 @@ fn bug_report_scroll_down_in_preview_advances_scroll() {
     for c in "some description text".chars() {
         state.insert_char(c);
     }
-    app.bug_report = Some(state);
+    app.overlays.bug_report = Some(state);
     app.geo.bug_report_preview_area = Rect::new(0, 0, 40, 2);
 
     app.handle_bug_report_mouse(scroll_down_at(1, 1));
-    assert!(app.bug_report.as_ref().unwrap().preview_scroll.scroll > 0);
+    assert!(
+        app.overlays
+            .bug_report
+            .as_ref()
+            .unwrap()
+            .preview_scroll
+            .scroll
+            > 0
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1685,10 +1705,10 @@ fn bug_report_scroll_down_in_preview_advances_scroll() {
 fn bug_report_click_outside_closes_modal() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.bug_report = Some(crate::search::BugReportState::default());
+    app.overlays.bug_report = Some(crate::search::BugReportState::default());
     app.geo.bug_report_area = Rect::new(10, 10, 40, 20);
     app.handle_bug_report_mouse(left_down_at(0, 0));
-    assert!(app.bug_report.is_none());
+    assert!(app.overlays.bug_report.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1696,10 +1716,10 @@ fn bug_report_click_outside_closes_modal() {
 fn worktree_picker_click_outside_closes() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
     app.geo.worktree_picker_area = Rect::new(10, 10, 20, 5);
     app.handle_mouse(left_down_at(0, 0));
-    assert!(app.worktree_picker.is_none());
+    assert!(app.overlays.worktree_picker.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1727,8 +1747,10 @@ fn right_clicking_a_breadcrumb_opens_its_context_menu() {
         row: 1,
         modifiers: crossterm::event::KeyModifiers::NONE,
     });
-    assert!(matches!(app.context_menu.as_ref().map(|m| &m.target),
-        Some(crate::app::ContextMenuTarget::Breadcrumb { path }) if path == &root));
+    assert!(
+        matches!(app.overlays.context_menu.as_ref().map(|m| &m.target),
+        Some(crate::app::ContextMenuTarget::Breadcrumb { path }) if path == &root)
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1744,7 +1766,7 @@ fn right_clicking_the_statusbar_opens_status_actions() {
         modifiers: crossterm::event::KeyModifiers::NONE,
     });
     assert!(matches!(
-        app.context_menu.as_ref().map(|m| &m.target),
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::Statusbar)
     ));
     fs::remove_dir_all(&root).ok();
@@ -1769,7 +1791,7 @@ fn right_clicking_a_diff_header_opens_hunk_actions() {
         modifiers: crossterm::event::KeyModifiers::NONE,
     });
     assert!(matches!(
-        app.context_menu.as_ref().map(|m| &m.target),
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::DiffHunk { header_row: 0 })
     ));
     fs::remove_dir_all(&root).ok();
@@ -1796,7 +1818,7 @@ fn right_clicking_a_side_by_side_diff_row_targets_its_unified_hunk() {
         modifiers: crossterm::event::KeyModifiers::NONE,
     });
     assert!(matches!(
-        app.context_menu.as_ref().map(|m| &m.target),
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::DiffHunk { header_row: 1 })
     ));
     fs::remove_dir_all(&root).ok();
@@ -1843,7 +1865,7 @@ fn right_clicking_a_blame_row_opens_blame_actions() {
         modifiers: crossterm::event::KeyModifiers::NONE,
     });
     assert!(matches!(
-        app.context_menu.as_ref().map(|m| &m.target),
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::Blame { line: 0, .. })
     ));
     fs::remove_dir_all(&root).ok();
@@ -1863,7 +1885,7 @@ fn hovering_a_menu_label_does_not_open_its_dropdown() {
         row: 0,
         modifiers: crossterm::event::KeyModifiers::empty(),
     });
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     fs::remove_dir_all(root).ok();
 }
 
@@ -1881,13 +1903,13 @@ fn hovering_another_label_switches_an_open_menu_and_leaving_keeps_it_open() {
         modifiers: crossterm::event::KeyModifiers::empty(),
     };
     app.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), ranges[0].0, 0));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 0);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 0);
     app.handle_mouse(at(MouseEventKind::Moved, ranges[1].0, 0));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 1);
     app.handle_mouse(at(MouseEventKind::Moved, 70, 20));
-    assert_eq!(app.menu_bar_state.unwrap().menu_index, 1);
+    assert_eq!(app.overlays.menu_bar_state.unwrap().menu_index, 1);
     app.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), ranges[1].0, 0));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     fs::remove_dir_all(root).ok();
 }
 
@@ -2030,10 +2052,10 @@ fn a_menu_bar_click_does_not_pass_through_an_open_theme_picker() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
-    app.theme_picker = Some(crate::search::ThemePicker::default());
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
     app.handle_mouse(left_down_at(2, 0));
     assert!(
-        app.menu_bar_state.is_none(),
+        app.overlays.menu_bar_state.is_none(),
         "the theme picker sits above the menu bar and takes the click"
     );
     fs::remove_dir_all(&root).ok();
@@ -2044,9 +2066,12 @@ fn a_menu_bar_click_works_below_non_modal_overlays() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.geo.menu_bar_area = ratatui::layout::Rect::new(0, 0, 80, 1);
-    app.recent_files = Some(crate::search::RecentFilesState::new(Vec::new()));
+    app.overlays.recent_files = Some(crate::search::RecentFilesState::new(Vec::new()));
     app.handle_mouse(left_down_at(2, 0));
-    assert!(app.menu_bar_state.is_some(), "the bar is reachable");
+    assert!(
+        app.overlays.menu_bar_state.is_some(),
+        "the bar is reachable"
+    );
     fs::remove_dir_all(&root).ok();
 }
 

@@ -37,10 +37,7 @@ use std::time::Instant;
 use crate::config::{self, Config, Keymap};
 use crate::fold::FoldRegion;
 use crate::highlight::Highlighter;
-use crate::search::{
-    BugReportState, CommandPalette, HistoryState, InFileSearch, RecentFilesState, RepoLogState,
-    RevisionPicker, ThemePicker, TreeFilter, WorktreePicker,
-};
+use crate::search::InFileSearch;
 use crate::selection::TextSelection;
 use crate::theme::Theme;
 use crate::tree::TreeNode;
@@ -165,35 +162,18 @@ pub struct App {
     /// JSON query input overlay; active only for JSON and JSONL content.
     pub json_query: Option<String>,
     pub json_query_original: Vec<String>,
-    /// Inline tree name filter, open when the user presses `/` with the tree
-    /// focused. `None` means no filter is active; the full node list is shown.
-    pub tree_filter: Option<TreeFilter>,
-    pub command_palette: Option<CommandPalette>,
-    pub history: Option<HistoryState>,
-    /// State for the repo-wide commit log overlay. `Some` while the picker
-    /// is open; `None` otherwise.
-    pub repo_log: Option<RepoLogState>,
-    pub theme_picker: Option<ThemePicker>,
+    /// The overlays' own state: pickers, palette, menus, help, about and
+    /// welcome (see `overlay.rs`).
+    pub overlays: overlay::Overlays,
     /// Persistent ring of recently opened file paths, most-recent-first, capped at
     /// `config.recent_files_count`. Maintained across overlay open/close cycles.
     pub recent_ring: Vec<PathBuf>,
-    /// State for the recent-files overlay. `Some` while the picker is open.
-    pub recent_files: Option<RecentFilesState>,
     /// Files pinned by the user for quick access within this workspace.
     pub bookmark_paths: Vec<PathBuf>,
-    /// State for the bookmarks overlay. `Some` while the picker is open.
-    pub bookmarks: Option<RecentFilesState>,
-    /// State for the right-click context menu. `Some` while the menu is open.
-    pub context_menu: Option<ContextMenuState>,
-    /// Keyboard or pointer-opened action menu dropdown state.
-    pub(crate) menu_bar_state: Option<menu_bar::MenuBarState>,
     /// Monotonically increasing counter bumped every time the tree is rebuilt.
     /// Used to invalidate the tree-filter cache.
     pub tree_revision: u64,
     pub tree_width: u16,
-    pub show_help: bool,
-    pub help_scroll: crate::scroll::ScrollState,
-    pub help_tab: usize,
     pub should_quit: bool,
     /// Set by the tab-related keybindings/palette entries, which this single-root `App` has
     /// no way to act on itself. The `Tabs` wrapper (`src/workspace.rs`) that
@@ -203,21 +183,10 @@ pub struct App {
     /// Git status, repository info and the git-mode view state (see
     /// `git_state.rs`).
     pub git: git_state::GitState,
-    /// State for the compare-against-revision picker overlay. `Some` while the
-    /// picker is open; `None` otherwise.
-    pub revision_picker: Option<RevisionPicker>,
-    /// State for the git worktree switcher overlay.
-    pub worktree_picker: Option<WorktreePicker>,
-    pub bug_report: Option<BugReportState>,
     pub show_blame: bool,
     /// Whether the full-file blame pane was visible before opening a blame
     /// commit snapshot, so Esc can restore the originating view.
     pub blame_before_commit: bool,
-    pub show_about: bool,
-    /// When `true`, the welcome overlay is shown on top of everything else.
-    /// Set during construction on first-ever launch; cleared on dismiss and
-    /// never set again (persisted via `welcome_shown.flag` in the state dir).
-    pub show_welcome: bool,
     pub walk_errors: usize,
     /// Built by `new_deferred` and not loaded yet (see `ensure_loaded`).
     deferred: bool,
@@ -466,6 +435,7 @@ impl App {
         let ignore_gitignore = self.config.git.ignore_gitignore;
         let changed = self.git_changed_files_set();
         if let Some(s) = self
+            .overlays
             .command_palette
             .as_mut()
             .and_then(|p| p.route_search_mut())

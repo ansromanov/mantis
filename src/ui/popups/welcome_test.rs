@@ -19,7 +19,7 @@ fn make_app(root: &std::path::Path) -> App {
 fn draw_welcome_does_not_panic() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
 
     let backend = TestBackend::new(80, 30);
     let mut terminal = Terminal::new(backend).unwrap();

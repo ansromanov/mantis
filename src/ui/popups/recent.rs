@@ -23,7 +23,7 @@ use crate::theme::Theme;
 use super::util::centered_rect;
 
 pub(crate) fn draw_recent(f: &mut Frame, app: &mut App, area: Rect) {
-    let Some(recent) = app.recent_files.as_ref() else {
+    let Some(recent) = app.overlays.recent_files.as_ref() else {
         return;
     };
     let theme = app.theme.clone();
@@ -35,7 +35,7 @@ pub(crate) fn draw_recent(f: &mut Frame, app: &mut App, area: Rect) {
 
 /// Draws the bookmarks picker using the same path-picker layout as recent files.
 pub(crate) fn draw_bookmarks(f: &mut Frame, app: &mut App, area: Rect) {
-    let Some(bookmarks) = app.bookmarks.as_ref() else {
+    let Some(bookmarks) = app.overlays.bookmarks.as_ref() else {
         return;
     };
     let theme = app.theme.clone();

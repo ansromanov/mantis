@@ -41,7 +41,7 @@ mod tests;
 pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
     // Read route info from the picker, then drop the borrow so helpers can
     // take &mut App for geometry storage.
-    let (route, palette_key) = match app.command_palette.as_ref() {
+    let (route, palette_key) = match app.overlays.command_palette.as_ref() {
         Some(p) => {
             let key = app
                 .keys()
@@ -86,7 +86,7 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
         .split(inner);
 
     // Query bar: show the prefix character when in a routed mode.
-    let (prefix_str, active_query) = match app.command_palette.as_ref() {
+    let (prefix_str, active_query) = match app.overlays.command_palette.as_ref() {
         Some(p) => {
             let prefix = match p.route() {
                 crate::command_palette::PaletteRoute::Commands => String::new(),
@@ -113,7 +113,7 @@ pub(crate) fn draw_command_palette(f: &mut Frame, app: &mut App, area: Rect) {
     // Search routes show what the standalone search window used to: the
     // regex / case / whole-word toggles (content only) and a result counter,
     // right-aligned on the query row.
-    if let Some(search) = app.command_palette.as_ref().and_then(|p| {
+    if let Some(search) = app.overlays.command_palette.as_ref().and_then(|p| {
         matches!(
             p.route(),
             crate::command_palette::PaletteRoute::Files
@@ -191,7 +191,7 @@ fn draw_command_results(
     list_area: Rect,
     theme: &crate::theme::Theme,
 ) {
-    let picker = match app.command_palette.as_ref() {
+    let picker = match app.overlays.command_palette.as_ref() {
         Some(p) => p,
         None => return,
     };
@@ -321,7 +321,7 @@ fn draw_command_results(
 
 /// Renders file-path results for the `/` (Files) route.
 fn draw_file_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &crate::theme::Theme) {
-    let (file_results, selected, total) = match app.command_palette.as_ref() {
+    let (file_results, selected, total) = match app.overlays.command_palette.as_ref() {
         Some(p) => match p.route_search() {
             Some(s) => (&s.file_results, s.selected, s.results_len()),
             None => return,
@@ -365,7 +365,7 @@ fn draw_content_results(
     list_area: Rect,
     theme: &crate::theme::Theme,
 ) {
-    let (content_results, selected, total) = match app.command_palette.as_ref() {
+    let (content_results, selected, total) = match app.overlays.command_palette.as_ref() {
         Some(p) => match p.route_search() {
             Some(s) => (&s.content_results, s.selected, s.results_len()),
             None => return,
@@ -463,6 +463,7 @@ fn draw_goto_line_hint(f: &mut Frame, list_area: Rect, theme: &crate::theme::The
 /// Renders symbol results for both the `@` route and the outline action.
 fn draw_symbol_results(f: &mut Frame, app: &mut App, list_area: Rect, theme: &crate::theme::Theme) {
     let Some(picker) = app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|palette| palette.route_symbols())
@@ -513,6 +514,7 @@ fn draw_diagnostic_results(
     theme: &crate::theme::Theme,
 ) {
     let Some(picker) = app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|palette| palette.route_diagnostics())

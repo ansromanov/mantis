@@ -12,7 +12,7 @@ fn draw_worktree_picker_records_list_area() {
         None,
     )
     .unwrap();
-    app.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(Vec::new()));
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     terminal
         .draw(|f| draw_worktree_picker(f, &mut app, f.area()))

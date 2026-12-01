@@ -1125,8 +1125,8 @@ fn draw_tree_filter_shows_only_matching_nodes() {
         make_node("README.md", false, false),
         make_node("src", true, false),
     ];
-    app.tree_filter = Some(crate::search::TreeFilter::new());
-    app.tree_filter.as_mut().unwrap().push('m');
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter.as_mut().unwrap().push('m');
     app.tree_selected = 0;
 
     let rows = render_tree(&mut app, 40, 10);
@@ -1143,8 +1143,8 @@ fn draw_tree_filter_records_visible_indices() {
         make_node("README.md", false, false),
         make_node("src", true, false),
     ];
-    app.tree_filter = Some(crate::search::TreeFilter::new());
-    app.tree_filter.as_mut().unwrap().push('z');
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter.as_mut().unwrap().push('z');
     app.tree_selected = 0;
 
     render_tree(&mut app, 40, 10);
@@ -1160,10 +1160,10 @@ fn draw_tree_filter_regex_matches_pattern() {
         make_node("readme.md", false, false),
         make_node("lib.rs", false, false),
     ];
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
     // Regex: files ending in ".rs"
     for c in r"\.rs$".chars() {
-        app.tree_filter.as_mut().unwrap().push(c);
+        app.overlays.tree_filter.as_mut().unwrap().push(c);
     }
     app.tree_selected = 0;
 
@@ -1190,7 +1190,7 @@ fn draw_tree_filter_empty_shows_all_nodes() {
         make_node("main.rs", false, false),
         make_node("README.md", false, false),
     ];
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
 
     let rows = render_tree(&mut app, 40, 10);
     let text = all_text(&rows);
@@ -1224,9 +1224,9 @@ fn draw_tree_filter_with_ancestors_includes_parent_dirs() {
             deleted: false,
         },
     ];
-    app.tree_filter = Some(crate::search::TreeFilter::new());
+    app.overlays.tree_filter = Some(crate::search::TreeFilter::new());
     for c in "main".chars() {
-        app.tree_filter.as_mut().unwrap().push(c);
+        app.overlays.tree_filter.as_mut().unwrap().push(c);
     }
 
     let rows = render_tree(&mut app, 40, 10);

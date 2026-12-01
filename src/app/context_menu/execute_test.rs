@@ -31,7 +31,7 @@ fn find_in_folder_opens_content_search_from_that_directory() {
 
     let search = app.palette_search().expect("scoped search opens");
     assert_eq!(search.mode, SearchMode::Content);
-    assert!(app.context_menu.is_none());
+    assert!(app.overlays.context_menu.is_none());
     fs::remove_dir_all(&root).ok();
 }
 

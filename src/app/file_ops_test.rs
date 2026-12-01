@@ -64,11 +64,12 @@ fn clearing_file_diagnostics_removes_results_and_line_markers() {
     picker.push('o');
     let mut palette = crate::command_palette::CommandPalette::default();
     palette.enter_route(crate::command_palette::RoutePicker::Diagnostics(picker));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
     app.clear_diagnostics_for_path(&path);
     assert!(!app.file_diagnostics.contains_key(&path));
     assert!(!app.file_diagnostic_lines.contains_key(&path));
     let picker = app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|palette| palette.route_diagnostics())
@@ -161,7 +162,7 @@ fn open_recent_files_empty_ring_does_nothing() {
     let root = temp_dir();
     let mut app = app_for(&root);
     app.open_recent_files();
-    assert!(app.recent_files.is_none());
+    assert!(app.overlays.recent_files.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -175,7 +176,7 @@ fn open_recent_files_excludes_current_file() {
     app.current_file = Some(a);
     app.open_recent_files();
     // All entries are the current file, so overlay stays closed.
-    assert!(app.recent_files.is_none());
+    assert!(app.overlays.recent_files.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -190,7 +191,7 @@ fn open_recent_files_opens_overlay_with_non_current_paths() {
     app.recent_ring = vec![a.clone(), b.clone()];
     app.current_file = Some(a);
     app.open_recent_files();
-    let state = app.recent_files.as_ref().unwrap();
+    let state = app.overlays.recent_files.as_ref().unwrap();
     assert_eq!(state.paths.len(), 1);
     assert_eq!(state.paths[0], b);
     fs::remove_dir_all(&root).ok();
@@ -208,7 +209,8 @@ fn bookmarks_toggle_and_picker_use_current_file() {
     assert_eq!(app.bookmark_paths, vec![path.clone()]);
     app.open_bookmarks();
     assert_eq!(
-        app.bookmarks
+        app.overlays
+            .bookmarks
             .as_ref()
             .and_then(|picker| picker.selected_path()),
         Some(&path)
@@ -430,7 +432,7 @@ fn viewing_revision_persists_across_reload_content_in_git_mode() {
     assert!(commits.len() >= 2, "need at least 2 commits for this test");
     let first_short = commits[0].short.clone();
 
-    app.history = Some(crate::search::HistoryState::new(
+    app.overlays.history = Some(crate::search::HistoryState::new(
         root.join("tracked.txt"),
         commits,
     ));
@@ -489,7 +491,7 @@ fn viewing_revision_persists_across_reload_content_in_normal_mode() {
     assert!(commits.len() >= 2, "need at least 2 commits");
     let first_short = commits[0].short.clone();
 
-    app.history = Some(crate::search::HistoryState::new(
+    app.overlays.history = Some(crate::search::HistoryState::new(
         root.join("tracked.txt"),
         commits,
     ));
@@ -1212,7 +1214,7 @@ fn open_repo_log_noop_without_git_info() {
     let mut app = app_for(&root);
     app.git.info = None;
     app.open_repo_log();
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1267,7 +1269,7 @@ fn open_repo_log_opens_overlay_in_git_repo() {
     let mut app = app_for(&root);
     app.git.info = Some(git_info());
     app.open_repo_log();
-    assert!(app.repo_log.is_some());
+    assert!(app.overlays.repo_log.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1297,9 +1299,12 @@ fn show_repo_log_compare_rejects_unresolvable_selected_revision() {
     }];
     state.filtered = vec![0];
     state.selected = 0;
-    app.repo_log = Some(state);
+    app.overlays.repo_log = Some(state);
     app.show_repo_log_compare();
-    assert!(app.repo_log.is_none(), "overlay closes on activate");
+    assert!(
+        app.overlays.repo_log.is_none(),
+        "overlay closes on activate"
+    );
     assert!(app.git.compare_base.is_none());
     assert!(app.git.commit_base.is_none());
     assert!(app.status_message.is_some());
@@ -1313,9 +1318,9 @@ fn show_repo_log_compare_without_selection_only_closes() {
     let mut state = crate::search::RepoLogState::new(root.clone());
     state.commits.clear();
     state.filtered.clear();
-    app.repo_log = Some(state);
+    app.overlays.repo_log = Some(state);
     app.show_repo_log_compare();
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     assert!(app.git.compare_base.is_none());
     assert!(app.git.commit_base.is_none());
     fs::remove_dir_all(&root).ok();

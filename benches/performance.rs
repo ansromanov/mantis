@@ -335,7 +335,7 @@ fn bench_content_results_draw(c: &mut Criterion) {
     search.wait_for_content();
     let mut palette = CommandPalette::default();
     palette.enter_route(RoutePicker::Search(search));
-    app.command_palette = Some(palette);
+    app.overlays.command_palette = Some(palette);
     let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
     c.bench_function("content_search/draw_results/5000_matches", |b| {
         b.iter(|| {
@@ -529,8 +529,8 @@ fn bench_tree_redraw(c: &mut Criterion) {
 
         // Filter active (guides off)
         app.config.tree.indent_guides = false;
-        app.tree_filter = Some(mantis::search::TreeFilter::new());
-        app.tree_filter.as_mut().unwrap().push('f');
+        app.overlays.tree_filter = Some(mantis::search::TreeFilter::new());
+        app.overlays.tree_filter.as_mut().unwrap().push('f');
         group.bench_with_input(
             BenchmarkId::new("draw/with_filter", node_count),
             &(),
@@ -545,7 +545,7 @@ fn bench_tree_redraw(c: &mut Criterion) {
         );
 
         // Clean up fixture.
-        app.tree_filter = None;
+        app.overlays.tree_filter = None;
         fs::remove_dir_all(&dir).ok();
     }
 
@@ -595,7 +595,7 @@ fn bench_tree_filter_sync(c: &mut Criterion) {
         // the session's full-tree path cache exists and every subdirectory is
         // already auto-expanded; each iteration then measures the steady-state
         // per-keystroke cost (match scan, no rebuild).
-        app.tree_filter = Some(mantis::search::TreeFilter::new());
+        app.overlays.tree_filter = Some(mantis::search::TreeFilter::new());
         app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::empty()));
 
         group.bench_with_input(BenchmarkId::new("keystroke", total), &(), |b, _| {

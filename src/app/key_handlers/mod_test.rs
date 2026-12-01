@@ -37,9 +37,12 @@ fn key(code: KeyCode) -> KeyEvent {
 fn enter_closes_about() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(key(KeyCode::Enter));
-    assert!(!app.show_about, "Enter must close the About dialog");
+    assert!(
+        !app.overlays.show_about,
+        "Enter must close the About dialog"
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -47,9 +50,9 @@ fn enter_closes_about() {
 fn esc_closes_about() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(key(KeyCode::Esc));
-    assert!(!app.show_about, "Esc must close the About dialog");
+    assert!(!app.overlays.show_about, "Esc must close the About dialog");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -57,8 +60,8 @@ fn esc_closes_about() {
 fn esc_closes_theme_picker_even_if_a_stale_context_menu_exists() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.theme_picker = Some(crate::search::ThemePicker::default());
-    app.context_menu = Some(crate::app::ContextMenuState {
+    app.overlays.theme_picker = Some(crate::search::ThemePicker::default());
+    app.overlays.context_menu = Some(crate::app::ContextMenuState {
         entries: Vec::new(),
         selected: 0,
         anchor: (0, 0),
@@ -68,8 +71,8 @@ fn esc_closes_theme_picker_even_if_a_stale_context_menu_exists() {
 
     app.handle_key(key(KeyCode::Esc));
 
-    assert!(app.theme_picker.is_none());
-    assert!(app.context_menu.is_none());
+    assert!(app.overlays.theme_picker.is_none());
+    assert!(app.overlays.context_menu.is_none());
     fs::remove_dir_all(root).ok();
 }
 
@@ -79,7 +82,7 @@ fn menu_bar_consumes_escape_before_normal_mode() {
     let mut app = app_for(&root);
     app.open_menu_bar();
     app.handle_key(key(KeyCode::Esc));
-    assert!(app.menu_bar_state.is_none());
+    assert!(app.overlays.menu_bar_state.is_none());
     assert!(!app.should_quit);
     fs::remove_dir_all(root).ok();
 }
@@ -88,9 +91,9 @@ fn menu_bar_consumes_escape_before_normal_mode() {
 fn q_closes_about() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(key(KeyCode::Char('q')));
-    assert!(!app.show_about, "q must close the About dialog");
+    assert!(!app.overlays.show_about, "q must close the About dialog");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -98,10 +101,10 @@ fn q_closes_about() {
 fn o_does_not_close_about() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_about = true;
+    app.overlays.show_about = true;
     app.handle_key(key(KeyCode::Char('o')));
     assert!(
-        app.show_about,
+        app.overlays.show_about,
         "o must NOT close the About dialog (it opens the release URL)"
     );
     fs::remove_dir_all(&root).ok();
@@ -115,9 +118,12 @@ fn o_does_not_close_about() {
 fn esc_dismisses_welcome() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
     app.handle_key(key(KeyCode::Esc));
-    assert!(!app.show_welcome, "Esc must dismiss the welcome overlay");
+    assert!(
+        !app.overlays.show_welcome,
+        "Esc must dismiss the welcome overlay"
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -129,7 +135,7 @@ fn non_esc_keys_are_blocked_by_welcome() {
     let mut app = app_for(&root);
 
     // Enable welcome, then press Down — it should NOT navigate tree.
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
     let before = app.tree_selected;
     app.handle_key(key(KeyCode::Down));
     assert_eq!(
@@ -138,7 +144,10 @@ fn non_esc_keys_are_blocked_by_welcome() {
     );
 
     // Welcome is still shown after non-Esc key.
-    assert!(app.show_welcome, "welcome must survive non-Esc keys");
+    assert!(
+        app.overlays.show_welcome,
+        "welcome must survive non-Esc keys"
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -148,11 +157,11 @@ fn esc_dismisses_welcome_and_normal_keys_still_work() {
     fs::write(root.join("a.txt"), "").unwrap();
     fs::write(root.join("b.txt"), "").unwrap();
     let mut app = app_for(&root);
-    app.show_welcome = true;
+    app.overlays.show_welcome = true;
 
     // Dismiss the welcome overlay.
     app.handle_key(key(KeyCode::Esc));
-    assert!(!app.show_welcome, "welcome dismissed");
+    assert!(!app.overlays.show_welcome, "welcome dismissed");
 
     // Now pressing Down should move the tree selection.
     let before = app.tree_selected;

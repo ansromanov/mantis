@@ -22,7 +22,7 @@ use super::util::centered_rect;
 
 pub(crate) fn draw_revision_picker(f: &mut Frame, app: &mut App, area: Rect) {
     let theme = &app.theme;
-    let Some(picker) = app.revision_picker.as_ref() else {
+    let Some(picker) = app.overlays.revision_picker.as_ref() else {
         return;
     };
 

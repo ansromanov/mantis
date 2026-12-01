@@ -44,7 +44,7 @@ fn uppercase_o_opens_symbol_outline_when_provider_symbols_exist() {
     app.handle_key(key(KeyCode::Char('O')));
 
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route()),
+        app.overlays.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Symbols)
     );
     fs::remove_dir_all(&root).ok();
@@ -71,7 +71,10 @@ fn content_exclamation_opens_diagnostics_picker() {
     );
     app.handle_key(key(KeyCode::Char('!')));
     assert_eq!(
-        app.command_palette.as_ref().map(|palette| palette.route()),
+        app.overlays
+            .command_palette
+            .as_ref()
+            .map(|palette| palette.route()),
         Some(crate::command_palette::PaletteRoute::Diagnostics)
     );
     fs::remove_dir_all(root).ok();
@@ -101,7 +104,7 @@ fn menu_key_opens_context_menu_for_focused_tree_row() {
     app.focus = Focus::Tree;
     app.handle_key(KeyEvent::new(KeyCode::Menu, KeyModifiers::NONE));
     assert!(matches!(
-        app.context_menu.as_ref().map(|m| &m.target),
+        app.overlays.context_menu.as_ref().map(|m| &m.target),
         Some(crate::app::ContextMenuTarget::Tree { .. })
     ));
     fs::remove_dir_all(&root).ok();
@@ -1150,7 +1153,7 @@ fn f_letter_opens_content_search_only_in_tree() {
         app.palette_search().is_some(),
         "tree:f opens content search"
     );
-    app.command_palette = None;
+    app.overlays.command_palette = None;
     app.focus = Focus::Content;
     app.handle_key(key(KeyCode::Char('f')));
     assert!(
@@ -1315,6 +1318,7 @@ fn ctrl_p_opens_palette_with_ranked_order_from_usage() {
     // command_palette = ctrl+p; uppercase event must match case-insensitively.
     app.handle_key(ctrl('P'));
     let palette = app
+        .overlays
         .command_palette
         .as_ref()
         .expect("Ctrl+P must open command_palette");
@@ -1337,6 +1341,7 @@ fn ctrl_p_computes_inapplicability_reasons_from_current_state() {
     // JSON-scoped commands must be marked inapplicable.
     app.handle_key(ctrl('P'));
     let palette = app
+        .overlays
         .command_palette
         .as_ref()
         .expect("Ctrl+P must open command_palette");
@@ -1408,7 +1413,7 @@ fn slash_opens_tree_filter_when_tree_focused() {
     app.focus = Focus::Tree;
     app.handle_key(key(KeyCode::Char('/')));
     assert!(
-        app.tree_filter.is_some(),
+        app.overlays.tree_filter.is_some(),
         "/ must open the tree filter from Tree focus"
     );
     fs::remove_dir_all(&root).ok();
@@ -1641,7 +1646,7 @@ fn shift_l_in_tree_scope_opens_repo_log() {
     app.git.info = Some(git_info());
     app.focus = Focus::Tree;
     app.handle_key(key(KeyCode::Char('L')));
-    assert!(app.repo_log.is_some());
+    assert!(app.overlays.repo_log.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1652,7 +1657,7 @@ fn shift_l_in_content_scope_does_not_open_repo_log() {
     app.git.info = Some(git_info());
     app.focus = Focus::Content;
     app.handle_key(key(KeyCode::Char('L')));
-    assert!(app.repo_log.is_none());
+    assert!(app.overlays.repo_log.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1850,7 +1855,7 @@ fn f10_opens_the_action_menu_from_normal_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.handle_key(key(KeyCode::F(10)));
-    assert!(app.menu_bar_state.is_some());
+    assert!(app.overlays.menu_bar_state.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1860,12 +1865,12 @@ fn ctrl_f_opens_the_palette_in_content_search_and_esc_closes_it() {
     let mut app = app_for(&root);
     app.handle_key(ctrl('f'));
     assert_eq!(
-        app.command_palette.as_ref().map(|p| p.route()),
+        app.overlays.command_palette.as_ref().map(|p| p.route()),
         Some(crate::command_palette::PaletteRoute::Content)
     );
     // Opened by a shortcut: Esc closes the whole window, not just the route.
     app.handle_key(key(KeyCode::Esc));
-    assert!(app.command_palette.is_none());
+    assert!(app.overlays.command_palette.is_none());
     fs::remove_dir_all(root).ok();
 }
 

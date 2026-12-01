@@ -25,15 +25,15 @@ impl App {
 
         match key.code {
             KeyCode::Esc => {
-                self.bug_report = None;
+                self.overlays.bug_report = None;
             }
             KeyCode::Tab | KeyCode::BackTab => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     state.toggle_focus();
                 }
             }
             KeyCode::Enter => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.focus = BugReportFocus::Description,
                         BugReportFocus::Description => state.insert_newline(),
@@ -41,7 +41,7 @@ impl App {
                 }
             }
             KeyCode::Backspace => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_backspace(),
                         BugReportFocus::Description => state.backspace(),
@@ -49,7 +49,7 @@ impl App {
                 }
             }
             KeyCode::Delete => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_delete(),
                         BugReportFocus::Description => state.delete(),
@@ -57,7 +57,7 @@ impl App {
                 }
             }
             KeyCode::Left => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_move_left(),
                         BugReportFocus::Description => state.move_left(),
@@ -65,7 +65,7 @@ impl App {
                 }
             }
             KeyCode::Right => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_move_right(),
                         BugReportFocus::Description => state.move_right(),
@@ -73,7 +73,7 @@ impl App {
                 }
             }
             KeyCode::Up => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => {}
                         BugReportFocus::Description if state.cursor_row == 0 => {
@@ -84,7 +84,7 @@ impl App {
                 }
             }
             KeyCode::Down => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.focus = BugReportFocus::Description,
                         BugReportFocus::Description => state.move_down(),
@@ -92,7 +92,7 @@ impl App {
                 }
             }
             KeyCode::Home => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_move_home(),
                         BugReportFocus::Description => state.move_home(),
@@ -100,7 +100,7 @@ impl App {
                 }
             }
             KeyCode::End => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_move_end(),
                         BugReportFocus::Description => state.move_end(),
@@ -108,12 +108,12 @@ impl App {
                 }
             }
             KeyCode::PageUp => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     state.preview_scroll.scroll_up(10);
                 }
             }
             KeyCode::PageDown => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     let body_text = state.text.join("\n");
                     let report_md = if body_text.trim().is_empty() {
                         state.diagnostics_markdown.clone()
@@ -132,7 +132,7 @@ impl App {
                 }
             }
             KeyCode::Char(c) if !is_ctrl && !is_alt => {
-                if let Some(ref mut state) = self.bug_report {
+                if let Some(ref mut state) = self.overlays.bug_report {
                     match state.focus {
                         BugReportFocus::Title => state.title_insert_char(c),
                         BugReportFocus::Description => state.insert_char(c),

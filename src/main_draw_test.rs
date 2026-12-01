@@ -103,6 +103,7 @@ fn app_draw_with_search_open() {
     // ctrl+f opens the full-text content search overlay.
     app.handle_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
     assert!(app
+        .overlays
         .command_palette
         .as_ref()
         .and_then(|p| p.route_search())
@@ -119,7 +120,7 @@ fn app_draw_with_theme_picker() {
     fs::write(dir.join("a.txt"), "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
     app.handle_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::empty()));
-    assert!(app.theme_picker.is_some());
+    assert!(app.overlays.theme_picker.is_some());
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
@@ -133,7 +134,7 @@ fn app_draw_with_command_palette() {
     let mut app = app_for(&dir);
     // command_palette = ctrl+p (case-insensitive: uppercase event matches).
     app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::CONTROL));
-    assert!(app.command_palette.is_some());
+    assert!(app.overlays.command_palette.is_some());
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
@@ -145,7 +146,7 @@ fn app_draw_with_help_open() {
     let dir = temp_dir();
     fs::write(dir.join("a.txt"), "hello\nworld\n").unwrap();
     let mut app = app_for(&dir);
-    app.show_help = true;
+    app.overlays.show_help = true;
     let backend = TestBackend::new(80, 30);
     let mut terminal = ratatui::Terminal::new(backend).unwrap();
     terminal.draw(|f| ui::draw(f, &mut app)).unwrap();
