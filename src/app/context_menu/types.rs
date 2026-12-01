@@ -108,6 +108,36 @@ pub enum ContextActionId {
     StatusRepoLog,
 }
 
+impl ContextActionId {
+    /// The registered action (see `actions::ACTIONS`) this entry runs, for
+    /// entries that don't depend on the clicked target. `None` for entries
+    /// that act on the menu's target (a path, tab, blame line or hunk).
+    pub fn registry_action(self) -> Option<&'static str> {
+        Some(match self {
+            Self::ToggleWordWrap => "toggle_wrap",
+            Self::ToggleRawMarkdown => "toggle_raw_markdown",
+            Self::ExpandAll => "tree_expand_all",
+            Self::CollapseAll => "tree_collapse_all",
+            Self::CopyLine => "copy_line",
+            Self::CopyFile => "copy_file",
+            Self::GotoLine => "goto_line",
+            Self::FoldAll => "fold_all",
+            Self::UnfoldAll => "unfold_all",
+            Self::OpenAtRevision => "toggle_file_revision",
+            Self::FileHistory => "file_history",
+            Self::ToggleBlame => "toggle_blame",
+            Self::NextHunk => "diff_hunk_next",
+            Self::PreviousHunk => "diff_hunk_prev",
+            Self::StatusRecentFiles => "recent_files",
+            Self::StatusBookmarks => "bookmarks",
+            Self::StatusThemePicker => "theme_picker",
+            Self::StatusWorktreePicker => "worktree_picker",
+            Self::StatusRepoLog => "repo_commit_log",
+            _ => return None,
+        })
+    }
+}
+
 /// One row of the context menu: a selectable action or a visual separator.
 #[derive(Debug, Clone)]
 pub enum ContextMenuEntry {

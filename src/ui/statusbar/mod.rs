@@ -5,9 +5,8 @@
 //! the focused panel, file path, git state, position, symbol scope, diagnostics,
 //! and active modes. Colors come from the active theme, with per-segment overrides from
 //! `[statusbar.colors]`. It is a read-only projection of `App` and is drawn
-//! last so it reflects the final per-frame state. `hit_test` maps clicks to
-//! actionable segments, while `segment_at` returns visible text for the
-//! status-bar context menu.
+//! last so it reflects the final per-frame state. `hit_test` maps left- and
+//! right-clicks to the typed segment under the pointer.
 //!
 //! On narrow terminals the bar elides low-priority segments so it never
 //! overflows `area.width`. Status messages (`P_META`) are dropped
@@ -231,27 +230,6 @@ pub(crate) fn hit_test(app: &App, column: u16, row: u16) -> Option<StatusSegment
         .iter()
         .find(|(_, start, end, target_row)| row == *target_row && column >= *start && column < *end)
         .map(|(segment, _, _, _)| segment.clone())
-}
-
-/// Returns visible status-bar text under a right-click, excluding the spacer
-/// between left and right groups and empty overlay hints.
-pub(crate) fn segment_at(app: &App, area: Rect, column: u16, row: u16) -> Option<String> {
-    if column < area.x || column >= area.right() || row < area.y || row >= area.bottom() {
-        return None;
-    }
-    let (lines, _) = build_normal_lines(app, Style::default(), area.width);
-    let row_index = usize::from(row.saturating_sub(area.y));
-    let line = lines.get(row_index)?;
-    let mut x = area.x;
-    for span in &line.spans {
-        let end = x.saturating_add(span.width() as u16);
-        if column >= x && column < end {
-            let text = span.content.to_string();
-            return (!text.trim().is_empty()).then_some(text);
-        }
-        x = end;
-    }
-    None
 }
 
 /// Overlay hint text, truncated with ellipsis if it exceeds `max_width`.
