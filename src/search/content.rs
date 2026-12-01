@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -39,7 +39,6 @@ pub(crate) struct ContentQuery {
 
 /// The finished result of one scan.
 pub(crate) struct ContentBatch {
-    generation: u64,
     pub results: Vec<ContentMatch>,
     /// The scan stopped at `MAX_CONTENT_RESULTS`; more matches exist.
     pub truncated: bool,
@@ -50,31 +49,23 @@ pub(crate) struct ContentBatch {
 struct CachedFile {
     len: u64,
     modified: Option<SystemTime>,
-    lines: Option<Box<[Box<str>]>>,
+    lines: Option<Lines>,
 }
+
+/// A file's lines, shared so a scan can match them without holding the cache
+/// lock.
+type Lines = Arc<[Box<str>]>;
 
 type Cache = Arc<Mutex<HashMap<PathBuf, CachedFile>>>;
 
+#[derive(Default)]
 pub(crate) struct ContentSearcher {
     cache: Cache,
     generation: Arc<AtomicU64>,
-    tx: Sender<ContentBatch>,
-    rx: Receiver<ContentBatch>,
-    /// The generation of the scan whose result is still awaited.
-    running: Option<u64>,
-}
-
-impl Default for ContentSearcher {
-    fn default() -> Self {
-        let (tx, rx) = channel();
-        Self {
-            cache: Cache::default(),
-            generation: Arc::new(AtomicU64::new(0)),
-            tx,
-            rx,
-            running: None,
-        }
-    }
+    /// The result channel of the scan still awaited. Each scan gets its own,
+    /// so a cancelled scan's result goes nowhere, and a scan that dies
+    /// (panics) disconnects it instead of leaving the search waiting forever.
+    running: Option<Receiver<ContentBatch>>,
 }
 
 impl Drop for ContentSearcher {
@@ -87,21 +78,17 @@ impl ContentSearcher {
     /// Starts scanning `files` for `query`, cancelling any scan in flight.
     pub fn start(&mut self, files: Arc<[PathBuf]>, query: ContentQuery) {
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        self.running = Some(generation);
+        let (tx, rx) = channel();
+        self.running = Some(rx);
         let current = Arc::clone(&self.generation);
         let cache = Arc::clone(&self.cache);
-        let tx = self.tx.clone();
         let spawned = std::thread::Builder::new()
             .name("mantis-content-search".into())
             .spawn(move || {
                 let cancelled = || current.load(Ordering::SeqCst) != generation;
                 if let Some((results, truncated)) = scan(&files, &query, &cache, &cancelled) {
                     // The receiver is gone once the search closes; nothing to do.
-                    let _ = tx.send(ContentBatch {
-                        generation,
-                        results,
-                        truncated,
-                    });
+                    let _ = tx.send(ContentBatch { results, truncated });
                 }
             });
         if spawned.is_err() {
@@ -120,29 +107,22 @@ impl ContentSearcher {
         self.running.is_some()
     }
 
-    /// The result of the current scan, once it has finished. Results of
-    /// cancelled scans are dropped.
+    /// The result of the current scan, once it has finished. A scan that
+    /// died without a result ends the search with `None`.
     pub fn poll(&mut self) -> Option<ContentBatch> {
-        while let Ok(batch) = self.rx.try_recv() {
-            if Some(batch.generation) == self.running {
-                self.running = None;
-                return Some(batch);
-            }
-        }
-        None
+        let result = match self.running.as_ref()?.try_recv() {
+            Ok(batch) => Some(batch),
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.running = None;
+        result
     }
 
     /// Blocks until the current scan has finished and returns its result.
-    /// `None` when no scan is running.
+    /// `None` when no scan is running or it died without a result.
     pub fn wait(&mut self) -> Option<ContentBatch> {
-        while let Some(generation) = self.running {
-            let batch = self.rx.recv().ok()?;
-            if batch.generation == generation {
-                self.running = None;
-                return Some(batch);
-            }
-        }
-        None
+        self.running.take()?.recv().ok()
     }
 
     /// Drops cached files that are no longer in `files`.
@@ -184,6 +164,7 @@ impl LineMatcher {
 }
 
 /// Scans `files` in order. Returns `None` once `cancelled()` turns true.
+/// The cache is locked only briefly per file, never while reading or matching.
 fn scan(
     files: &[PathBuf],
     q: &ContentQuery,
@@ -194,12 +175,11 @@ fn scan(
     let Some(matcher) = LineMatcher::new(q) else {
         return Some((results, false));
     };
-    let mut cache = cache.lock().ok()?;
     for path in files {
         if cancelled() {
             return None;
         }
-        let Some(lines) = cached_lines(&mut cache, path) else {
+        let Some(lines) = cached_lines(cache, path) else {
             continue;
         };
         for (i, line) in lines.iter().enumerate() {
@@ -224,29 +204,30 @@ fn scan(
 /// The lines of `path`, read from disk when the cached copy is missing or the
 /// file's size or modification time changed. `None` for a file that is not
 /// searched or cannot be read.
-fn cached_lines<'a>(
-    cache: &'a mut HashMap<PathBuf, CachedFile>,
-    path: &PathBuf,
-) -> Option<&'a [Box<str>]> {
+fn cached_lines(cache: &Mutex<HashMap<PathBuf, CachedFile>>, path: &PathBuf) -> Option<Lines> {
     let meta = fs::metadata(path).ok()?;
     let (len, modified) = (meta.len(), meta.modified().ok());
-    let fresh = cache
-        .get(path)
-        .is_some_and(|c| c.len == len && c.modified == modified && modified.is_some());
-    if !fresh {
-        cache.insert(
-            path.clone(),
-            CachedFile {
-                len,
-                modified,
-                lines: read_lines(path, len),
-            },
-        );
+    {
+        let cache = cache.lock().ok()?;
+        if let Some(c) = cache.get(path) {
+            if c.len == len && c.modified == modified && modified.is_some() {
+                return c.lines.clone();
+            }
+        }
     }
-    cache.get(path)?.lines.as_deref()
+    let lines = read_lines(path, len);
+    cache.lock().ok()?.insert(
+        path.clone(),
+        CachedFile {
+            len,
+            modified,
+            lines: lines.clone(),
+        },
+    );
+    lines
 }
 
-fn read_lines(path: &PathBuf, len: u64) -> Option<Box<[Box<str>]>> {
+fn read_lines(path: &PathBuf, len: u64) -> Option<Lines> {
     if len > MAX_FILE_BYTES {
         return None;
     }

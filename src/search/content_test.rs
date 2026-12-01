@@ -151,3 +151,43 @@ fn case_insensitive_literal_folds_unicode_and_ignores_regex_syntax() {
     assert_eq!(batch.results[0].line, "fn a.b()");
     fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_scan_that_dies_ends_the_search() {
+    // A worker that panics drops its sender without a result.
+    let mut searcher = ContentSearcher::default();
+    let (tx, rx) = channel::<ContentBatch>();
+    searcher.running = Some(rx);
+    drop(tx);
+    assert!(searcher.poll().is_none());
+    assert!(!searcher.is_running(), "no endless \"searching…\"");
+
+    let (tx, rx) = channel::<ContentBatch>();
+    searcher.running = Some(rx);
+    drop(tx);
+    assert!(
+        searcher.wait().is_none(),
+        "wait returns instead of blocking"
+    );
+    assert!(!searcher.is_running());
+}
+
+#[test]
+fn the_cache_is_not_locked_between_files() {
+    let dir = temp_dir("lock");
+    let paths: Vec<PathBuf> = (0..3)
+        .map(|i| {
+            let p = dir.join(format!("{i}.txt"));
+            fs::write(&p, "needle\n").unwrap();
+            p
+        })
+        .collect();
+    let cache = Mutex::new(HashMap::new());
+    let free = || {
+        assert!(cache.try_lock().is_ok(), "retain() would wait for the scan");
+        false
+    };
+    let (results, _) = scan(&paths, &query("needle"), &cache, &free).unwrap();
+    assert_eq!(results.len(), 3);
+    fs::remove_dir_all(&dir).ok();
+}
