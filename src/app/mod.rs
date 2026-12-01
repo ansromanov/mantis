@@ -233,6 +233,8 @@ pub struct App {
     /// never set again (persisted via `welcome_shown.flag` in the state dir).
     pub show_welcome: bool,
     pub walk_errors: usize,
+    /// Built by `new_deferred` and not loaded yet (see `ensure_loaded`).
+    deferred: bool,
     /// Warning describing a malformed config that was ignored at startup, if any.
     pub config_error: Option<String>,
 
@@ -472,6 +474,11 @@ impl App {
     /// Immediately writes the current session state to the cache. Called on
     /// quit and by the debounced `tick` path.
     pub fn save_session(&mut self) {
+        // A tab never shown has no state of its own yet; saving would
+        // overwrite its stored session with an empty one.
+        if self.deferred {
+            return;
+        }
         let state = crate::session::SessionState {
             expanded: self.expanded.iter().cloned().collect(),
             bookmarks: self.bookmark_paths.clone(),

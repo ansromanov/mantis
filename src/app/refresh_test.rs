@@ -148,6 +148,7 @@ fn create_base_app() -> App {
         show_about: false,
         show_welcome: false,
         walk_errors: 0,
+        deferred: false,
         config_error: None,
         keys: crate::config::Keymap::default(),
         config: Config::default(),

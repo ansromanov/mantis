@@ -8,7 +8,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::highlight::Highlighter;
@@ -16,6 +16,88 @@ use crate::tree::build_visible;
 
 use super::loader::Loader;
 use super::{App, Focus};
+
+/// The root-dependent part of construction: git status and the first tree
+/// walk (with the session's expanded directories applied). `App::new` loads
+/// it at once; a deferred tab loads it when first shown (`App::ensure_loaded`).
+#[derive(Default)]
+struct RootState {
+    expanded: HashSet<PathBuf>,
+    git_details: crate::git::GitStatusDetails,
+    git_info: Option<crate::git::GitRepoInfo>,
+    worktree_count: usize,
+    nodes: Vec<crate::tree::TreeNode>,
+    walk_errors: usize,
+}
+
+impl RootState {
+    /// Loads the session, runs the git queries and walks the tree.
+    fn load(
+        root: &Path,
+        cfg: &crate::config::Config,
+    ) -> (Option<crate::session::SessionState>, Self) {
+        // The session's expanded directories are applied before the first
+        // walk, so a restored tree is walked once rather than twice.
+        let session_state = crate::session::load(root);
+        let expanded: HashSet<PathBuf> = session_state
+            .as_ref()
+            .map(|s| {
+                s.expanded
+                    .iter()
+                    .filter(|dir| dir.starts_with(root) && dir.is_dir())
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let git_status_enabled = cfg.git.status;
+        let effective_show_ignored = cfg.git.show_ignored || cfg.git.ignore_gitignore;
+        // The three git queries are independent subprocesses; running them at
+        // once takes as long as the slowest instead of their sum.
+        let (git_details, git_info, worktree_count) = std::thread::scope(|scope| {
+            let status = scope.spawn(|| {
+                if git_status_enabled {
+                    crate::git::repo_status_details(
+                        root,
+                        cfg.git.show_untracked,
+                        effective_show_ignored,
+                    )
+                } else {
+                    crate::git::GitStatusDetails::default()
+                }
+            });
+            let info = scope.spawn(|| {
+                git_status_enabled
+                    .then(|| crate::git::repo_info(root))
+                    .flatten()
+            });
+            let worktrees = scope.spawn(|| crate::git::worktree_list(root).len());
+            (
+                status.join().unwrap_or_default(),
+                info.join().unwrap_or_default(),
+                worktrees.join().unwrap_or_default(),
+            )
+        });
+        let deleted = super::deleted_set(&git_details.status_map, cfg.git.show_deleted);
+        let (nodes, walk_errors) = build_visible(
+            root,
+            &expanded,
+            cfg.tree.show_hidden,
+            cfg.git.ignore_gitignore,
+            &deleted,
+        );
+        (
+            session_state,
+            Self {
+                expanded,
+                git_details,
+                git_info,
+                worktree_count,
+                nodes,
+                walk_errors,
+            },
+        )
+    }
+}
 
 impl App {
     /// Builds the app: walks the root directory, loads git status, resolves
@@ -26,60 +108,76 @@ impl App {
         config_path: Option<std::path::PathBuf>,
         config_error: Option<String>,
     ) -> anyhow::Result<Self> {
-        // The session's expanded directories are applied before the first
-        // walk, so a restored tree is walked once rather than twice.
-        let session_state = crate::session::load(&root);
-        let expanded: HashSet<PathBuf> = session_state
-            .as_ref()
-            .map(|s| {
-                s.expanded
-                    .iter()
-                    .filter(|dir| dir.starts_with(&root) && dir.is_dir())
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
+        let (session_state, state) = RootState::load(&root, &cfg);
+        let mut app = Self::assemble(root, cfg, config_path, config_error, state);
+        app.apply_session(session_state);
+        Ok(app)
+    }
+
+    /// Builds a tab without touching its root: no git, no tree walk, no file.
+    /// It loads the first time it is shown (`ensure_loaded`), so restoring
+    /// many tabs costs only the active one before the first frame.
+    pub fn new_deferred(
+        root: PathBuf,
+        cfg: crate::config::Config,
+        config_path: Option<std::path::PathBuf>,
+        config_error: Option<String>,
+    ) -> Self {
+        let mut app = Self::assemble(root, cfg, config_path, config_error, RootState::default());
+        app.deferred = true;
+        app
+    }
+
+    /// Whether this tab was built with `new_deferred` and not shown yet.
+    pub fn is_deferred(&self) -> bool {
+        self.deferred
+    }
+
+    /// Loads a deferred tab, as `App::new` would have, and installs its root
+    /// and config watchers. No-op for a loaded tab.
+    pub fn ensure_loaded(&mut self) {
+        if !self.deferred {
+            return;
+        }
+        self.deferred = false;
+        let (session_state, state) = RootState::load(&self.root, &self.config);
+        self.expanded = state.expanded;
+        self.git_status_map = state.git_details.status_map;
+        self.git_staged_files = state.git_details.staged;
+        self.git_unstaged_files = state.git_details.unstaged;
+        self.git_untracked_files = state.git_details.untracked;
+        self.git_info = state.git_info;
+        self.worktree_count = state.worktree_count;
+        self.nodes = state.nodes;
+        self.walk_errors = state.walk_errors;
+        self.tree_revision += 1;
+        self.apply_session(session_state);
+        self.watch_root();
+        self.install_config_watcher();
+    }
+
+    /// Builds the `App` value from the config and a loaded (or empty) root
+    /// state. Opens nothing.
+    fn assemble(
+        root: PathBuf,
+        cfg: crate::config::Config,
+        config_path: Option<std::path::PathBuf>,
+        config_error: Option<String>,
+        state: RootState,
+    ) -> Self {
+        let RootState {
+            expanded,
+            git_details,
+            git_info,
+            worktree_count,
+            nodes,
+            walk_errors,
+        } = state;
         let git_status_enabled = cfg.git.status;
-        let git_show_deleted = cfg.git.show_deleted;
-        let effective_show_ignored = cfg.git.show_ignored || cfg.git.ignore_gitignore;
-        // The three git queries are independent subprocesses; running them at
-        // once takes as long as the slowest instead of their sum.
-        let (git_details, git_info, worktree_count) = std::thread::scope(|scope| {
-            let status = scope.spawn(|| {
-                if git_status_enabled {
-                    crate::git::repo_status_details(
-                        &root,
-                        cfg.git.show_untracked,
-                        effective_show_ignored,
-                    )
-                } else {
-                    crate::git::GitStatusDetails::default()
-                }
-            });
-            let info = scope.spawn(|| {
-                git_status_enabled
-                    .then(|| crate::git::repo_info(&root))
-                    .flatten()
-            });
-            let worktrees = scope.spawn(|| crate::git::worktree_list(&root).len());
-            (
-                status.join().unwrap_or_default(),
-                info.join().unwrap_or_default(),
-                worktrees.join().unwrap_or_default(),
-            )
-        });
         let git_status_map = git_details.status_map;
         let git_staged_files = git_details.staged;
         let git_unstaged_files = git_details.unstaged;
         let git_untracked_files = git_details.untracked;
-        let deleted = super::deleted_set(&git_status_map, git_show_deleted);
-        let (nodes, walk_errors) = build_visible(
-            &root,
-            &expanded,
-            cfg.tree.show_hidden,
-            cfg.git.ignore_gitignore,
-            &deleted,
-        );
         let theme = cfg.theme.resolve();
 
         let saved_config = cfg.clone();
@@ -90,7 +188,7 @@ impl App {
         let (new_version_available, update_rx) =
             crate::update::check_for_updates(cfg.updates.check);
 
-        let mut app = App {
+        App {
             initial_root: root.clone(),
             root,
             nodes,
@@ -175,6 +273,7 @@ impl App {
             show_about: false,
             show_welcome: false,
             walk_errors,
+            deferred: false,
             config_error,
             keys: cfg.keys,
             config_baseline: saved_config.clone(),
@@ -262,10 +361,13 @@ impl App {
             clipboard_capture: Vec::new(),
             new_version_available,
             update_rx,
-        };
+        }
+    }
 
-        // Apply the rest of the session over the config-driven defaults (its
-        // expanded directories were applied before the walk above).
+    /// Applies the rest of the session over the config-driven defaults (its
+    /// expanded directories went into the walk) and opens the selected file.
+    fn apply_session(&mut self, session_state: Option<crate::session::SessionState>) {
+        let app = self;
         if let Some(ref s) = session_state {
             if let Some(ref ir) = s.initial_root {
                 if ir.exists() && *ir == app.root {
@@ -301,8 +403,6 @@ impl App {
                 app.active_line = s.active_line.min(app.line_count().saturating_sub(1));
             }
         }
-
-        Ok(app)
     }
 }
 
