@@ -55,8 +55,8 @@ impl App {
             changed = true;
         }
         if self.drain_config_watch() {
-            self.config_dirty = true;
-            self.config_dirty_at = Some(self.now());
+            self.background.config_dirty = true;
+            self.background.config_dirty_at = Some(self.now());
         }
         let file_changed = self.drain_file_watch();
         changed |= file_changed;
@@ -92,18 +92,19 @@ impl App {
                     }
                 }
             } else if self.config.content.watch {
-                self.file_reload_pending = true;
+                self.background.file_reload_pending = true;
             }
         }
-        if self.file_reload_pending
+        if self.background.file_reload_pending
             && self
+                .background
                 .last_file_reload
                 .is_none_or(|t| t.elapsed() >= Self::FILE_RELOAD_INTERVAL)
             && self.request_reload_content()
         {
             // The result lands through `drain_loads` on a later tick.
-            self.file_reload_pending = false;
-            self.last_file_reload = Some(self.now());
+            self.background.file_reload_pending = false;
+            self.background.last_file_reload = Some(self.now());
         }
         if let Some(ref mut p) = self.command_palette {
             if let Some(s) = p.route_search_mut() {
@@ -112,8 +113,8 @@ impl App {
         }
         let (root_changed, follow_path) = self.drain_root_watch();
         if root_changed {
-            self.tree_dirty = true;
-            self.tree_dirty_at = Some(self.now());
+            self.background.tree_dirty = true;
+            self.background.tree_dirty_at = Some(self.now());
             if self.follow_mode {
                 if let Some(path) = follow_path {
                     self.follow_candidate = Some(path);
@@ -121,8 +122,9 @@ impl App {
             }
         }
         // Debounced session save: persist 2 s after the last state change.
-        if self.session_dirty {
+        if self.background.session_dirty {
             let quiet = self
+                .background
                 .session_dirty_at
                 .is_some_and(|t| t.elapsed() >= Duration::from_secs(2));
             if quiet {
@@ -138,35 +140,39 @@ impl App {
             self.status_message = None;
             changed = true;
         }
-        if self.config_dirty {
+        if self.background.config_dirty {
             // Wait for the config file to go quiet before reloading so an atomic
             // save (temp write + rename) produces one reload, not one per event.
             let quiet = self
+                .background
                 .config_dirty_at
                 .is_some_and(|t| t.elapsed() >= Self::TREE_RELOAD_DEBOUNCE);
             if quiet {
-                self.config_dirty = false;
-                self.config_dirty_at = None;
+                self.background.config_dirty = false;
+                self.background.config_dirty_at = None;
                 self.handle_config_change();
                 changed = true;
             }
         }
-        if self.tree_dirty {
+        if self.background.tree_dirty {
             // Wait for the tree to go quiet before reloading so a burst of events
             // produces one refresh, not one per event.
             let quiet = self
+                .background
                 .tree_dirty_at
                 .is_some_and(|t| t.elapsed() >= Self::TREE_RELOAD_DEBOUNCE);
             if quiet {
-                self.tree_dirty = false;
-                self.tree_dirty_at = None;
+                self.background.tree_dirty = false;
+                self.background.tree_dirty_at = None;
                 self.reload_tree();
                 changed = true;
                 if self.follow_mode {
                     self.follow_latest_candidate();
                 }
             }
-        } else if self.root_watcher.is_none() && self.last_refresh.elapsed().as_secs() >= 30 {
+        } else if self.background.root_watcher.is_none()
+            && self.background.last_refresh.elapsed().as_secs() >= 30
+        {
             // No watcher (install failed): fall back to a blind periodic reload.
             self.reload();
             changed = true;
@@ -184,15 +190,15 @@ impl App {
     /// switching to a busy tab does one refresh instead of replaying a backlog.
     pub fn background_tick(&mut self) {
         if self.drain_root_watch().0 {
-            self.tree_dirty = true;
-            self.tree_dirty_at = Some(self.now());
+            self.background.tree_dirty = true;
+            self.background.tree_dirty_at = Some(self.now());
         }
         if self.drain_file_watch() && self.config.content.watch {
-            self.file_reload_pending = true;
+            self.background.file_reload_pending = true;
         }
         if self.drain_config_watch() {
-            self.config_dirty = true;
-            self.config_dirty_at = Some(self.now());
+            self.background.config_dirty = true;
+            self.background.config_dirty_at = Some(self.now());
         }
     }
 
@@ -285,36 +291,36 @@ impl App {
     pub(super) fn apply_response(&mut self, resp: LoadResponse) -> bool {
         match resp {
             LoadResponse::File { seq, path, load } => {
-                if seq == self.load_seq {
-                    let reload = self.pending_reload.take();
+                if seq == self.background.load_seq {
+                    let reload = self.background.pending_reload.take();
                     // Applying the load resets the watcher's pending flag, but
                     // a write seen while this reload was in flight may be newer
                     // than what the worker read: keep it pending.
-                    let write_pending = self.file_reload_pending;
+                    let write_pending = self.background.file_reload_pending;
                     self.apply_file_load(&path, *load);
                     self.loading = false;
                     if let Some(reload) = reload {
-                        self.file_reload_pending = write_pending;
+                        self.background.file_reload_pending = write_pending;
                         self.finish_reload(reload);
                     }
                     return true;
                 }
             }
             LoadResponse::Diff { seq, path, load } => {
-                if seq == self.load_seq {
-                    let reload = self.pending_reload.take();
-                    let write_pending = self.file_reload_pending;
+                if seq == self.background.load_seq {
+                    let reload = self.background.pending_reload.take();
+                    let write_pending = self.background.file_reload_pending;
                     self.apply_diff_load(&path, *load);
                     self.loading = false;
                     if let Some(reload) = reload {
-                        self.file_reload_pending = write_pending;
+                        self.background.file_reload_pending = write_pending;
                         self.finish_reload(reload);
                     }
                     return true;
                 }
             }
             LoadResponse::GitStatus { seq, root, load } => {
-                if seq == self.git_seq && root == self.root {
+                if seq == self.background.git_seq && root == self.root {
                     self.apply_git_status_load(*load);
                 }
             }
@@ -324,7 +330,7 @@ impl App {
                 load,
                 error,
             } => {
-                if seq == self.git_seq && root == self.root {
+                if seq == self.background.git_seq && root == self.root {
                     self.apply_range_status_load(*load, error);
                 }
             }
@@ -377,10 +383,10 @@ impl App {
     /// stale, and clears the in-flight flag. Returns the new sequence number.
     /// Called by every operation that replaces the displayed content.
     pub(super) fn invalidate_pending_load(&mut self) -> u64 {
-        self.load_seq = self.load_seq.wrapping_add(1);
+        self.background.load_seq = self.background.load_seq.wrapping_add(1);
         self.loading = false;
-        self.pending_reload = None;
-        self.load_seq
+        self.background.pending_reload = None;
+        self.background.load_seq
     }
 
     /// Dispatches a file open to the background worker. Bumps the load
@@ -413,9 +419,9 @@ impl App {
     /// Enqueues a range-status refresh for compare mode via the background
     /// worker. Bumps `git_seq` so earlier in-flight results are ignored.
     pub(super) fn request_range_status(&mut self, rev: String) {
-        self.git_seq = self.git_seq.wrapping_add(1);
+        self.background.git_seq = self.background.git_seq.wrapping_add(1);
         self.loader.request(LoadRequest::RangeStatus {
-            seq: self.git_seq,
+            seq: self.background.git_seq,
             root: self.root.clone(),
             rev,
         });
@@ -426,9 +432,9 @@ impl App {
     pub(super) fn request_git_status_refresh(&mut self) {
         let effective_show_ignored =
             self.config.git.show_ignored || self.config.git.ignore_gitignore;
-        self.git_seq = self.git_seq.wrapping_add(1);
+        self.background.git_seq = self.background.git_seq.wrapping_add(1);
         self.loader.request(LoadRequest::GitStatus {
-            seq: self.git_seq,
+            seq: self.background.git_seq,
             root: self.root.clone(),
             include_untracked: self.config.git.show_untracked,
             include_ignored: effective_show_ignored,

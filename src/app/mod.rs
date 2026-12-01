@@ -32,10 +32,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
 use std::time::Instant;
-
-use notify::RecommendedWatcher;
 
 use crate::config::{self, Config, Keymap};
 use crate::fold::FoldRegion;
@@ -51,6 +48,7 @@ use crate::tree::TreeNode;
 use crate::virtual_file::VirtualFile;
 
 mod applicability;
+mod background;
 mod bug_report;
 mod clipboard;
 pub(crate) mod content_pos;
@@ -272,28 +270,9 @@ pub struct App {
     // scrollbar is hidden on first render.
     pub content_scrolled_at: Instant,
     highlighter: Highlighter,
-    last_refresh: Instant,
-    file_watcher: Option<RecommendedWatcher>,
-    file_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
-    file_watch_path: Option<PathBuf>,
-    /// A change to the open file is waiting for its reload (see
-    /// `FILE_RELOAD_INTERVAL`).
-    file_reload_pending: bool,
-    /// When the open file was last reloaded by its watcher.
-    pub(crate) last_file_reload: Option<std::time::Instant>,
-    /// A watcher-driven reload running on the background loader, with the view
-    /// state to restore once it lands.
-    pending_reload: Option<file_ops::PendingReload>,
-    /// Recursive watcher on the view root, used to drive tree/git refreshes from
-    /// filesystem events instead of a blind timer. `None` if it could not be
-    /// installed (e.g. the OS hit a watch-descriptor limit on a huge tree), in
-    /// which case `tick` falls back to the periodic reload.
-    root_watcher: Option<RecommendedWatcher>,
-    root_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
-    /// The root's ignore rules (`.gitignore`, `.git/info/exclude`), built with
-    /// the root watcher so events from ignored paths (a build in `target/`)
-    /// do not reload the tree. `None` when ignored files are shown.
-    root_ignore: Option<ignore::gitignore::Gitignore>,
+    /// Watchers, debounce flags, load sequence numbers and session-save
+    /// bookkeeping: the background plumbing (see `background.rs`).
+    pub(crate) background: background::Background,
     /// Every file under the root, from the last walk, keyed by what the walk
     /// depends on (root, hidden files, gitignore). Reused by the file finder
     /// and content search so opening them does not walk the tree again;
@@ -303,19 +282,6 @@ pub struct App {
     /// theme, or other settings are detected and hot-reloaded (or a restart
     /// hint is shown). `None` when no config path was provided.
     #[allow(dead_code)]
-    config_watcher: Option<RecommendedWatcher>,
-    config_watch_rx: Option<Receiver<notify::Result<notify::Event>>>,
-    /// A relevant config-file event was seen and a debounced reload is due.
-    config_dirty: bool,
-    /// Instant of the most recent config-watch event, used to debounce bursts
-    /// (e.g. an editor's atomic temp-write-then-rename save) into a single
-    /// reload once the config file goes quiet, mirroring `tree_dirty_at`.
-    config_dirty_at: Option<Instant>,
-    /// A relevant root filesystem event was seen and a debounced reload is due.
-    tree_dirty: bool,
-    /// Instant of the most recent root event, used to debounce bursts (e.g. a
-    /// build touching many files) into a single reload once the tree goes quiet.
-    tree_dirty_at: Option<Instant>,
     pub selection: Option<TextSelection>,
     drag_start: Option<(usize, usize)>,
     scrollbar_drag: bool,
@@ -383,17 +349,9 @@ pub struct App {
     /// Background worker that reads/highlights files and runs git diffs off the
     /// main thread so tree navigation never blocks the event loop.
     loader: Loader,
-    /// Sequence number of the most recently dispatched load. Worker responses
-    /// tagged with an older `seq` are stale (superseded by a newer navigation)
-    /// and discarded.
-    load_seq: u64,
     /// Whether a background load is currently in flight; drives the "loading…"
     /// indicator in the content title.
     pub loading: bool,
-    /// Sequence number for the most recently dispatched git-status request.
-    /// Responses with a lower seq are stale and discarded, which coalesces
-    /// rapid root changes / toggles into one scan.
-    git_seq: u64,
     /// Rendered content keyed by file path. Populated by the markdown
     /// view; the content pane checks this before markdown/virtual-file rendering.
     pub rendered_content: HashMap<PathBuf, Vec<Vec<(ratatui::style::Style, String)>>>,
@@ -422,12 +380,6 @@ pub struct App {
     /// Cache of the most recently highlighted visible window, so consecutive
     /// renders with the same scroll/theme/content skip re-highlighting.
     pub(crate) content_highlight_cache: RefCell<Option<(HighlightCacheKey, HighlightCacheValue)>>,
-    /// When `true`, the session cache needs to be re-written.
-    session_dirty: bool,
-    /// When the session was last dirtied, for debounced writes.
-    session_dirty_at: Option<std::time::Instant>,
-    /// Last time the session cache was flushed to disk.
-    session_last_save: std::time::Instant,
     /// Texts captured by `copy_to_clipboard` under test, in call order. Tests
     /// assert against this instead of the real system clipboard.
     #[cfg(test)]
@@ -467,8 +419,8 @@ impl App {
     /// debounced in `tick` so rapid state changes (scrolling, repeated
     /// expand/collapse) coalesce into one disk write.
     pub(crate) fn mark_session_dirty(&mut self) {
-        self.session_dirty = true;
-        self.session_dirty_at = Some(self.now());
+        self.background.session_dirty = true;
+        self.background.session_dirty_at = Some(self.now());
     }
 
     /// Immediately writes the current session state to the cache. Called on
@@ -488,9 +440,9 @@ impl App {
             initial_root: Some(self.initial_root.clone()),
         };
         crate::session::save(&self.root, &state);
-        self.session_dirty = false;
-        self.session_dirty_at = None;
-        self.session_last_save = self.now();
+        self.background.session_dirty = false;
+        self.background.session_dirty_at = None;
+        self.background.session_last_save = self.now();
     }
 
     /// Rebuilds the file tree, re-fetches git status (async), and reloads the
@@ -507,7 +459,7 @@ impl App {
     /// reloads the open file when *it* changes, so re-reading and
     /// re-highlighting it for unrelated events is wasted work.
     pub(crate) fn reload_tree(&mut self) {
-        self.last_refresh = self.now();
+        self.background.last_refresh = self.now();
         self.project_files.borrow_mut().take();
         if self.git_status_enabled {
             if let Some(ref rev) = self.compare_base.clone() {

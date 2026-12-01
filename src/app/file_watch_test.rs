@@ -22,7 +22,7 @@ fn app_with_fake_root_watch(
     let mut app = App::new(root, config, None, None).unwrap();
     app.watch_root();
     let (tx, rx) = std::sync::mpsc::channel();
-    app.root_watch_rx = Some(rx);
+    app.background.root_watch_rx = Some(rx);
     (dir, app, tx)
 }
 
@@ -88,11 +88,16 @@ fn a_background_tab_drains_its_watcher_and_only_marks_the_tree_dirty() {
     let nodes_before = app.nodes.len();
     app.background_tick();
     assert!(
-        app.root_watch_rx.as_ref().unwrap().try_recv().is_err(),
+        app.background
+            .root_watch_rx
+            .as_ref()
+            .unwrap()
+            .try_recv()
+            .is_err(),
         "the queue is drained, so it cannot grow while the tab is hidden"
     );
     assert!(
-        app.tree_dirty,
+        app.background.tree_dirty,
         "the tree reloads once the tab is active again"
     );
     assert_eq!(app.nodes.len(), nodes_before, "no reload work while hidden");

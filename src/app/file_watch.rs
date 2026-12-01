@@ -12,17 +12,19 @@ impl App {
     /// Watches the parent directory (not the file) to catch atomic-save renames.
     pub(super) fn set_file_watch(&mut self, path: Option<&Path>) {
         // Reopening the same file (a reload) keeps its watcher.
-        if path.is_some() && path == self.file_watch_path.as_deref() && self.file_watch_rx.is_some()
+        if path.is_some()
+            && path == self.background.file_watch_path.as_deref()
+            && self.background.file_watch_rx.is_some()
         {
             // The file was just reloaded, so a deferred watcher reload would
             // only repeat it.
-            self.file_reload_pending = false;
+            self.background.file_reload_pending = false;
             return;
         }
-        self.file_reload_pending = false;
-        self.file_watcher = None;
-        self.file_watch_rx = None;
-        self.file_watch_path = None;
+        self.background.file_reload_pending = false;
+        self.background.file_watcher = None;
+        self.background.file_watch_rx = None;
+        self.background.file_watch_path = None;
         let Some(p) = path else { return };
         // Watch the parent directory rather than the file itself so that
         // atomic-save editors (those that write a temp file and rename it over
@@ -35,9 +37,9 @@ impl App {
             return;
         };
         if watcher.watch(dir, RecursiveMode::NonRecursive).is_ok() {
-            self.file_watcher = Some(watcher);
-            self.file_watch_rx = Some(rx);
-            self.file_watch_path = Some(p.to_path_buf());
+            self.background.file_watcher = Some(watcher);
+            self.background.file_watch_rx = Some(rx);
+            self.background.file_watch_path = Some(p.to_path_buf());
         }
     }
 
@@ -55,9 +57,10 @@ impl App {
             return;
         };
         if watcher.watch(&self.root, RecursiveMode::Recursive).is_ok() {
-            self.root_watcher = Some(watcher);
-            self.root_watch_rx = Some(rx);
-            self.root_ignore = (!self.config.git.ignore_gitignore).then(|| root_ignore(&self.root));
+            self.background.root_watcher = Some(watcher);
+            self.background.root_watch_rx = Some(rx);
+            self.background.root_ignore =
+                (!self.config.git.ignore_gitignore).then(|| root_ignore(&self.root));
         }
     }
 
@@ -80,8 +83,8 @@ impl App {
             return;
         };
         if watcher.watch(dir, RecursiveMode::NonRecursive).is_ok() {
-            self.config_watcher = Some(watcher);
-            self.config_watch_rx = Some(rx);
+            self.background.config_watcher = Some(watcher);
+            self.background.config_watch_rx = Some(rx);
         }
     }
 
@@ -89,7 +92,7 @@ impl App {
     /// newest qualifying file path. Directory events still invalidate the tree;
     /// only file paths can become follow-mode candidates.
     pub(super) fn drain_root_watch(&self) -> (bool, Option<PathBuf>) {
-        let Some(rx) = &self.root_watch_rx else {
+        let Some(rx) = &self.background.root_watch_rx else {
             return (false, None);
         };
         let mut tree_changed = false;
@@ -125,7 +128,7 @@ impl App {
                         // A removed directory can no longer be stat'ed, so a
                         // path counts as ignored if it matches as a file or as
                         // a directory (`target/` only matches directories).
-                        if self.root_ignore.as_ref().is_some_and(|ignore| {
+                        if self.background.root_ignore.as_ref().is_some_and(|ignore| {
                             [false, true].into_iter().any(|is_dir| {
                                 ignore
                                     .matched_path_or_any_parents(&path, is_dir)
@@ -156,7 +159,10 @@ impl App {
     /// Drains all pending file-watch events and returns `true` if the watched
     /// file was modified, created, or deleted since the last check.
     pub(super) fn drain_file_watch(&self) -> bool {
-        let (Some(rx), Some(watched)) = (&self.file_watch_rx, &self.file_watch_path) else {
+        let (Some(rx), Some(watched)) = (
+            &self.background.file_watch_rx,
+            &self.background.file_watch_path,
+        ) else {
             return false;
         };
         let mut changed = false;
@@ -179,7 +185,8 @@ impl App {
     /// Drains all pending config-watch events and returns `true` if the config
     /// file was modified, created, or deleted since the last check.
     pub(super) fn drain_config_watch(&self) -> bool {
-        let (Some(rx), Some(watched)) = (&self.config_watch_rx, &self.config_path) else {
+        let (Some(rx), Some(watched)) = (&self.background.config_watch_rx, &self.config_path)
+        else {
             return false;
         };
         let mut changed = false;

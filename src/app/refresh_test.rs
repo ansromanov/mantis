@@ -9,13 +9,13 @@ use super::*;
 #[test]
 fn tick_debounce_holds_while_not_quiet() {
     let mut app = create_base_app();
-    app.tree_dirty = true;
-    app.tree_dirty_at = Some(Instant::now());
+    app.background.tree_dirty = true;
+    app.background.tree_dirty_at = Some(Instant::now());
     app.tick();
     // TREE_RELOAD_DEBOUNCE is 60 s in test builds; a freshly set timestamp
     // cannot have elapsed, so the dirty flag must remain.
     assert!(
-        app.tree_dirty,
+        app.background.tree_dirty,
         "debounce must keep tree_dirty until quiet period elapses"
     );
 }
@@ -23,13 +23,16 @@ fn tick_debounce_holds_while_not_quiet() {
 #[test]
 fn tick_debounce_clears_dirty_after_quiet_period() {
     let mut app = create_base_app();
-    app.tree_dirty = true;
-    app.tree_dirty_at = Some(Instant::now() - Duration::from_secs(61));
+    app.background.tree_dirty = true;
+    app.background.tree_dirty_at = Some(Instant::now() - Duration::from_secs(61));
     app.tick();
     // Quiet period has elapsed; tick() should reload and clear the flag.
-    assert!(!app.tree_dirty, "tree_dirty must be cleared after reload");
     assert!(
-        app.tree_dirty_at.is_none(),
+        !app.background.tree_dirty,
+        "tree_dirty must be cleared after reload"
+    );
+    assert!(
+        app.background.tree_dirty_at.is_none(),
         "tree_dirty_at must be cleared after reload"
     );
 }
@@ -163,25 +166,10 @@ fn create_base_app() -> App {
         last_breadcrumb_click: None,
         content_scrolled_at: std::time::Instant::now() - std::time::Duration::from_secs(10),
         highlighter,
-        last_refresh: std::time::Instant::now(),
-        file_watcher: None,
-        file_watch_rx: None,
-        file_watch_path: None,
-        file_reload_pending: false,
-        pending_reload: None,
-        last_file_reload: None,
-        root_watcher: None,
-        root_watch_rx: None,
-        root_ignore: None,
+        background: Default::default(),
         display_revision: 0,
         wrap_rows: std::cell::RefCell::new(None),
         project_files: std::cell::RefCell::new(None),
-        config_watcher: None,
-        config_watch_rx: None,
-        config_dirty: false,
-        config_dirty_at: None,
-        tree_dirty: false,
-        tree_dirty_at: None,
         selection: None,
         drag_start: None,
         scrollbar_drag: false,
@@ -203,9 +191,7 @@ fn create_base_app() -> App {
         k8s_summary: None,
         yaml_alias_count: 0,
         loader: crate::app::loader::Loader::new(&Theme::default(), usize::MAX),
-        load_seq: 0,
         loading: false,
-        git_seq: 0,
         rendered_content: HashMap::new(),
         rendered_text: HashMap::new(),
         cursor_positions: HashMap::new(),
@@ -214,9 +200,6 @@ fn create_base_app() -> App {
         rendered_active_path: None,
         status_message: None,
         content_highlight_cache: RefCell::new(None),
-        session_dirty: false,
-        session_dirty_at: None,
-        session_last_save: std::time::Instant::now(),
         clipboard_capture: Vec::new(),
         command_usage: crate::command_usage::UsageStats::default(),
         tree_filter: None,
@@ -454,8 +437,8 @@ fn log_auto_follow_scrolls_to_bottom_on_grow() {
 
     // Setup channel for watch events
     let (tx, rx) = std::sync::mpsc::channel();
-    app.file_watch_rx = Some(rx);
-    app.file_watch_path = Some(file_path.clone());
+    app.background.file_watch_rx = Some(rx);
+    app.background.file_watch_path = Some(file_path.clone());
 
     // Append to file
     let mut file = fs::OpenOptions::new()

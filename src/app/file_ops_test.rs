@@ -308,10 +308,10 @@ fn open_file_marks_session_dirty() {
     fs::write(&b, "other\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&a);
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     app.open_file(&b);
     assert!(
-        app.session_dirty,
+        app.background.session_dirty,
         "opening a different file must mark the session dirty so the new current_file persists"
     );
     fs::remove_dir_all(&root).ok();
@@ -324,10 +324,10 @@ fn reopening_same_file_does_not_mark_session_dirty() {
     fs::write(&a, "line1\nline2\n").unwrap();
     let mut app = app_for(&root);
     app.open_file(&a);
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     app.open_file(&a);
     assert!(
-        !app.session_dirty,
+        !app.background.session_dirty,
         "a same-file reload must not dirty the session (it re-arms the session-save/watch loop)"
     );
     fs::remove_dir_all(&root).ok();
@@ -1064,7 +1064,10 @@ fn set_file_watch_some_installs_watcher_on_the_path() {
     fs::write(&file, "a\n").unwrap();
     let mut app = app_for(&root);
     app.set_file_watch(Some(&file));
-    assert_eq!(app.file_watch_path.as_deref(), Some(file.as_path()));
+    assert_eq!(
+        app.background.file_watch_path.as_deref(),
+        Some(file.as_path())
+    );
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1075,10 +1078,10 @@ fn set_file_watch_none_clears_any_existing_watcher() {
     fs::write(&file, "a\n").unwrap();
     let mut app = app_for(&root);
     app.set_file_watch(Some(&file));
-    assert!(app.file_watch_path.is_some());
+    assert!(app.background.file_watch_path.is_some());
     app.set_file_watch(None);
     assert!(
-        app.file_watch_path.is_none(),
+        app.background.file_watch_path.is_none(),
         "set_file_watch(None) must clear a previously installed watcher"
     );
     fs::remove_dir_all(&root).ok();
@@ -1092,7 +1095,7 @@ fn install_config_watcher_installs_when_config_path_present() {
     app.config_path = Some(root.join("mantis.toml"));
     app.install_config_watcher();
     assert!(
-        app.config_watch_rx.is_some(),
+        app.background.config_watch_rx.is_some(),
         "install_config_watcher must install a watcher when config_path's parent exists"
     );
     fs::remove_dir_all(&root).ok();
@@ -1105,7 +1108,7 @@ fn install_config_watcher_noop_without_config_path() {
     assert!(app.config_path.is_none());
     app.install_config_watcher();
     assert!(
-        app.config_watch_rx.is_none(),
+        app.background.config_watch_rx.is_none(),
         "install_config_watcher must stay a no-op when there is no config_path"
     );
     fs::remove_dir_all(&root).ok();

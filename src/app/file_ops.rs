@@ -20,7 +20,7 @@ use super::{App, Focus};
 /// The view state a background reload restores (see
 /// `App::request_reload_content`).
 #[derive(Debug, Clone, Copy)]
-pub(super) struct PendingReload {
+pub(crate) struct PendingReload {
     scroll: usize,
     hscroll: usize,
     pretty: bool,
@@ -66,7 +66,7 @@ impl App {
     /// load is in flight: a navigation must not be cancelled by a reload of
     /// the file being left, and a slow reload must not be superseded forever.
     pub(super) fn request_reload_content(&mut self) -> bool {
-        if self.loading || self.pending_reload.is_some() {
+        if self.loading || self.background.pending_reload.is_some() {
             return false;
         }
         if self.viewing_revision.is_some() || (self.is_diff && !self.git_mode) {
@@ -89,7 +89,7 @@ impl App {
         // The previous content stays on screen until the reload lands; a
         // reload is not a navigation, so no "loading" title.
         self.loading = false;
-        self.pending_reload = Some(view);
+        self.background.pending_reload = Some(view);
         true
     }
 
