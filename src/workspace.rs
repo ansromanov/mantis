@@ -85,6 +85,16 @@ impl Tabs {
         tabs
     }
 
+    /// Runs `App::background_tick` on every tab but the active one.
+    pub fn tick_background(&mut self) {
+        let active = self.active;
+        for (i, app) in self.apps.iter_mut().enumerate() {
+            if i != active {
+                app.background_tick();
+            }
+        }
+    }
+
     pub fn active_app(&self) -> &App {
         &self.apps[self.active]
     }
