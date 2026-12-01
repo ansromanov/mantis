@@ -46,7 +46,7 @@ pub(crate) fn draw_side_by_side_diff(f: &mut Frame, app: &mut App, area: Rect, b
     if let Some(bar_area) = diff_bar {
         draw_diff_info_bar(f, app, bar_area);
     }
-    app.fold_gutter_rows = Vec::new();
+    app.geo.fold_gutter_rows = Vec::new();
 
     let total = app.diff_rows.len();
     let view_height = inner.height as usize;

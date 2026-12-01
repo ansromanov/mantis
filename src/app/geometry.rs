@@ -62,4 +62,9 @@ pub struct Geometry {
     /// Breadcrumb segment areas recorded during the last render, used for mouse
     /// hit-testing. Each entry is (target_directory_path, clickable_rect).
     pub breadcrumb_areas: Vec<(std::path::PathBuf, Rect)>,
+    /// Clickable status-bar column ranges recorded during the last render.
+    pub(crate) statusbar_segments: Vec<crate::ui::statusbar::StatusbarHit>,
+    /// (screen_y, region_idx) pairs recorded during the last render, used for
+    /// fold-gutter mouse click detection.
+    pub fold_gutter_rows: Vec<(u16, usize)>,
 }

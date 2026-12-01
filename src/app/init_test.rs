@@ -17,7 +17,7 @@ fn new_app_starts_with_search_bar_closed() {
     let app = App::new(std::path::PathBuf::from("."), Config::default(), None, None).unwrap();
     assert!(!app.in_file_search_open);
     assert_eq!(app.geo.statusbar_area, ratatui::layout::Rect::default());
-    assert!(app.statusbar_segments.is_empty());
+    assert!(app.geo.statusbar_segments.is_empty());
 }
 
 #[test]

@@ -397,5 +397,5 @@ fn draw_content_records_area_and_fold_gutter_rows() {
         app.geo.content_area.width > 0,
         "content_area should be recorded after draw"
     );
-    assert!(app.fold_gutter_rows.is_empty());
+    assert!(app.geo.fold_gutter_rows.is_empty());
 }

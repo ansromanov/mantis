@@ -65,7 +65,7 @@ impl App {
         self.fold_regions.clear();
         self.folded.clear();
         self.fold_display_map.clear();
-        self.fold_gutter_rows.clear();
+        self.geo.fold_gutter_rows.clear();
         self.yaml_error = None;
         self.yaml_anchor_count = 0;
         self.yaml_alias_count = 0;
