@@ -91,6 +91,24 @@ fn raw_lines_selection_text(
     result
 }
 
+/// What a wrapped row layout was computed for.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct WrapKey {
+    display_revision: u64,
+    content_revision: u64,
+    width: usize,
+    display_lines: usize,
+    lines: usize,
+    views: (bool, bool, bool, bool, bool, bool),
+    file: Option<std::path::PathBuf>,
+}
+
+/// Cached start row of every display line (see `App::wrap_starts`).
+pub(crate) struct WrapRows {
+    key: WrapKey,
+    starts: Vec<usize>,
+}
+
 impl App {
     /// Maximum valid content_scroll so the last line sits at the bottom edge,
     /// not the top. Falls back to `total - 1` before the first render (height 0).
@@ -124,6 +142,69 @@ impl App {
         }
     }
 
+    /// Everything the wrapped row layout depends on, for the cache key.
+    fn wrap_key(&self, width: usize) -> WrapKey {
+        WrapKey {
+            display_revision: self.display_revision,
+            content_revision: self.content_revision,
+            width,
+            display_lines: self.display_line_count(),
+            lines: self.line_count(),
+            views: (
+                self.show_pretty_json,
+                self.show_csv_table,
+                self.rendered_active,
+                self.filter_query.is_some(),
+                self.is_jsonl,
+                self.diff_sbs_active(),
+            ),
+            file: self.current_file.clone(),
+        }
+    }
+
+    /// The start row of each display line at text `width`, plus the total as
+    /// the last entry, computed once per layout and then reused, so scrolling
+    /// and drawing a wrapped file is a lookup instead of a walk from line 0.
+    fn wrap_starts(&self, width: usize) -> std::cell::Ref<'_, WrapRows> {
+        let key = self.wrap_key(width);
+        let stale = self
+            .wrap_rows
+            .borrow()
+            .as_ref()
+            .is_none_or(|cached| cached.key != key);
+        if stale {
+            *self.wrap_rows.borrow_mut() = Some(WrapRows {
+                starts: self.compute_wrap_starts(width),
+                key,
+            });
+        } else {
+            // Tests check every cache hit against a fresh layout, so a change
+            // that forgets to bump `display_revision` fails loudly.
+            #[cfg(test)]
+            {
+                let fresh = self.compute_wrap_starts(width);
+                let cached = self.wrap_rows.borrow();
+                let cached = cached.as_ref().map(|c| &c.starts);
+                assert_eq!(cached, Some(&fresh), "stale wrapped-row cache");
+            }
+        }
+        std::cell::Ref::map(self.wrap_rows.borrow(), |cached| {
+            cached.as_ref().expect("filled above")
+        })
+    }
+
+    fn compute_wrap_starts(&self, width: usize) -> Vec<usize> {
+        let lines = self.display_line_count();
+        let mut starts = Vec::with_capacity(lines + 1);
+        let mut row = 0;
+        starts.push(0);
+        for display in 0..lines {
+            row += self.line_rows(display, width);
+            starts.push(row);
+        }
+        starts
+    }
+
     /// Returns the number of visual rows occupied by the current content when
     /// wrapping is enabled. The calculation is shared by scrolling and
     /// rendering so a long logical line cannot make the viewport appear stuck.
@@ -135,9 +216,7 @@ impl App {
         if width == 0 {
             return self.display_line_count();
         }
-        (0..self.display_line_count())
-            .map(|display| self.line_rows(display, width))
-            .sum()
+        self.wrap_starts(width).starts.last().copied().unwrap_or(0)
     }
 
     /// Maps a visual wrapped-row offset to its logical display line and the
@@ -157,15 +236,16 @@ impl App {
         if width == 0 {
             return (visual_offset.min(self.display_line_count()), 0);
         }
-        let mut remaining = visual_offset;
-        for display in 0..self.display_line_count() {
-            let rows = self.line_rows(display, width);
-            if remaining < rows {
-                return (display, remaining);
-            }
-            remaining -= rows;
+        let layout = self.wrap_starts(width);
+        let starts = &layout.starts;
+        let lines = starts.len().saturating_sub(1);
+        // The last line whose start row is at or before the offset.
+        let display = starts.partition_point(|&start| start <= visual_offset);
+        if display == 0 || display > lines {
+            return (lines.saturating_sub(1), 0);
         }
-        (self.display_line_count().saturating_sub(1), 0)
+        let display = display - 1;
+        (display, visual_offset - starts[display])
     }
 
     /// Returns the visual row at which a logical display line begins.
@@ -179,9 +259,9 @@ impl App {
         if width == 0 {
             return target;
         }
-        (0..target.min(self.display_line_count()))
-            .map(|display| self.line_rows(display, width))
-            .sum()
+        let layout = self.wrap_starts(width);
+        let lines = layout.starts.len().saturating_sub(1);
+        layout.starts.get(target.min(lines)).copied().unwrap_or(0)
     }
 
     /// Turns word wrap on or off, keeping the same logical line at the top of the

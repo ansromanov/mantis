@@ -622,3 +622,55 @@ fn toggling_wrap_keeps_the_same_logical_line_at_the_top() {
     assert_eq!(app.content_scroll, 7);
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn wrapped_rows_follow_a_filter_and_a_fold() {
+    let root = temp_root();
+    let mut app = wrapped_app(&root);
+    app.geo.content_area = Rect::new(0, 0, 44, 10);
+    let all = app.wrapped_content_rows();
+    assert!(all > 30, "long lines wrap: {all}");
+
+    // A filter shows fewer lines; the cached layout must follow.
+    app.filter_query = Some("line 1".into());
+    app.rebuild_filter_display_map();
+    let filtered = app.wrapped_content_rows();
+    assert!(filtered < all, "{filtered} < {all}");
+    assert_eq!(app.wrapped_line_start(app.display_line_count()), filtered);
+
+    // Clearing it and folding a region changes the layout again.
+    app.filter_query = None;
+    app.rebuild_filter_display_map();
+    app.fold_regions = vec![crate::fold::FoldRegion { start: 0, end: 9 }];
+    app.toggle_fold_region(0);
+    let folded = app.wrapped_content_rows();
+    assert!(folded < all, "{folded} < {all}");
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn wrapped_positions_map_rows_to_lines_and_back() {
+    let root = temp_root();
+    let app = {
+        let mut app = wrapped_app(&root);
+        app.geo.content_area = Rect::new(0, 0, 44, 10);
+        app
+    };
+    for line in [0, 1, 12, 29] {
+        let start = app.wrapped_line_start(line);
+        assert_eq!(
+            app.wrapped_display_position(start),
+            (line, 0),
+            "line {line}"
+        );
+        assert_eq!(
+            app.wrapped_display_position(start + 1),
+            (line, 1),
+            "line {line}"
+        );
+    }
+    // Past the end: the last line.
+    let total = app.wrapped_content_rows();
+    assert_eq!(app.wrapped_display_position(total + 5), (29, 0));
+    fs::remove_dir_all(&root).ok();
+}

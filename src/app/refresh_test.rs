@@ -171,6 +171,8 @@ fn create_base_app() -> App {
         root_watcher: None,
         root_watch_rx: None,
         root_ignore: None,
+        display_revision: 0,
+        wrap_rows: std::cell::RefCell::new(None),
         project_files: std::cell::RefCell::new(None),
         config_watcher: None,
         config_watch_rx: None,

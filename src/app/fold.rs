@@ -33,6 +33,7 @@ impl App {
     pub fn rebuild_fold_display_map(&mut self) {
         self.fold_display_map =
             crate::fold::build_display_map(&self.fold_regions, &self.folded, self.line_count());
+        self.display_revision += 1;
     }
 
     /// Toggles the fold state of `region_idx` and clamps the scroll position.
