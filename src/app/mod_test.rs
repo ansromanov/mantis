@@ -129,10 +129,16 @@ fn key_release_events_are_ignored() {
 fn watch_root_installs_recursive_watcher() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(app.root_watcher.is_none(), "no watcher before watch_root");
+    assert!(
+        app.background.root_watcher.is_none(),
+        "no watcher before watch_root"
+    );
     app.watch_root();
-    assert!(app.root_watcher.is_some(), "watcher installed on the root");
-    assert!(app.root_watch_rx.is_some());
+    assert!(
+        app.background.root_watcher.is_some(),
+        "watcher installed on the root"
+    );
+    assert!(app.background.root_watch_rx.is_some());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -144,20 +150,23 @@ fn tree_dirty_reload_is_debounced() {
     let mut app = app_for(&root);
 
     // A just-seen event must NOT reload yet — the tree has to go quiet first.
-    app.tree_dirty = true;
-    app.tree_dirty_at = Some(Instant::now());
+    app.background.tree_dirty = true;
+    app.background.tree_dirty_at = Some(Instant::now());
     app.tick();
     assert!(
-        app.tree_dirty,
+        app.background.tree_dirty,
         "reload deferred while events are still fresh"
     );
 
     // Once the debounce window has passed, tick clears the flag and reloads.
     // Use 61 s so this is still stale past the #[cfg(test)] 60 s window.
-    app.tree_dirty_at = Some(Instant::now() - Duration::from_secs(61));
+    app.background.tree_dirty_at = Some(Instant::now() - Duration::from_secs(61));
     app.tick();
-    assert!(!app.tree_dirty, "reload runs after the tree goes quiet");
-    assert!(app.tree_dirty_at.is_none());
+    assert!(
+        !app.background.tree_dirty,
+        "reload runs after the tree goes quiet"
+    );
+    assert!(app.background.tree_dirty_at.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -209,14 +218,14 @@ fn failed_open_clears_stale_current_file() {
     let good = root.join("a.txt");
     app.open_file(&good);
     assert_eq!(app.current_file.as_deref(), Some(good.as_path()));
-    assert!(app.file_watch_path.is_some());
+    assert!(app.background.file_watch_path.is_some());
 
     // Opening a missing file fails the read: current_file and the watcher must
     // be cleared rather than left pointing at the previously opened file.
     let missing = root.join("does-not-exist.txt");
     app.open_file(&missing);
     assert_eq!(app.current_file, None);
-    assert!(app.file_watch_path.is_none());
+    assert!(app.background.file_watch_path.is_none());
     assert!(app.content.iter().any(|l| l.starts_with("[error:")));
     fs::remove_dir_all(&root).ok();
 }

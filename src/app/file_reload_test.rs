@@ -23,7 +23,7 @@ fn app_watching_a_file() -> (
     let mut app = App::new(root, config, None, None).unwrap();
     app.open_file(&file);
     let (tx, rx) = std::sync::mpsc::channel();
-    app.file_watch_rx = Some(rx);
+    app.background.file_watch_rx = Some(rx);
     (dir, app, file, tx)
 }
 
@@ -48,7 +48,7 @@ fn a_burst_of_writes_reloads_the_file_at_most_once_per_interval() {
     app.pump_loads();
     assert_eq!(app.line_count(), 2, "a write inside the interval waits");
     // Once the interval has passed, the pending change is applied.
-    app.last_file_reload = Some(std::time::Instant::now() - App::FILE_RELOAD_INTERVAL);
+    app.background.last_file_reload = Some(std::time::Instant::now() - App::FILE_RELOAD_INTERVAL);
     app.tick();
     app.pump_loads();
     assert_eq!(app.line_count(), 3, "the last write is never dropped");
@@ -57,7 +57,7 @@ fn a_burst_of_writes_reloads_the_file_at_most_once_per_interval() {
 #[test]
 fn reopening_the_same_file_keeps_its_watcher() {
     let (_dir, mut app, file, _tx) = app_watching_a_file();
-    let watcher = |app: &App| app.file_watcher.as_ref().map(|w| w as *const _);
+    let watcher = |app: &App| app.background.file_watcher.as_ref().map(|w| w as *const _);
     let before = watcher(&app);
     assert!(before.is_some(), "test setup: the file is watched");
     // set_file_watch for the same path must not tear down and rebuild it
@@ -65,7 +65,7 @@ fn reopening_the_same_file_keeps_its_watcher() {
     app.set_file_watch(Some(&file));
     assert_eq!(watcher(&app), before, "the same watcher instance is kept");
     let (tx2, rx2) = std::sync::mpsc::channel::<notify::Result<Event>>();
-    app.file_watch_rx = Some(rx2);
+    app.background.file_watch_rx = Some(rx2);
     app.set_file_watch(Some(&file));
     file_event(&tx2, &file);
     assert!(app.drain_file_watch(), "the same channel is still in place");
@@ -84,7 +84,7 @@ fn a_manual_reload_cancels_a_pending_watcher_reload() {
     app.reload(); // the user reloads by hand, picking up the write
     assert_eq!(app.line_count(), 3);
     assert!(
-        !app.file_reload_pending,
+        !app.background.file_reload_pending,
         "the manual reload already showed the change; no second reload is due"
     );
 }
@@ -130,7 +130,7 @@ fn a_write_during_a_background_reload_stays_pending() {
     app.tick();
     app.pump_loads();
     assert!(
-        app.file_reload_pending,
+        app.background.file_reload_pending,
         "the newer write is reloaded on a later tick, not dropped"
     );
 }

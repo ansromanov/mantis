@@ -203,7 +203,10 @@ fn app_new_viewing_revision_starts_none() {
 fn app_new_git_seq_starts_zero() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
-    assert_eq!(app.git_seq, 0, "git_seq must be zero on construction");
+    assert_eq!(
+        app.background.git_seq, 0,
+        "git_seq must be zero on construction"
+    );
     fs::remove_dir_all(&root).ok();
 }
 

@@ -165,14 +165,14 @@ fn scrolling_content_marks_session_dirty() {
         width: 40,
         height: 10,
     };
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     app.handle_mouse(scroll_down_at(50, 5));
     assert!(
         app.content_scroll > 0,
         "precondition: scrolling inside the content area must move content_scroll"
     );
     assert!(
-        app.session_dirty,
+        app.background.session_dirty,
         "scrolling content with the mouse must mark the session dirty so scroll position persists"
     );
     fs::remove_dir_all(&root).ok();
@@ -190,14 +190,14 @@ fn scroll_up_at_content_top_is_noop() {
         height: 10,
     };
     assert_eq!(app.content_scroll, 0, "precondition: starts at top");
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     app.handle_mouse(scroll_up_at(50, 5));
     assert_eq!(
         app.content_scroll, 0,
         "wheel-up at the first line must stay at the top"
     );
     assert!(
-        !app.session_dirty,
+        !app.background.session_dirty,
         "wheel-up at a bound must not mark the session dirty since scroll state did not change"
     );
     fs::remove_dir_all(&root).ok();
@@ -248,12 +248,12 @@ fn scroll_outside_content_does_not_mark_dirty() {
         width: 40,
         height: 10,
     };
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     // Scroll over the tree pane: content_scroll is untouched, so no session write.
     app.handle_mouse(scroll_down_at(5, 5));
     assert_eq!(app.content_scroll, 0, "content scroll must be unchanged");
     assert!(
-        !app.session_dirty,
+        !app.background.session_dirty,
         "scrolling outside the content pane must not mark the session dirty"
     );
     fs::remove_dir_all(&root).ok();
@@ -743,7 +743,7 @@ fn mouse_content_click_moves_active_line_in_display_space_when_folded() {
     app.fold_display_map = vec![0, 6, 7, 8, 9, 10];
     app.content_scroll = 0;
     app.active_line = 0;
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     // Click at content row 1 -> display line 1 -> physical line 6 -> display line 1.
     app.handle_mouse(left_down_at(6, 5 + 1));
     assert_eq!(
@@ -751,7 +751,7 @@ fn mouse_content_click_moves_active_line_in_display_space_when_folded() {
         "active_line must stay in display space, not the physical line index"
     );
     assert!(
-        app.session_dirty,
+        app.background.session_dirty,
         "moving the cursor via click must mark the session dirty, like keyboard navigation does"
     );
     fs::remove_dir_all(&root).ok();

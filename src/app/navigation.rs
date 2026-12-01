@@ -410,11 +410,11 @@ impl App {
         self.worktree_count = crate::git::worktree_list(&self.root).len();
         self.expanded.clear();
         self.clear_content_state();
-        self.file_watcher = None;
-        self.file_watch_rx = None;
-        self.file_watch_path = None;
+        self.background.file_watcher = None;
+        self.background.file_watch_rx = None;
+        self.background.file_watch_path = None;
         self.rendered_active_path = None;
-        self.load_seq = self.load_seq.wrapping_add(1);
+        self.background.load_seq = self.background.load_seq.wrapping_add(1);
         if self.git_status_enabled {
             self.request_git_status_refresh();
         }

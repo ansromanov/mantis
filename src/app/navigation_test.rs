@@ -73,10 +73,10 @@ fn activate_dir_marks_session_dirty() {
         .position(|n| n.is_dir && n.path == root.join("sub"))
         .expect("sub dir node should exist");
     app.tree_selected = sub_idx;
-    app.session_dirty = false;
+    app.background.session_dirty = false;
     app.activate_selected();
     assert!(
-        app.session_dirty,
+        app.background.session_dirty,
         "toggling a directory's fold state must mark the session dirty"
     );
     fs::remove_dir_all(&root).ok();
