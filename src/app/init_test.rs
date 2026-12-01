@@ -770,7 +770,10 @@ fn app_new_restores_the_sessions_expanded_directories_in_the_first_walk() {
     std::env::remove_var("MANTIS_STATE_DIR");
 
     let paths: Vec<_> = app.nodes.iter().map(|n| n.path.clone()).collect();
-    assert!(paths.contains(&root.join("sub/inner.txt")), "sub is expanded");
+    assert!(
+        paths.contains(&root.join("sub/inner.txt")),
+        "sub is expanded"
+    );
     assert!(
         !paths.contains(&root.join("sub/deeper/leaf.txt")),
         "only saved directories are expanded"
