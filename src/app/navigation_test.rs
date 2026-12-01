@@ -634,11 +634,11 @@ fn rebuild_true_recenters_selection() {
 fn toggle_git_mode_key_flips_git_mode_flag() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
     app.handle_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-    assert!(app.git_mode, "Ctrl+D must enable git mode");
+    assert!(app.git.mode, "Ctrl+D must enable git mode");
     app.handle_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-    assert!(!app.git_mode, "second Ctrl+D must disable git mode");
+    assert!(!app.git.mode, "second Ctrl+D must disable git mode");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -646,7 +646,7 @@ fn toggle_git_mode_key_flips_git_mode_flag() {
 fn enter_compare_mode_rejects_unresolvable_revision() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -655,8 +655,8 @@ fn enter_compare_mode_rejects_unresolvable_revision() {
         untracked: 0,
     });
     app.enter_compare_mode("HEAD~3".to_string());
-    assert!(app.compare_base.is_none());
-    assert!(!app.git_mode);
+    assert!(app.git.compare_base.is_none());
+    assert!(!app.git.mode);
     assert!(app.status_message.is_some());
     fs::remove_dir_all(&root).ok();
 }
@@ -668,7 +668,8 @@ fn entering_compare_mode_clears_previous_status_before_async_load() {
     app.current_file = Some(root.join("a.txt"));
     app.content = vec!["stale diff".into()];
     app.highlighted = vec![vec![]];
-    app.git_status_map
+    app.git
+        .status_map
         .insert(root.join("a.txt"), crate::git::GitStatus::Modified);
 
     app.enter_compare_mode("HEAD~3".into());
@@ -683,9 +684,10 @@ fn git_mode_shows_deleted_files_even_when_ghost_rows_are_disabled() {
     let root = temp_tree();
     let mut app = app_for(&root);
     let deleted = root.join("removed.txt");
-    app.git_mode = true;
+    app.git.mode = true;
     app.config.git.show_deleted = false;
-    app.git_status_map
+    app.git
+        .status_map
         .insert(deleted.clone(), crate::git::GitStatus::Deleted);
     app.rebuild(false);
 
@@ -704,7 +706,7 @@ fn toggle_git_mode_off_clears_compare_base() {
     let mut app = app_for(&root);
     app.enter_compare_mode("HEAD~3".to_string());
     app.toggle_git_mode();
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -716,7 +718,7 @@ fn toggle_git_mode_off_after_compare_mode_refreshes_stale_status_map() {
     // Simulate a stale range-status entry left over from compare mode (this
     // repo isn't a real git repo, so `apply_range_status_load` never actually
     // populated it — we seed it directly to reproduce the leftover state).
-    app.git_status_map.insert(
+    app.git.status_map.insert(
         root.join("stale_compare.txt"),
         crate::git::GitStatus::Renamed,
     );
@@ -725,7 +727,8 @@ fn toggle_git_mode_off_after_compare_mode_refreshes_stale_status_map() {
     app.pump_loads();
 
     assert!(
-        !app.git_status_map
+        !app.git
+            .status_map
             .contains_key(&root.join("stale_compare.txt")),
         "exiting compare mode must refresh git_status_map, not leave stale compare-mode data"
     );
@@ -763,12 +766,12 @@ fn set_root_clears_viewing_revision() {
 fn toggle_git_mode_requests_async_status_refresh_when_enabled() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_status_enabled = true;
+    app.git.status_enabled = true;
     app.toggle_git_mode();
     app.pump_loads();
     // Non-git root → status stays empty; verify no panic and mode flipped.
-    assert!(app.git_mode, "toggle must enable git mode");
-    let _ = app.git_status_map.len();
+    assert!(app.git.mode, "toggle must enable git mode");
+    let _ = app.git.status_map.len();
     fs::remove_dir_all(&root).ok();
 }
 
@@ -777,9 +780,10 @@ fn set_root_refreshes_git_status_when_enabled() {
     let root = temp_tree();
     let mut app = app_for(&root);
     let orig_root = root.clone();
-    app.git_status_enabled = true;
+    app.git.status_enabled = true;
     // Seed a stale entry so we can verify the refresh cleared it.
-    app.git_status_map
+    app.git
+        .status_map
         .insert(root.join("stale.txt"), crate::git::GitStatus::Modified);
 
     // Descend to sub so app.root is root/sub and set_root actually executes on going up
@@ -799,7 +803,7 @@ fn set_root_refreshes_git_status_when_enabled() {
     app.pump_loads();
     // new root is not a git repo → map is empty (stale entry gone).
     assert!(
-        app.git_status_map.is_empty(),
+        app.git.status_map.is_empty(),
         "set_root must replace stale git status with fresh scan"
     );
     fs::remove_dir_all(&orig_root).ok();
@@ -813,11 +817,12 @@ fn git_flat_nodes_includes_ignored_status_when_in_map() {
     // passed to repo_status). The flat-node filter must not strip it.
     let ignored_path = root.join("build.log");
     fs::write(&ignored_path, "log\n").unwrap();
-    app.git_status_map
+    app.git
+        .status_map
         .insert(ignored_path.clone(), crate::git::GitStatus::Ignored);
-    app.git_status_enabled = true;
-    app.git_mode = true;
-    app.git_mode_flat = true;
+    app.git.status_enabled = true;
+    app.git.mode = true;
+    app.git.flat = true;
     app.rebuild(false);
     assert!(
         app.nodes.iter().any(|n| n.path == ignored_path),
@@ -833,11 +838,12 @@ fn git_mode_tree_includes_ignored_status_when_in_map() {
     // Same scenario for hierarchical git mode.
     let ignored_path = root.join("build.log");
     fs::write(&ignored_path, "log\n").unwrap();
-    app.git_status_map
+    app.git
+        .status_map
         .insert(ignored_path.clone(), crate::git::GitStatus::Ignored);
-    app.git_status_enabled = true;
-    app.git_mode = true;
-    app.git_mode_flat = false;
+    app.git.status_enabled = true;
+    app.git.mode = true;
+    app.git.flat = false;
     app.rebuild(false);
     assert!(
         app.nodes.iter().any(|n| n.path == ignored_path),
@@ -908,8 +914,8 @@ fn rebuild_empty_git_mode_clears_content() {
         anchor: (0, 0),
         active: (1, 1),
     });
-    app.git_mode = true;
-    app.git_status_map.clear();
+    app.git.mode = true;
+    app.git.status_map.clear();
     app.rebuild(false);
     assert!(
         app.nodes.is_empty(),
@@ -970,8 +976,9 @@ fn rebuild_non_empty_git_mode_keeps_content() {
     app.virtual_file = None;
     app.content = vec!["line1".to_string(), "line2".to_string()];
     app.highlighted = vec![vec![]; 2];
-    app.git_mode = true;
-    app.git_status_map
+    app.git.mode = true;
+    app.git
+        .status_map
         .insert(root.join("a.txt"), crate::git::GitStatus::Modified);
     app.rebuild(false);
     assert!(
@@ -1007,8 +1014,8 @@ fn rebuild_empty_git_mode_clears_plugin_content() {
         )]],
     );
     app.rendered_text.insert(path, vec!["plugin".to_string()]);
-    app.git_mode = true;
-    app.git_status_map.clear();
+    app.git.mode = true;
+    app.git.status_map.clear();
     app.rebuild(false);
     assert!(
         app.rendered_content.is_empty(),
@@ -1091,7 +1098,7 @@ fn rebuild_increments_tree_revision() {
 fn toggle_git_mode_off_clears_file_at_revision() {
     let root = temp_tree();
     let mut app = app_for(&root);
-    app.git_mode = true;
+    app.git.mode = true;
     app.file_at_revision = Some(crate::app::types::FileAtRevision {
         short: "abc1234".into(),
         hash: "abc1234def5678".into(),

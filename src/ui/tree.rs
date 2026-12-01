@@ -41,7 +41,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     // after breadcrumb rendering, which needs a mutable borrow of `app`.
 
     let mode_label = app.panel_mode_label();
-    let title = if app.git_mode {
+    let title = if app.git.mode {
         let exit_key = app.keys().label_for_action("git_mode_toggle");
         if !exit_key.is_empty() && area.width >= 24 {
             format!(" {mode_label} [{exit_key} to exit] ")
@@ -79,8 +79,8 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
     };
 
     // ── Empty git-mode placeholder ──────────────────────────────────────
-    if app.git_mode && app.nodes.is_empty() {
-        let is_repo = app.git_info.is_some();
+    if app.git.mode && app.nodes.is_empty() {
+        let is_repo = app.git.info.is_some();
         let (icon, main, detail, color) = if is_repo {
             (
                 "+",
@@ -336,7 +336,7 @@ pub fn draw_tree(f: &mut Frame, app: &mut App, area: Rect) {
             spans.extend(name_spans);
 
             // Git status badge (A/M/D/R/S/SM/?) when in git mode or git status is enabled
-            if app.git_status_enabled {
+            if app.git.status_enabled {
                 if let Some(label) = tree_git_badge_label(&node.path, app) {
                     spans.push(Span::styled(format!(" {label}"), badge_style));
                 }
@@ -665,16 +665,16 @@ fn compact_segments(
 /// Distinguishes untracked (?), staged addition (A), staged modification (S),
 /// both staged and unstaged changes (SM), unstaged modification (M), deleted (D), and renamed (R).
 pub(crate) fn tree_git_badge_label(node_path: &std::path::Path, app: &App) -> Option<&'static str> {
-    if !app.git_status_enabled {
+    if !app.git.status_enabled {
         return None;
     }
-    let status = app.git_status_map.get(node_path)?;
+    let status = app.git.status_map.get(node_path)?;
     if *status == GitStatus::Ignored {
         return None;
     }
-    let is_staged = app.git_staged_files.contains(node_path);
-    let is_unstaged = app.git_unstaged_files.contains(node_path);
-    let is_untracked = app.git_untracked_files.contains(node_path);
+    let is_staged = app.git.staged.contains(node_path);
+    let is_unstaged = app.git.unstaged.contains(node_path);
+    let is_untracked = app.git.untracked.contains(node_path);
 
     if is_untracked {
         Some("?")
@@ -721,8 +721,8 @@ fn git_status_style(
     if node.deleted {
         return (theme.diff_del, Modifier::empty());
     }
-    if app.git_status_enabled {
-        match app.git_status_map.get(&node.path) {
+    if app.git.status_enabled {
+        match app.git.status_map.get(&node.path) {
             Some(GitStatus::New) => return (theme.diff_add, dir_bold),
             Some(GitStatus::Modified) => return (theme.accent_alt, dir_bold),
             Some(GitStatus::Deleted) => return (theme.diff_del, dir_bold),

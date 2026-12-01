@@ -296,29 +296,29 @@ fn build_normal_lines(
             P_INFO,
         ));
     }
-    if app.git_mode {
-        let label = if app.git_mode_flat {
+    if app.git.mode {
+        let label = if app.git.flat {
             " [git:flat]"
         } else {
             " [git]"
         };
         segs.push((Span::styled(label, badge), StatusSegment::Badges, P_INFO));
     }
-    if app.worktree_count > 1 {
+    if app.git.worktree_count > 1 {
         segs.push((
-            Span::styled(format!(" [worktrees: {}]", app.worktree_count), badge),
+            Span::styled(format!(" [worktrees: {}]", app.git.worktree_count), badge),
             StatusSegment::Worktrees,
             P_INFO,
         ));
     }
-    if app.git_mode {
-        if let Some(ref base) = app.compare_base {
+    if app.git.mode {
+        if let Some(ref base) = app.git.compare_base {
             segs.push((
                 Span::styled(format!(" [compare: {base}]"), badge),
                 StatusSegment::Badges,
                 P_INFO,
             ));
-        } else if let Some(ref commit) = app.commit_base {
+        } else if let Some(ref commit) = app.git.commit_base {
             segs.push((
                 Span::styled(format!(" [commit: {commit}]"), badge),
                 StatusSegment::Badges,
@@ -369,7 +369,7 @@ fn build_normal_lines(
         };
         segs.push((Span::styled(label, badge), StatusSegment::Badges, P_INFO));
     }
-    if app.is_diff && app.git_mode {
+    if app.is_diff && app.git.mode {
         let key = app.keys().label_for_action("toggle_diff_staged");
         if key.is_empty() {
             segs.push((
@@ -499,7 +499,7 @@ fn build_normal_lines(
     }
 
     // -- Priority 3: git info --
-    if let Some(ref info) = app.git_info {
+    if let Some(ref info) = app.git.info {
         let fg = match info.head {
             GitHead::Detached => app.theme.git_conflict,
             GitHead::Rebase | GitHead::Merge => app.theme.git_progress,

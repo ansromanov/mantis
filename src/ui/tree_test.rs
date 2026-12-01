@@ -30,8 +30,8 @@ fn make_app(git_status_enabled: bool, status_map: HashMap<PathBuf, GitStatus>) -
         ..Config::default()
     };
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
-    app.git_status_enabled = git_status_enabled;
-    app.git_status_map = status_map;
+    app.git.status_enabled = git_status_enabled;
+    app.git.status_map = status_map;
     app
 }
 
@@ -141,22 +141,26 @@ fn tree_git_badge_label_distinguishes_staged_and_untracked() {
     let both_file = PathBuf::from("both.rs");
     let untracked_file = PathBuf::from("untracked.rs");
 
-    app.git_status_map
+    app.git
+        .status_map
         .insert(staged_file.clone(), GitStatus::Modified);
-    app.git_staged_files.insert(staged_file.clone());
+    app.git.staged.insert(staged_file.clone());
 
-    app.git_status_map
+    app.git
+        .status_map
         .insert(unstaged_file.clone(), GitStatus::Modified);
-    app.git_unstaged_files.insert(unstaged_file.clone());
+    app.git.unstaged.insert(unstaged_file.clone());
 
-    app.git_status_map
+    app.git
+        .status_map
         .insert(both_file.clone(), GitStatus::Modified);
-    app.git_staged_files.insert(both_file.clone());
-    app.git_unstaged_files.insert(both_file.clone());
+    app.git.staged.insert(both_file.clone());
+    app.git.unstaged.insert(both_file.clone());
 
-    app.git_status_map
+    app.git
+        .status_map
         .insert(untracked_file.clone(), GitStatus::New);
-    app.git_untracked_files.insert(untracked_file.clone());
+    app.git.untracked.insert(untracked_file.clone());
 
     assert_eq!(tree_git_badge_label(&staged_file, &app), Some("S"));
     assert_eq!(tree_git_badge_label(&unstaged_file, &app), Some("M"));
@@ -167,7 +171,7 @@ fn tree_git_badge_label_distinguishes_staged_and_untracked() {
 #[test]
 fn draw_tree_shows_git_mode_exit_hint_in_title() {
     let mut app = make_app(true, HashMap::new());
-    app.git_mode = true;
+    app.git.mode = true;
     let lines = render_tree(&mut app, 40, 10);
     assert!(
         lines[0].contains("Git") && lines[0].contains("to exit"),
@@ -280,7 +284,7 @@ fn draw_tree_discards_affordances_when_the_tree_is_rebuilt() {
 fn draw_tree_git_mode_shows_git_label() {
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
+    app.git.mode = true;
     app.nodes = vec![];
     let rows = render_tree(&mut app, 40, 5);
     assert!(
@@ -297,8 +301,8 @@ fn draw_tree_git_mode_shows_git_label() {
 fn draw_tree_git_mode_flat_shows_git_flat_label() {
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
-    app.git_mode_flat = true;
+    app.git.mode = true;
+    app.git.flat = true;
     app.nodes = vec![];
     let rows = render_tree(&mut app, 40, 5);
     assert!(
@@ -316,9 +320,9 @@ fn draw_tree_git_mode_clean_shows_placeholder() {
     use crate::git::GitHead;
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
+    app.git.mode = true;
     app.nodes = vec![];
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,
@@ -350,9 +354,9 @@ fn draw_tree_git_mode_clean_shows_placeholder() {
 fn draw_tree_git_mode_not_a_repo_shows_different_message() {
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
+    app.git.mode = true;
     app.nodes = vec![];
-    app.git_info = None;
+    app.git.info = None;
     let rows = render_tree(&mut app, 40, 5);
     let text = all_text(&rows);
     assert!(
@@ -374,9 +378,9 @@ fn draw_tree_git_mode_with_nodes_no_placeholder() {
     use crate::git::GitHead;
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
+    app.git.mode = true;
     app.nodes = vec![make_node("changed.rs", false, false)];
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: GitHead::Branch("main".to_string()),
         ahead: 1,
         behind: 0,
@@ -404,7 +408,7 @@ fn draw_tree_git_mode_with_nodes_no_placeholder() {
 fn draw_tree_no_git_mode_shows_files_label() {
     let mut app = make_app(false, HashMap::new());
     app.root = PathBuf::from("repo");
-    app.git_mode = false;
+    app.git.mode = false;
     app.nodes = vec![];
     let rows = render_tree(&mut app, 40, 5);
     assert!(
@@ -1255,9 +1259,9 @@ fn draw_tree_git_mode_placeholder_hint_uses_canonical_action_id() {
     };
     let mut app = App::new(PathBuf::from("."), cfg, None, None).unwrap();
     app.root = PathBuf::from("repo");
-    app.git_mode = true;
+    app.git.mode = true;
     app.nodes = vec![];
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: GitHead::Branch("main".to_string()),
         ahead: 0,
         behind: 0,

@@ -159,7 +159,7 @@ fn git_branch_and_changed_count_are_shown_when_the_row_has_room() {
     let root = temp_dir("git_badge");
     let second_root = temp_dir("git_badge_second");
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("main".into()),
         ahead: 0,
         behind: 0,
@@ -184,7 +184,7 @@ fn long_badges_are_truncated_instead_of_dropped() {
     let root = temp_dir("badge_priority");
     let second_root = temp_dir("other");
     let mut app = app_for(&root);
-    app.git_info = Some(crate::git::GitRepoInfo {
+    app.git.info = Some(crate::git::GitRepoInfo {
         head: crate::git::GitHead::Branch("very-long-branch-name".into()),
         ahead: 0,
         behind: 0,

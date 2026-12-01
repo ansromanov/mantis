@@ -47,7 +47,7 @@ impl App {
             if self.viewing_revision.is_some() {
                 self.viewing_revision = None;
                 if let Some(path) = self.current_file.clone() {
-                    if self.git_mode {
+                    if self.git.mode {
                         self.show_working_tree_diff(&path);
                     } else {
                         self.reopen_file(&path);
@@ -57,7 +57,8 @@ impl App {
                 self.blame_before_commit = false;
                 return;
             }
-            if self.git_mode && (self.compare_base.is_some() || self.commit_base.is_some()) {
+            if self.git.mode && (self.git.compare_base.is_some() || self.git.commit_base.is_some())
+            {
                 self.toggle_git_mode();
                 return;
             }

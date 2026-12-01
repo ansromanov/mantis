@@ -57,8 +57,8 @@ impl TabPicker {
             .map(|(index, app)| TabPickerItem {
                 index,
                 root: app.root.clone(),
-                branch: app.git_info.as_ref().map(|info| info.head.display()),
-                changed: app.git_info.as_ref().map_or(0, |info| info.total_changed),
+                branch: app.git.info.as_ref().map(|info| info.head.display()),
+                changed: app.git.info.as_ref().map_or(0, |info| info.total_changed),
             })
             .collect();
         let mut picker = Self {

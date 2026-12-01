@@ -36,7 +36,6 @@ use std::time::Instant;
 
 use crate::config::{self, Config, Keymap};
 use crate::fold::FoldRegion;
-use crate::git::GitStatus;
 use crate::highlight::Highlighter;
 use crate::search::{
     BugReportState, CommandPalette, HistoryState, InFileSearch, RecentFilesState, RepoLogState,
@@ -60,6 +59,7 @@ mod file_ops;
 mod file_watch;
 mod fold;
 mod geometry;
+mod git_state;
 mod init;
 mod key_handlers;
 mod lint;
@@ -67,6 +67,7 @@ mod loader;
 mod markdown_view;
 mod overlay;
 pub use geometry::Geometry;
+pub use git_state::GitState;
 pub(crate) use overlay::Overlay;
 pub(crate) mod menu_bar;
 mod mouse_handlers;
@@ -199,22 +200,9 @@ pub struct App {
     /// owns the set of open tabs checks and clears this after every event.
     pub tab_action_request: Option<TabAction>,
     pub theme: Theme,
-    pub git_status_enabled: bool,
-    pub git_info: Option<crate::git::GitRepoInfo>,
-    /// Number of worktrees in the containing repository, used for discovery.
-    pub worktree_count: usize,
-    pub git_status_map: HashMap<PathBuf, GitStatus>,
-    pub git_staged_files: HashSet<PathBuf>,
-    pub git_unstaged_files: HashSet<PathBuf>,
-    pub git_untracked_files: HashSet<PathBuf>,
-    pub git_mode: bool,
-    pub git_mode_flat: bool,
-    /// When `Some(rev)`, the tree and content pane show changes between `rev`
-    /// and the working tree (compare mode). Set from the command palette (or
-    /// the history overlay). Cleared when exiting git mode.
-    pub compare_base: Option<String>,
-    /// When set, git mode shows the selected commit's parent-to-commit diff.
-    pub commit_base: Option<String>,
+    /// Git status, repository info and the git-mode view state (see
+    /// `git_state.rs`).
+    pub git: git_state::GitState,
     /// State for the compare-against-revision picker overlay. `Some` while the
     /// picker is open; `None` otherwise.
     pub revision_picker: Option<RevisionPicker>,
@@ -456,13 +444,13 @@ impl App {
     pub(crate) fn reload_tree(&mut self) {
         self.background.last_refresh = self.now();
         self.project_files.borrow_mut().take();
-        if self.git_status_enabled {
-            if let Some(ref rev) = self.compare_base.clone() {
+        if self.git.status_enabled {
+            if let Some(ref rev) = self.git.compare_base.clone() {
                 self.request_range_status(rev.clone());
-            } else if let Some(ref rev) = self.commit_base.clone() {
+            } else if let Some(ref rev) = self.git.commit_base.clone() {
                 match crate::git::commit_status(&self.root, rev) {
                     Ok(map) => {
-                        self.git_status_map = map;
+                        self.git.status_map = map;
                         self.expand_git_dirs();
                         self.rebuild(false);
                         self.try_open_selected();
@@ -503,11 +491,12 @@ impl App {
     /// or `None` when git mode is inactive. Used to scope the search index to
     /// changed files only.
     pub(crate) fn git_changed_files_set(&self) -> Option<HashSet<PathBuf>> {
-        if !self.git_mode {
+        if !self.git.mode {
             return None;
         }
         let files: HashSet<PathBuf> = self
-            .git_status_map
+            .git
+            .status_map
             .iter()
             .filter(|(path, _)| path.starts_with(&self.root) && !path.is_dir())
             .map(|(path, _)| path.clone())
@@ -535,8 +524,8 @@ impl App {
     /// panel's border title. Extends as new tree modes are added (functions,
     /// file structure, …); today it reflects only Files vs Git.
     pub fn panel_mode_label(&self) -> &'static str {
-        if self.git_mode {
-            if self.git_mode_flat {
+        if self.git.mode {
+            if self.git.flat {
                 "Git · flat"
             } else {
                 "Git"

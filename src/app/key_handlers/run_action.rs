@@ -119,8 +119,8 @@ impl App {
                 true
             }
             "git_mode_flat_toggle" => {
-                if self.git_mode {
-                    self.git_mode_flat = !self.git_mode_flat;
+                if self.git.mode {
+                    self.git.flat = !self.git.flat;
                     self.rebuild(true);
                     self.try_open_selected();
                     self.save_config();

@@ -142,12 +142,12 @@ impl App {
         self.deferred = false;
         let (session_state, state) = RootState::load(&self.root, &self.config);
         self.expanded = state.expanded;
-        self.git_status_map = state.git_details.status_map;
-        self.git_staged_files = state.git_details.staged;
-        self.git_unstaged_files = state.git_details.unstaged;
-        self.git_untracked_files = state.git_details.untracked;
-        self.git_info = state.git_info;
-        self.worktree_count = state.worktree_count;
+        self.git.status_map = state.git_details.status_map;
+        self.git.staged = state.git_details.staged;
+        self.git.unstaged = state.git_details.unstaged;
+        self.git.untracked = state.git_details.untracked;
+        self.git.info = state.git_info;
+        self.git.worktree_count = state.worktree_count;
         self.nodes = state.nodes;
         self.walk_errors = state.walk_errors;
         self.tree_revision += 1;
@@ -254,17 +254,19 @@ impl App {
             should_quit: false,
             tab_action_request: None,
             theme,
-            git_status_enabled,
-            git_info,
-            worktree_count,
-            git_status_map,
-            git_staged_files,
-            git_unstaged_files,
-            git_untracked_files,
-            git_mode: false,
-            git_mode_flat: false,
-            compare_base: None,
-            commit_base: None,
+            git: super::GitState {
+                status_enabled: git_status_enabled,
+                info: git_info,
+                worktree_count,
+                status_map: git_status_map,
+                staged: git_staged_files,
+                unstaged: git_unstaged_files,
+                untracked: git_untracked_files,
+                mode: false,
+                flat: false,
+                compare_base: None,
+                commit_base: None,
+            },
             revision_picker: None,
             worktree_picker: None,
             bug_report: None,

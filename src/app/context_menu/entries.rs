@@ -40,11 +40,11 @@ fn action_applicable_to_path(app: &App, action_id: &str, path: &Path) -> bool {
         .map(|spec| spec.applicability());
     match applicability {
         Some(Applicability::GitRepoAndFile | Applicability::GitRepoAndNoDiff) => {
-            app.git_info.is_some()
+            app.git.info.is_some()
                 && path.is_file()
                 && (applicability != Some(Applicability::GitRepoAndNoDiff) || !app.is_diff)
         }
-        Some(Applicability::GitRepo) => app.git_info.is_some(),
+        Some(Applicability::GitRepo) => app.git.info.is_some(),
         _ => app.check_applicability(action_id).is_ok(),
     }
 }
@@ -312,11 +312,12 @@ pub(super) fn statusbar_entries(app: &App, segment: &str) -> Vec<ContextMenuEntr
         };
     }
     if app
-        .git_info
+        .git
+        .info
         .as_ref()
         .is_some_and(|info| label.contains(&info.head.display().to_ascii_lowercase()))
     {
-        let git_mode_label = if app.git_mode {
+        let git_mode_label = if app.git.mode {
             "Exit git mode"
         } else {
             "Toggle git mode (changed files)"

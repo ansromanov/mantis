@@ -205,7 +205,7 @@ fn handle_revision_key_esc_closes_without_entering_compare_mode() {
     app.revision_picker = Some(RevisionPicker::new(&root));
     app.handle_revision_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(app.revision_picker.is_none());
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -230,7 +230,7 @@ fn handle_revision_key_enter_with_empty_query_and_empty_items_closes_without_ent
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.revision_picker.is_none());
     assert!(
-        app.compare_base.is_none(),
+        app.git.compare_base.is_none(),
         "empty revision must not enter compare mode"
     );
     fs::remove_dir_all(&root).ok();
@@ -245,7 +245,7 @@ fn handle_revision_key_enter_with_empty_query_selects_first_item() {
     app.revision_picker = Some(RevisionPicker::new(&root));
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.revision_picker.is_none());
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
@@ -260,8 +260,8 @@ fn handle_revision_key_enter_with_selection_enters_compare_mode() {
     }]));
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.revision_picker.is_none());
-    assert_eq!(app.compare_base.as_deref(), Some("HEAD"));
-    assert!(app.git_mode);
+    assert_eq!(app.git.compare_base.as_deref(), Some("HEAD"));
+    assert!(app.git.mode);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -279,8 +279,8 @@ fn handle_revision_key_enter_with_empty_filtered_list_uses_typed_query() {
     app.revision_picker = Some(picker);
     app.handle_revision_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.revision_picker.is_none());
-    assert_eq!(app.compare_base.as_deref(), Some("HEAD~3"));
-    assert!(app.git_mode);
+    assert_eq!(app.git.compare_base.as_deref(), Some("HEAD~3"));
+    assert!(app.git.mode);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -1428,7 +1428,7 @@ fn handle_repo_log_key_enter_enters_commit_mode() {
     app.repo_log = Some(s);
     app.handle_repo_log_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.repo_log.is_none());
-    assert_eq!(app.commit_base, None);
+    assert_eq!(app.git.commit_base, None);
     assert!(app.status_message.is_some());
     fs::remove_dir_all(&root).ok();
 }

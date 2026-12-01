@@ -39,13 +39,13 @@ fn find_in_folder_opens_content_search_from_that_directory() {
 fn execute_diff_vs_head_toggles_git_mode() {
     let root = temp_tree();
     let mut app = App::new(root.clone(), Config::default(), None, None).unwrap();
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     app.execute_context_action(ContextActionId::DiffVsHead);
-    assert!(app.git_mode);
+    assert!(app.git.mode);
 
     app.execute_context_action(ContextActionId::DiffVsHead);
-    assert!(!app.git_mode);
+    assert!(!app.git.mode);
 
     fs::remove_dir_all(&root).ok();
 }

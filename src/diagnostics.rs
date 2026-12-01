@@ -108,8 +108,8 @@ impl DiagnosticReport {
             expanded_dirs: app.expanded.len(),
             tree_filter_active: app.tree_filter.is_some(),
             walk_errors: app.walk_errors,
-            git_repo: app.git_info.is_some(),
-            git_mode: app.git_mode,
+            git_repo: app.git.info.is_some(),
+            git_mode: app.git.mode,
             file_open: app.current_file.is_some(),
             file_extension: app
                 .current_file

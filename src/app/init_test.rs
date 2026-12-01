@@ -38,9 +38,9 @@ fn new_app_starts_with_no_cached_affordances() {
 fn new_app_starts_with_empty_git_status_subsets_and_diff_header_area() {
     let root = temp_dir();
     let app = App::new(root.clone(), Config::default(), None, None).unwrap();
-    assert!(app.git_staged_files.is_empty());
-    assert!(app.git_unstaged_files.is_empty());
-    assert!(app.git_untracked_files.is_empty());
+    assert!(app.git.staged.is_empty());
+    assert!(app.git.unstaged.is_empty());
+    assert!(app.git.untracked.is_empty());
     assert_eq!(app.geo.diff_header_area, ratatui::layout::Rect::default());
     fs::remove_dir_all(&root).ok();
 }
@@ -149,7 +149,7 @@ fn app_new_starts_in_normal_mode() {
     let root = temp_dir();
     fs::write(root.join("f.txt"), "x\n").unwrap();
     let app = new_app(&root, Config::default());
-    assert!(!app.git_mode, "App::new must always start in normal mode");
+    assert!(!app.git.mode, "App::new must always start in normal mode");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -158,7 +158,7 @@ fn app_new_starts_with_no_compare_mode() {
     let root = temp_dir();
     fs::write(root.join("f.txt"), "x\n").unwrap();
     let app = new_app(&root, Config::default());
-    assert!(app.compare_base.is_none());
+    assert!(app.git.compare_base.is_none());
     assert!(app.revision_picker.is_none());
     assert!(app.bug_report.is_none());
     fs::remove_dir_all(&root).ok();
@@ -182,7 +182,7 @@ fn app_new_session_git_mode_ignored() {
     }
     let app = new_app(&root, Config::default());
     assert!(
-        !app.git_mode,
+        !app.git.mode,
         "must start in normal mode even when session has git_mode"
     );
     fs::remove_dir_all(&root).ok();
@@ -468,7 +468,7 @@ fn app_new_ignore_gitignore_includes_ignored_in_status_map() {
     let root_canon = root.canonicalize().unwrap();
     let ignored = root_canon.join("build.log");
     assert_eq!(
-        app.git_status_map.get(&ignored),
+        app.git.status_map.get(&ignored),
         Some(&crate::git::GitStatus::Ignored),
         "ignore_gitignore=true must seed ignored entries even when show_ignored=false"
     );
@@ -742,7 +742,7 @@ fn app_new_starts_with_no_pending_tab_action() {
     let root = temp_dir();
     let app = new_app(&root, Config::default());
     assert!(app.tab_action_request.is_none());
-    assert!(app.commit_base.is_none());
+    assert!(app.git.commit_base.is_none());
     fs::remove_dir_all(&root).ok();
 }
 
