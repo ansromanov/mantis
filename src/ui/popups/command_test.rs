@@ -284,3 +284,34 @@ fn diagnostics_route_renders_message_and_source_line() {
     assert!(joined.contains("bad token"));
     assert!(joined.contains("error 5:2"));
 }
+
+// -- visible_window -------------------------------------------------------------
+
+use super::visible_window;
+
+#[test]
+fn visible_window_covers_only_the_rows_that_fit() {
+    assert_eq!(visible_window(0, 0, 0, 10, |_| 1), (0, 0));
+    assert_eq!(visible_window(10_000, 0, 0, 10, |_| 1), (0, 10));
+    // Items three rows tall: four of them cover ten rows.
+    assert_eq!(visible_window(10_000, 0, 0, 10, |_| 3), (0, 4));
+}
+
+#[test]
+fn visible_window_scrolls_just_enough_to_show_the_selection() {
+    // Moving down past the bottom scrolls by one item.
+    assert_eq!(visible_window(100, 10, 0, 10, |_| 1), (1, 11));
+    // Moving up above the top scrolls to the selection.
+    assert_eq!(visible_window(100, 3, 20, 10, |_| 1), (3, 13));
+    // A selection visible from the previous offset keeps it.
+    assert_eq!(visible_window(100, 25, 20, 10, |_| 1), (20, 30));
+    // Tall items: the selected one must end inside the list.
+    assert_eq!(visible_window(100, 5, 0, 10, |_| 3), (3, 7));
+}
+
+#[test]
+fn visible_window_handles_the_end_of_the_list() {
+    assert_eq!(visible_window(5, 4, 0, 10, |_| 1), (0, 5));
+    // A stale selection past the end is clamped.
+    assert_eq!(visible_window(5, 99, 0, 10, |_| 1), (0, 5));
+}

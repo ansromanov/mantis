@@ -251,6 +251,7 @@ fn bench_content_search(c: &mut Criterion) {
                 state.push('x');
                 state.push('y');
                 state.refresh_now();
+                state.wait_for_content();
                 state.pop();
                 state.pop();
 
@@ -258,9 +259,11 @@ fn bench_content_search(c: &mut Criterion) {
                     state.push('b');
                     state.push('r'); // 2-char query to trigger content search
                     state.refresh_now();
+                    state.wait_for_content();
                     state.pop();
                     state.pop();
                     state.refresh_now();
+                    state.wait_for_content();
                 })
             },
         );
@@ -290,6 +293,7 @@ fn bench_content_search(c: &mut Criterion) {
                 state.push('x');
                 state.push('y');
                 state.refresh_now();
+                state.wait_for_content();
                 state.pop();
                 state.pop();
 
@@ -297,9 +301,11 @@ fn bench_content_search(c: &mut Criterion) {
                     state.push('b');
                     state.push('r'); // 2-char query to trigger content search
                     state.refresh_now();
+                    state.wait_for_content();
                     state.pop();
                     state.pop();
                     state.refresh_now();
+                    state.wait_for_content();
                 })
             },
         );
@@ -308,6 +314,35 @@ fn bench_content_search(c: &mut Criterion) {
     }
 
     group.finish();
+}
+
+// ---------------------------------------------------------------------------
+// Benchmark: drawing the palette's content search with a large result list.
+// ---------------------------------------------------------------------------
+
+fn bench_content_results_draw(c: &mut Criterion) {
+    use mantis::command_palette::{CommandPalette, RoutePicker};
+    let dir = fixture_dir("content_results");
+    let text: String = (0..20_000)
+        .map(|i| format!("let needle_{i} = {i};\n"))
+        .collect();
+    fs::write(dir.join("many.rs"), text).unwrap();
+    let mut app = App::new(dir.clone(), Config::default(), None, None).unwrap();
+    let mut search = SearchState::new(&dir, false, true, 2, None);
+    search.toggle_mode();
+    search.query = "needle".into();
+    search.refresh_now();
+    search.wait_for_content();
+    let mut palette = CommandPalette::default();
+    palette.enter_route(RoutePicker::Search(search));
+    app.command_palette = Some(palette);
+    let mut terminal = Terminal::new(TestBackend::new(120, 40)).unwrap();
+    c.bench_function("content_search/draw_results/5000_matches", |b| {
+        b.iter(|| {
+            terminal.draw(|f| mantis::ui::draw(f, &mut app)).unwrap();
+        })
+    });
+    fs::remove_dir_all(&dir).ok();
 }
 
 // ---------------------------------------------------------------------------
@@ -782,6 +817,7 @@ criterion_group!(
     bench_event_parser,
     bench_tree_walk,
     bench_content_search,
+    bench_content_results_draw,
     bench_file_finder,
     bench_in_file_search,
     bench_file_open,
