@@ -925,7 +925,7 @@ fn open_context_menu_intercepts_subsequent_clicks() {
 }
 
 // -- set_scroll_from_mouse_y tests --
-// Note: app_for() auto-opens long.txt (200 lines) via open_selected_sync(),
+// Note: app_for() auto-opens long.txt (200 lines) via open_selected_at_startup(),
 // so display_line_count() = 200 in all three tests below.
 
 #[test]
