@@ -15,6 +15,10 @@ commit_parsers = [
   { message = "^[a-z]+(\\([^)]*\\))?!:", group = "Breaking Changes", bump = "major" },
   { body = "BREAKING CHANGE", group = "Breaking Changes", bump = "major" },
   { message = "^feat", group = "Features", bump = "minor" },
+  # Two commits (#973, #975) were merged as `keys:` and `tabs:` instead of
+  # `feat(keys):` / `feat(tabs):`. Nothing else in the history uses them.
+  { message = "^keys:", group = "Features", bump = "minor" },
+  { message = "^tabs:", group = "Features", bump = "minor" },
   { message = "^fix", group = "Bug Fixes", bump = "patch" },
   { message = "^perf", group = "Performance", bump = "patch" },
   { message = "^.*", skip = true },
