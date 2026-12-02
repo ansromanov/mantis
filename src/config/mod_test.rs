@@ -714,3 +714,135 @@ fn tests_never_resolve_the_real_config_directory() {
         "tests must not write the user's config: {dir:?}"
     );
 }
+
+// -- configs written while the plugin system existed ------------------------------
+
+/// Loads `text` as a project-local `mantis.toml` and returns the config.
+fn load_text(tag: &str, text: &str) -> Config {
+    let dir = scratch_dir(tag);
+    fs::write(dir.join("mantis.toml"), text).unwrap();
+    let (config, _path, error) = load(&dir);
+    fs::remove_dir_all(&dir).ok();
+    assert_eq!(error, None, "the old config loads without a warning");
+    config
+}
+
+#[test]
+fn an_enabled_iconize_plugin_still_turns_icons_on() {
+    // The plugin used to enable icons by itself, and old configs spell out
+    // `icons = false` because the old saver wrote every key.
+    let config = load_text(
+        "old_iconize_on",
+        "[tree]\nicons = false\n\n[plugins.iconize]\nenabled = true\nkind = \"process\"\npath = \"iconize\"\n",
+    );
+    assert!(config.tree.icons);
+}
+
+#[test]
+fn a_disabled_or_missing_iconize_plugin_leaves_icons_alone() {
+    let off = load_text("old_iconize_off", "[plugins.iconize]\nenabled = false\n");
+    assert!(
+        !off.tree.icons,
+        "disabled plugin: icons stay at the default"
+    );
+    let none = load_text("old_iconize_none", "[plugins.markdown]\nenabled = true\n");
+    assert!(!none.tree.icons, "other plugins say nothing about icons");
+    let explicit = load_text(
+        "old_iconize_explicit",
+        "[tree]\nicons = true\n\n[plugins.iconize]\nenabled = false\n",
+    );
+    assert!(
+        explicit.tree.icons,
+        "an explicit tree.icons = true stays on"
+    );
+}
+
+#[test]
+fn a_malformed_plugins_table_never_resets_the_rest_of_the_config() {
+    // A typed field here could fail the whole parse, and a failed parse falls
+    // back to every default.
+    for (tag, plugins) in [
+        ("plugins_int", "plugins = 3\n"),
+        ("plugins_list", "plugins = [1, 2]\n"),
+        ("iconize_str", "[plugins]\niconize = \"yes\"\n"),
+        ("enabled_str", "[plugins.iconize]\nenabled = \"yes\"\n"),
+    ] {
+        let text = format!("{plugins}\n[tree]\nwidth = 31\n");
+        // `plugins = 3` must come before any table, so put it first.
+        let config = load_text(tag, &text);
+        assert_eq!(config.tree.width, 31, "{tag}: the other settings survive");
+        assert!(!config.tree.icons, "{tag}: nothing enabled icons");
+    }
+}
+
+#[test]
+fn a_full_old_config_keeps_its_settings_and_gets_icons() {
+    let config = load_text(
+        "old_full",
+        r#"[git]
+ignore_gitignore = true
+show_deleted = false
+show_ignored = false
+show_untracked = true
+status = true
+
+[git.diff]
+mode = "all"
+side_by_side = true
+
+[plugins.dockerfile]
+enabled = true
+events = []
+extensions = ["dockerfile"]
+kind = "syntax"
+path = "syntaxes/dockerfile.sublime-syntax"
+syntax_file = "syntaxes/dockerfile.sublime-syntax"
+
+[plugins.git-plugin]
+enabled = true
+events = []
+extensions = []
+kind = "process"
+path = "mantis-plugin-git-plugin"
+
+[plugins.iconize]
+enabled = true
+events = []
+extensions = []
+kind = "process"
+path = "iconize"
+
+[plugins.typescript]
+enabled = true
+events = []
+extensions = ["ts", "tsx", "mts", "cts", "jsx"]
+kind = "syntax"
+path = "syntaxes/typescript.sublime-syntax"
+syntax_file = "syntaxes/typescript.sublime-syntax"
+
+[theme]
+name = "synthwave84"
+
+[tree]
+icons = false
+indent_guides = true
+independent_scroll = false
+show_hidden = true
+width = 22
+"#,
+    );
+    assert!(config.tree.icons, "the iconize plugin was on");
+    assert_eq!(config.tree.width, 22);
+    assert!(config.tree.show_hidden);
+    assert!(config.git.diff.side_by_side);
+    assert!(config.git.ignore_gitignore);
+    assert_eq!(config.theme.name.as_deref(), Some("synthwave84"));
+}
+
+#[test]
+fn the_migration_is_not_written_back_as_a_plugins_table() {
+    let config = load_text("old_not_written", "[plugins.iconize]\nenabled = true\n");
+    let saved = toml::to_string(&config).unwrap();
+    assert!(!saved.contains("plugins"), "{saved}");
+    assert!(saved.contains("icons = true"), "{saved}");
+}

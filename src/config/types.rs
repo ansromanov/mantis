@@ -357,6 +357,11 @@ pub struct Config {
     pub ui: UiConfig,
 
     // --- deprecated flat keys (read for backward-compat; never written) ---
+    /// The `[plugins]` table of a config from before the plugin system was
+    /// removed. Kept as a loose value so an odd table can never fail the whole
+    /// parse; only `plugins.iconize.enabled` is read (`migrate_legacy_plugins`).
+    #[serde(default, skip_serializing, rename = "plugins")]
+    pub legacy_plugins: Option<toml::Value>,
     #[serde(default, skip_serializing, rename = "git_status")]
     pub legacy_git_status: Option<bool>,
     #[serde(default, skip_serializing, rename = "git_show_deleted")]
@@ -439,6 +444,7 @@ impl Default for Config {
             legacy_in_file_search: None,
             legacy_search_context_lines: None,
             legacy_keep_search_query: None,
+            legacy_plugins: None,
         }
     }
 }
@@ -491,6 +497,28 @@ impl Config {
         }
         if let Some(v) = self.legacy_keep_search_query.take() {
             self.search.keep_query = v;
+        }
+    }
+
+    /// Folds an old `[plugins.iconize] enabled = true` into `tree.icons`.
+    ///
+    /// The bundled `iconize` plugin used to switch icons on by itself, whatever
+    /// `tree.icons` said, and it was enabled by default; an old config also
+    /// spells out `icons = false` because the old saver wrote every key. So an
+    /// enabled `iconize` entry means the user was seeing icons, and they still
+    /// should. A disabled or absent entry leaves `tree.icons` alone. Every
+    /// other old plugin is built in now and needs no setting.
+    pub fn migrate_legacy_plugins(&mut self) {
+        let Some(plugins) = self.legacy_plugins.take() else {
+            return;
+        };
+        let iconize_enabled = plugins
+            .get("iconize")
+            .and_then(|plugin| plugin.get("enabled"))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false);
+        if iconize_enabled {
+            self.tree.icons = true;
         }
     }
 
