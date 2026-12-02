@@ -1,3 +1,20 @@
+## [0.29.0] - 2026-12-02
+
+### Features
+
+- Ctrl on every platform; letters are case-insensitive (#973)
+- Open a new tab in the home directory (#975)
+
+### Performance
+
+- *(watch)* Throttle watcher reloads of the open file and keep its watcher on reload (#955)
+- *(tabs)* Background tabs drain their watchers and only mark what changed (#957)
+- *(search)* The file finder reuses one walk of the tree and narrows as you type (#958)
+- *(wrap)* Cache wrapped row offsets so scrolling a wrapped file is a lookup (#959)
+- *(startup)* Run the startup git queries together and walk a restored tree once (#960)
+- Reload a watched file on the background loader (#962)
+- Run project content search on a worker thread (#961)
+- *(tabs)* Build only the active tab before the first frame (#963)
 ## [0.28.0] - 2026-11-30
 
 ### Performance
