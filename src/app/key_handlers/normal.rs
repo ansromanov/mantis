@@ -127,6 +127,7 @@ impl App {
                 ("move_tab_next", &k.move_tab_next),
                 ("tab_picker", &k.tab_picker),
                 ("reopen_tab", &k.reopen_tab),
+                ("new_tab_home", &k.new_tab_home),
             ]
             .into_iter()
             .find(|(_, bindings)| pressed_in(bindings, &key, scope))

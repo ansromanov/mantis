@@ -132,6 +132,14 @@ pub static ACTIONS: &[ActionSpec] = &[
         description: Some("Type a directory path to open it in a new tab"),
     },
     ActionSpec {
+        id: "new_tab_home",
+        palette: Some("New tab in home directory"),
+        help: Some("open your home directory as a new tab"),
+        category: "Tabs",
+        menu: Some(0),
+        description: Some("Open your home directory (~) in a new tab"),
+    },
+    ActionSpec {
         id: "close_tab",
         palette: Some("Close tab"),
         help: Some("close the current tab"),

@@ -110,7 +110,9 @@ and delete its file from the `sessions/` subdirectory in the state directory.
 
 Open more than one project at once: pass multiple paths on the command line
 (`mantis dir1 dir2`), or use the command palette's `Open project as new tab`
-(type a directory path, `Enter` to open it, `Esc` to cancel). A `Workspaces`
+(type a directory path, `Enter` to open it, `Esc` to cancel; `~` is your home
+directory). `New tab in home directory`, in the palette and the Tabs menu,
+opens `~` straight away; bind `new_tab_home` in `[keys]` for a key. A `Workspaces`
 list appears at the top of the left panel, above the file tree, whenever more
 than one tab is open. Each row shows the project name with its git branch and
 changed-file count, and the active workspace is highlighted. Click a row to

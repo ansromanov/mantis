@@ -341,6 +341,7 @@ impl Keymap {
             "move_tab_next" => &self.move_tab_next,
             "tab_picker" => &self.tab_picker,
             "reopen_tab" => &self.reopen_tab,
+            "new_tab_home" => &self.new_tab_home,
             _ => &[],
         }
     }
@@ -481,6 +482,8 @@ pub struct Keymap {
     pub move_tab_next: Vec<KeyBinding>,
     pub tab_picker: Vec<KeyBinding>,
     pub reopen_tab: Vec<KeyBinding>,
+    /// Open the home directory as a new tab. Unbound by default.
+    pub new_tab_home: Vec<KeyBinding>,
 
     // --- deprecated/renamed action keys (read for backward-compat; never written) ---
     /// Old name for `fold_toggle` (#553).
@@ -578,6 +581,7 @@ impl Default for Keymap {
             move_tab_next: bind(&["ctrl+]"]),
             tab_picker: bind(&["ctrl+Tab"]),
             reopen_tab: bind(&["ctrl+Backspace"]),
+            new_tab_home: Vec::new(),
             legacy_yaml_fold_toggle: None,
             legacy_visual_line_blame: None,
         }

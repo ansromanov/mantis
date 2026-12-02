@@ -115,6 +115,13 @@ impl App {
                 self.tab_action_request = Some(TabAction::Reopen);
                 true
             }
+            "new_tab_home" => {
+                match crate::user_dirs::home_dir() {
+                    Some(home) => self.tab_action_request = Some(TabAction::Open(home)),
+                    None => self.set_status("new tab: no home directory is set"),
+                }
+                true
+            }
             "git_mode_toggle" => {
                 self.toggle_git_mode();
                 true
