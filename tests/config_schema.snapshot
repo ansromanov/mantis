@@ -57,6 +57,7 @@ keys.move_tab_prev
 keys.nav_down
 keys.nav_up
 keys.new_tab
+keys.new_tab_home
 keys.next_tab
 keys.open_external
 keys.open_in_editor
