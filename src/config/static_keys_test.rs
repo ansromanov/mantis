@@ -34,25 +34,26 @@ fn test_is_page_down() {
 fn test_is_prev_match() {
     assert!(is_prev_match(&make_key(KeyCode::Up)));
     assert!(is_prev_match(&make_key(KeyCode::BackTab)));
-    assert!(is_prev_match(&make_key(KeyCode::Char('N'))));
-    // Ctrl+P is the command palette, never search navigation.
+    // Letters type into the query; Ctrl+P is the command palette.
+    for c in ['n', 'N', 'p', 'P'] {
+        assert!(!is_prev_match(&make_key(KeyCode::Char(c))), "{c}");
+    }
     assert!(!is_prev_match(&make_key_with_modifier(
         KeyCode::Char('p'),
         KeyModifiers::CONTROL
     )));
-    assert!(!is_prev_match(&make_key(KeyCode::Char('P')))); // P without Ctrl
     assert!(!is_prev_match(&make_key(KeyCode::Down)));
-    assert!(!is_prev_match(&make_key(KeyCode::Char('n'))));
 }
 
 #[test]
 fn test_is_next_match() {
     assert!(is_next_match(&make_key(KeyCode::Down)));
-    assert!(is_next_match(&make_key(KeyCode::Char('n'))));
     assert!(is_next_match(&make_key(KeyCode::Tab)));
+    for c in ['n', 'N'] {
+        assert!(!is_next_match(&make_key(KeyCode::Char(c))), "{c}");
+    }
     assert!(!is_next_match(&make_key(KeyCode::Up)));
     assert!(!is_next_match(&make_key(KeyCode::BackTab)));
-    assert!(!is_next_match(&make_key(KeyCode::Char('N'))));
 }
 
 #[test]

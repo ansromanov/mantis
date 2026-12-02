@@ -115,12 +115,10 @@ optionally prefixed with modifiers: `"ctrl+c"`, `"alt+."`, `"cmd+p"` (`cmd` /
 
 > **Panel scoping.** A spec can also carry a `tree:` or `content:` prefix
 > (e.g. `"tree:q"`) to restrict it to that panel; unprefixed specs fire
-> regardless of focus. The shipped defaults scope single-letter shortcuts to
-> the tree panel so the content pane's letter keyspace stays free for future
-> editing features — only a small movement set (`j k h l g G 0 n N`) and
-> modifier/F-key/named-key combos work as content-pane defaults. You can
-> still bind a bare letter to a content-view action yourself; user overrides
-> always take effect regardless of scope.
+> regardless of focus. Most default letters are scoped to one panel, so the
+> same letter can mean one thing in the tree and another in the content pane
+> (`c` is file history in the tree and copy-file in the content pane). Within
+> a panel each letter means exactly one action.
 
 > **Keyboard layouts.** Keybinding specs are written with Latin characters
 > (e.g. `"ctrl+p"`). On terminals that support the [kitty keyboard
@@ -135,108 +133,56 @@ optionally prefixed with modifiers: `"ctrl+c"`, `"alt+."`, `"cmd+p"` (`cmd` /
 > reserves `ctrl+shift` as its own shortcut prefix (`kitty_mod`), Windows
 > Terminal binds `Ctrl+Shift+P`/`Ctrl+Shift+F` for its palette and search, and
 > legacy terminals can't distinguish `ctrl+shift+<letter>` from
-> `ctrl+<letter>` at all. Modifier+letter specs are therefore
-> **case-insensitive**: `"ctrl+P"`, `"ctrl+shift+p"`, and `"ctrl+p"` all mean
-> the same binding, which also fires with CapsLock on or Shift held. (Char
-> case still encodes Shift for *unmodified* keys: `"G"` is Shift+G.)
+> `ctrl+<letter>` at all.
 
-Defaults are editor-style (VS Code / Sublime conventions), with vim motions
-kept as tree-panel secondaries:
+> **Letters are case-insensitive.** `"G"` and `"g"` are the same binding, as
+> are `"ctrl+P"`, `"ctrl+shift+p"` and `"ctrl+p"`; a letter fires the same
+> action with Shift held or CapsLock on. No default gives a letter two
+> meanings by case.
 
-```toml
-[keys]
-# global
-quit = ["ctrl+c", "tree:q"]
-help = ["F1", "?"]
-command_palette = ["ctrl+p", "tree:P"]
-reload = ["ctrl+r", "F5", "tree:r"]
-switch_panel = ["Tab"]
-context_menu = ["Menu", "shift+F10"]
-toggle_hidden = ["tree:."]
-theme_picker = ["tree:t"]
-open_in_editor = ["ctrl+e", "tree:e"]
-copy_path = ["tree:y"]
-copy_relative_path = ["tree:Y"]
-copy_line = ["content:y"]
-copy_file = ["content:Y"]
-toggle_watch = ["tree:W"]
-recent_files = ["ctrl+o"]
-toggle_bookmark = ["tree:B"]
-bookmarks = ["tree:b"]
-file_history = ["tree:H"]
-diagnostics_picker = ["content:!"]
-goto_line = ["ctrl+g"]
-git_mode_toggle = ["ctrl+d"]
-git_mode_flat_toggle = ["tree:F"]
+> **Ctrl on every platform.** The defaults are identical on Linux, Windows
+> and macOS and use `ctrl+` throughout; Terminal.app and iTerm2 keep most
+> `cmd+` shortcuts for themselves (Cmd+T opens a tab, Cmd+W closes the
+> window). Kitty, WezTerm and Ghostty forward `cmd+`, so you can add
+> `"cmd+p"` and similar to your own config.
 
-# tabs
-new_tab = ["ctrl+n"]
-close_tab = ["ctrl+w"]
-next_tab = ["ctrl+PageDown"]
-prev_tab = ["ctrl+PageUp"]
-select_tab = ["ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9", "ctrl+0"]
-move_tab_prev = ["ctrl+["]
-move_tab_next = ["ctrl+]"]
-tab_picker = ["ctrl+Tab"]
-reopen_tab = ["ctrl+Backspace"]
+Defaults are editor-style (VS Code / Sublime conventions) with vim motions.
+The complete, always-current list is the `[keys]` table of the shipped
+[`mantis.toml`](https://github.com/ansromanov/mantis/blob/main/mantis.toml),
+which a test keeps in sync with the code. The letters:
 
-# search
-search_files = ["/"]          # contextual: tree filter / in-file search
-find_files = ["ctrl+t"]
-search_content = ["ctrl+f", "tree:f"]
+| Letter | Everywhere | Tree panel | Content panel |
+| ------ | ---------- | ---------- | ------------- |
+| `a` | | repository commit log | |
+| `b` | | bookmarks picker | blame the active line |
+| `c` | | file history (commits) | copy the whole file |
+| `d` | | flat / nested tree (git mode) | |
+| `e` | | open in `$EDITOR` | |
+| `f` | | content search | log follow mode |
+| `g` | top | | |
+| `h` `j` `k` `l` | vim motions | | |
+| `i` | | | JSON pretty-print (indent) |
+| `m` | | bookmark (mark) the open file | raw / rendered markdown |
+| `n` / `p` | next / previous diff hunk | | |
+| `o` | open externally (blame commit in the blame pane) | | |
+| `q` | quit | | |
+| `r` | | reload | |
+| `s` / `v` | staged cycle / side-by-side diff | | |
+| `t` | | theme picker | CSV table view |
+| `u` | | copy relative path | |
+| `w` | | watch the open file | |
+| `y` | | copy path | copy line or selection |
+| `z` | | | word wrap |
 
-# navigation (shared by tree and content panes)
-nav_up = ["Up", "k"]
-nav_down = ["Down", "j"]
-
-# tree pane
-tree_expand = ["Enter", "Right", "l"]
-tree_collapse = ["Left", "h"]
-tree_up_dir = ["Backspace"]
-tree_collapse_all = ["-"]
-tree_expand_all = ["="]
-tree_width_grow = ["]"]     # increase tree pane width
-tree_width_shrink = ["["]   # decrease tree pane width
-fold_toggle = ["Space"]
-
-# content pane
-content_left = ["Left"]
-content_right = ["Right"]
-content_top = ["ctrl+Home", "g", "tree:Home"]
-content_bottom = ["ctrl+End", "G", "tree:End"]
-content_page_up = ["PageUp"]
-content_page_down = ["PageDown"]
-content_reset_col = ["Home", "0"]
-# toggle_wrap, toggle_line_numbers, toggle_pretty_json, and toggle_table_view
-# have no default binding — they're reachable from the command palette (Ctrl+P);
-# bind them here if you'd like a dedicated key.
-toggle_blame = ["ctrl+b"]
-blame_line = ["content:B"]
-# with the blame pane open, opens the file as it was at the commit on the
-# active line (takes precedence over open_external's "o" while blame is open)
-blame_open_commit = ["o"]
-
-# diff view
-diff_hunk_next = ["n"]
-diff_hunk_prev = ["N"]
-toggle_diff_staged = ["s"]
-toggle_diff_side_by_side = ["S"]
-# in a revision diff, toggles between the diff and the full file content
-# at that revision
-toggle_file_revision = ["ctrl+u"]
-```
-
-> **macOS.** `Keymap::default()` layers Cmd-primary bindings for the most
-> frequent actions on top of the table above, keeping every `ctrl+` binding
-> as a fallback (Terminal.app/iTerm2 intercept most `cmd+` shortcuts before
-> `mantis` sees them; kitty/WezTerm/Ghostty forward them): `find_files =
-> ["cmd+t", "ctrl+t"]`, `command_palette = ["cmd+p", "ctrl+p", "tree:P"]`,
-> `search_content = ["cmd+f", "ctrl+f", "tree:f"]`, `reload = ["cmd+r",
-> "ctrl+r", "F5", "tree:r"]`, `recent_files = ["cmd+o", "ctrl+o"]`,
-> `content_top = ["cmd+Up", "ctrl+Home", "g", "tree:Home"]`, `content_bottom
-> = ["cmd+Down", "ctrl+End", "G", "tree:End"]`, `content_reset_col =
-> ["cmd+Left", "Home", "0"]`. `goto_line` and `git_mode_toggle` stay on
-> `ctrl` on every platform.
+Non-letter keys: `?` help, `/` search, `.` hidden files, `0` reset column,
+`-`/`=` collapse/expand all, `[`/`]` tree width, `#` line numbers, `@` symbol
+outline, `!` diagnostics, `&` filter lines, `Space` fold. Modifier keys:
+`Ctrl+P` palette, `Ctrl+T` find file, `Ctrl+F` content search, `Ctrl+R`
+reload, `Ctrl+O` recent files, `Ctrl+G` go to line, `Ctrl+E` editor, `Ctrl+B`
+full-file blame, `Ctrl+D` git mode, `Ctrl+U` file at revision, `Ctrl+N`/`Ctrl+W`
+new/close tab, `Ctrl+PageUp`/`Ctrl+PageDown` previous/next tab, `Ctrl+1`-`Ctrl+0`
+select tab, `Ctrl+[`/`Ctrl+]` move tab, `Ctrl+Tab` tab picker, `Ctrl+Backspace`
+reopen tab, `Ctrl+Home`/`Ctrl+End` top/bottom.
 
 ## Command palette ranking
 

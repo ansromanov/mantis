@@ -157,13 +157,12 @@ The help overlay groups actions using the same categories shown in the command
 palette and action menu.
 
 Bindings are editor-style (VS Code / Sublime conventions) and fully remappable
-— see [Keybindings](configuration.md#keybindings) for the complete list, the
-macOS (`Cmd`) variants, and the `tree:`/`content:` scoping syntax. The tables
-below cover the shipped defaults; single letters (`q`, `p`, `t`, …) only work
-while the **tree** panel is focused — the content pane's letter keyspace is
-kept free, apart from the vim motions below, for future editing features. Any
-action not listed with a content-pane key is still reachable from the command
-palette (`Ctrl+P`).
+— see [Keybindings](configuration.md#keybindings) for the complete list and
+the `tree:`/`content:` scoping syntax. The defaults are the same on every
+platform and use `Ctrl` (never a Ctrl/Cmd mix). Letters are case-insensitive:
+`c` and `C` do the same thing, and each letter means one action in a panel.
+Letters marked (tree) or (content) only work while that panel is focused. Any
+action is also reachable from the command palette (`Ctrl+P`).
 
 ## Global
 
@@ -183,20 +182,22 @@ These work no matter which panel is focused.
 | `Ctrl+r`, `F5`, `r` (tree) | Reload tree         |
 | `Ctrl+e`, `e` (tree)   | Open current file in `$EDITOR` |
 | `y` (tree)             | Copy absolute path to clipboard |
-| `Y` (tree)             | Copy path relative to tree root to clipboard |
+| `u` (tree)             | Copy path relative to tree root to clipboard |
 | `y` (content)          | Copy current line (or selection if any) to clipboard |
-| `Y` (content)          | Copy entire file content to clipboard |
+| `c` (content)          | Copy entire file content to clipboard |
 | `.` (tree)             | Toggle hidden files     |
-| `H` (tree)             | Git history of current file |
+| `c` (tree)             | Git history (commits) of current file |
+| `a` (tree)             | Repository commit log   |
 | `Ctrl+O`               | Recent files (jump to a recently opened file) |
 | `Ctrl+g`               | Go to line              |
-| `O` (content)          | Open the symbol outline (Rust files) |
+| `@` (content)          | Open the symbol outline (Rust files) |
 | `!` (content)          | Open diagnostics for the current file (Python files, needs ruff) |
 | `Ctrl+b`               | Toggle full-file blame (dedicated pane replacing the tree) |
-| `B` (content)          | Toggle single-line blame bar for the active line |
+| `b` (content)          | Toggle single-line blame bar for the active line |
 | `t` (tree)             | Theme picker            |
 | `Ctrl+D`               | Toggle git mode (changed files + diffs; the pickers above scope to changed files) |
-| `F` (tree)             | Toggle flat / tree view in git mode |
+| `d` (tree)             | Toggle flat / tree view in git mode |
+| `w` (tree)             | Toggle watching the open file for changes |
 
 ## Tree panel
 
@@ -207,8 +208,8 @@ These work no matter which panel is focused.
 | `Left`/`h`           | Collapse directory / go up   |
 | `Backspace`          | Go up one directory (stops at the directory mantis was launched from) |
 | `-`/`=`              | Collapse all / expand all    |
-| `g`/`Home`, `G`/`End` | Jump to first / last entry  |
-| `B`                  | Toggle bookmark on the open file |
+| `g`/`Home`, `End`     | Jump to first / last entry  |
+| `m`                  | Toggle bookmark (mark) on the open file |
 | `b`                  | Open the bookmarks picker    |
 
 Bookmarks are stored per workspace and restored across sessions. Use the
@@ -218,7 +219,7 @@ one. The default bindings are tree-scoped; you can change them in
 
 ## Content panel
 
-The content pane has a **line cursor** (visible as a highlighted full-width row). Use `Up`/`Down` to move it, then press `B` to show a single-line blame bar for the highlighted line.
+The content pane has a **line cursor** (visible as a highlighted full-width row). Use `Up`/`Down` to move it, then press `b` to show a single-line blame bar for the highlighted line.
 
 When full-file blame is toggled on (`Ctrl+b`), the tree panel is replaced by a dedicated blame pane listing every line's commit hash, author, date, and subject, kept in sync with the content cursor. Clicking a row in the blame pane jumps the cursor there and opens the single-line blame bar.
 
@@ -226,20 +227,23 @@ When full-file blame is toggled on (`Ctrl+b`), the tree panel is replaced by a d
 | -------------- | ----------------------------- |
 | `Up`/`k`, `Down`/`j` | Scroll / move line cursor |
 | `PageUp`/`PageDown`  | Page up / down         |
-| `Ctrl+Home`/`g`, `Ctrl+End`/`G` | Jump to top / bottom |
+| `Ctrl+Home`/`g`, `Ctrl+End` | Jump to top / bottom |
 | `Left`/`Right` | Horizontal scroll (when wrap off) |
 | `Home`/`0`     | Reset horizontal scroll      |
 | `Space`        | Toggle fold at cursor        |
 | `Ctrl+g`       | Go to line                   |
-| `B`            | Blame the active line        |
+| `b`            | Blame the active line        |
 | `/`            | In-file search               |
-| `n`/`N`        | Next / previous hunk (in a diff) |
-| `M`            | Toggle raw/rendered markdown |
-| `z` / `L`      | Toggle word wrap / line numbers |
-| `J` / `T`      | Toggle JSON pretty-print / CSV table view |
+| `n`/`p`        | Next / previous hunk (in a diff) |
+| `s` / `v`      | Cycle staged/unstaged / side-by-side diff (in a diff) |
+| `m`            | Toggle raw/rendered markdown |
+| `z` / `#`      | Toggle word wrap / line numbers |
+| `i` / `t`      | Toggle JSON pretty-print (indent) / CSV table view |
+| `c`            | Copy the whole file          |
+| `f`            | Toggle log follow mode       |
 
-Display toggles have content-pane keys too: `z` word wrap, `L` line numbers, `J` JSON
-pretty-print and `T` CSV/TSV table view. In a diff, `S` switches side-by-side/unified and
+Display toggles have content-pane keys too: `z` word wrap, `#` line numbers, `i` JSON
+pretty-print and `t` CSV/TSV table view. In a diff, `v` switches side-by-side/unified and
 `s` cycles staged/unstaged. Every action is also in the command palette (`Ctrl+P`) with its
 current binding, and any key can be changed in `mantis.toml`.
 
@@ -251,7 +255,7 @@ current binding, and any key can be changed in `mantis.toml`.
 
 Markdown files (`.md`, `.markdown`) are rendered by a built-in renderer: headings, lists, block quotes, code blocks and tables are styled with the active theme, and the rendered view is already on screen the moment the file opens. Line numbers are hidden in the gutter for the rendered view, because rendered content collapses blank lines, strips code fences and restructures formatting, so rendered-line numbers don't correspond to source-file line numbers.
 
-Press `M` (or run "Toggle markdown render" from the command palette) to switch between the raw file and the rendered view. Files larger than 2 MiB are shown raw.
+Press `m` in the content pane (or run "Toggle markdown render" from the command palette) to switch between the raw file and the rendered view. Files larger than 2 MiB are shown raw.
 
 ## Git features
 
@@ -281,13 +285,12 @@ The status bar shows a git summary when inside a repository:
 | Key                 | Action |
 | ------------------- | ------ |
 | `Ctrl+D`             | Toggle git mode — show only changed files; opening a file shows its diff |
-| `F` (tree)           | Toggle flat list / nested tree (git mode only) |
-| `n` / `N`            | Jump to next / previous change hunk |
-| `B` (content)        | Blame the current line: hash, author, date, summary |
-| `H` (tree)           | File history — pick a commit to view its diff |
-
-Side-by-side diff and the staged/unstaged diff cycle have no default key —
-use the command palette (`Ctrl+P`) or bind one in `mantis.toml`.
+| `d` (tree)           | Toggle flat list / nested tree (git mode only) |
+| `n` / `p`            | Jump to next / previous change hunk |
+| `s` / `v`            | Cycle staged/unstaged / toggle side-by-side diff |
+| `b` (content)        | Blame the current line: hash, author, date, summary |
+| `c` (tree)           | File history — pick a commit to view its diff |
+| `a` (tree)           | Repository commit log |
 
 ## Search
 
@@ -301,7 +304,7 @@ matching mode, so it looks and behaves the same however you open it.
   case-sensitive and whole-word matching.
 - **`Ctrl+G`** — go to a line in the open file (palette `:` mode), from either
   panel.
-- **`O`** / **`!`** — symbols / diagnostics of the open file (palette `@` / `!`).
+- **`@`** / **`!`** — symbols / diagnostics of the open file (palette `@` / `!`).
 - **`/`** — stays local: in the tree it filters names inline; in the content
   panel it opens the in-file search bar.
 
@@ -363,7 +366,7 @@ on an empty routed query — or `Esc` — returns to the commands list; a second
 
 With a language provider that supports symbols enabled, type `@` after opening
 the palette to fuzzy-search the current file's functions, types, and other
-symbols. Press `Enter` to jump to the declaration. Press `O` in the content
+symbols. Press `Enter` to jump to the declaration. Press `@` in the content
 pane to open the same outline with the symbol containing the cursor selected.
 The status bar shows the enclosing symbol as a scope breadcrumb.
 
@@ -394,7 +397,7 @@ report contains.
 
 ## Git mode history
 
-`H` (while the tree is focused) opens the file's git history in both normal
+`c` (while the tree is focused) opens the file's git history in both normal
 and git mode. The diff of a selected commit stays on screen and won't be
 replaced by live file-watcher updates. Press `Esc` or reload (`Ctrl+r`/`F5`)
 to return to the current file (or the working-tree diff in git mode).
@@ -487,9 +490,9 @@ press `Esc` to restore the unfiltered view.
 ## Log follow mode
 
 When viewing log files (detected via `.log` extension or level/timestamp sniffing), mantis automatically enables log mode.
-- Press `F` to toggle log follow mode.
+- Press `f` in the content pane to toggle log follow mode.
 - When follow mode is enabled and pinned (default), mantis auto-scrolls to the tail when new logs are appended to the file.
-- Navigating upwards (e.g., `Up`/`k`, `PageUp`) will temporarily unpin follow mode to let you read earlier lines. Navigating to the bottom (e.g., `G`/`End`) will re-pin follow mode.
+- Navigating upwards (e.g., `Up`/`k`, `PageUp`) will temporarily unpin follow mode to let you read earlier lines. Navigating to the bottom (e.g., `Ctrl+End`) will re-pin follow mode.
 - Press `&` to open the filter bar. Typing a query will filter the visible log lines to only those containing the query.
 
 ## Mouse

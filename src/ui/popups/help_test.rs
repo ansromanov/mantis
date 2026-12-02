@@ -426,11 +426,11 @@ fn help_scroll_home_key() {
 }
 
 #[test]
-fn help_scroll_cap_g() {
+fn help_scroll_cap_end() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = make_app(dir.path());
     app.overlays.show_help = true;
-    app.handle_key(KeyEvent::new(KeyCode::Char('G'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::empty()));
     assert_eq!(app.overlays.help_scroll.scroll, usize::MAX);
 }
 

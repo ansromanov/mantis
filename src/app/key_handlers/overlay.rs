@@ -118,7 +118,7 @@ impl App {
     }
 
     /// Handles keyboard input while in-file search is active.
-    /// Extra keys: n/N/Tab/BackTab/Ctrl-p/Up/Down navigate matches.
+    /// Up/Down and Tab/Shift+Tab move between matches; every letter types.
     pub(super) fn handle_in_file_search_key(&mut self, key: KeyEvent) {
         // Extra keys first
         if static_keys::is_next_match(&key) {

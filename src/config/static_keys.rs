@@ -26,19 +26,17 @@ pub fn is_page_down(key: &KeyEvent) -> bool {
 /// In-file search navigation: previous match (Up, N, BackTab).
 /// Deliberately no Ctrl+P: that is the command palette, which must stay
 /// reachable while the search bar is open.
+/// Previous match in the open search bar. Letters always type into the
+/// query (so a search can contain any letter), so only Up and Shift+Tab move.
 pub fn is_prev_match(key: &KeyEvent) -> bool {
-    matches!(
-        key.code,
-        KeyCode::Up | KeyCode::BackTab | KeyCode::Char('N')
-    )
+    matches!(key.code, KeyCode::Up | KeyCode::BackTab)
 }
 
-/// In-file search navigation: next match (Down, n, Tab).
+/// Next match in the open search bar: Down or Tab (see [`is_prev_match`]).
 pub fn is_next_match(key: &KeyEvent) -> bool {
-    matches!(key.code, KeyCode::Down | KeyCode::Char('n') | KeyCode::Tab)
+    matches!(key.code, KeyCode::Down | KeyCode::Tab)
 }
 
-/// Modal overlay toggle (Tab for search: file/content mode toggle).
 pub fn is_toggle_modal(key: &KeyEvent) -> bool {
     key.code == KeyCode::Tab
 }

@@ -33,11 +33,11 @@ tracking branch exists, using the familiar `↑3 ↓1` summary.
 Press `Ctrl+b` with a file open to toggle **full-file blame**. The tree panel
 is replaced by a dedicated blame pane listing every line's short commit hash,
 author, relative date, and subject. Navigate it with the usual tree
-keys (`↑`/`↓`, `PageUp`/`PageDown`, `g`/`G`) — they move the cursor through
+keys (`↑`/`↓`, `PageUp`/`PageDown`, `g`/`End`) — they move the cursor through
 the file instead of the tree selection while the pane is open. Press `Ctrl+b`
 again (or `Esc`) to close it and return to the tree.
 
-Press `B` with the content panel focused to toggle a **single-line blame
+Press `b` with the content panel focused to toggle a **single-line blame
 bar** at the bottom of the tree panel, showing the commit hash, author, date,
 and subject for the current cursor line.
 
@@ -60,14 +60,14 @@ while viewing a diff.
 
 ## Git file history
 
-With a file open in the content panel, press `H` to open an fzf-style list of the
+With a file open, press `c` in the tree panel to open an fzf-style list of the
 commits that touched it. Type to fuzzy-filter, navigate with `↑`/`↓`, and press
 `Enter` (or double-click) to load the diff of that revision against your current
 working tree into the content panel — additions in green, deletions in red.
 
 ## Repository commit log
 
-Press `L` while the tree is focused, or use the command palette (`Ctrl+P`) to
+Press `a` while the tree is focused, or use the command palette (`Ctrl+P`) to
 run **Browse repository commits**, to search the repository-wide commit log.
 The picker shows each commit's short hash, date, author, and subject. Type to
 filter by hash, author, or subject; select a commit and press `Enter` to review
@@ -85,9 +85,9 @@ While git mode is active:
 - Clicking the tree top border/header or the status bar badge toggles git mode off.
 - Right-clicking the status bar git indicator offers quick access to "Toggle git mode".
 
-Press `F` (while the tree is focused) inside git mode to toggle between the
+Press `d` (while the tree is focused) inside git mode to toggle between the
 tree view (directories intact) and a flat, depth-0 list of every changed file
-with relative paths. Press `F` again to return to the tree view (a no-op
+with relative paths. Press `d` again to return to the tree view (a no-op
 outside git mode).
 
 When the working tree is clean (no uncommitted changes), the tree panel shows a
@@ -106,11 +106,10 @@ When viewing any diff (in git mode, compare mode, or file history):
   - **Mode indicator**: `Diff: all`, `Diff: staged`, or `Diff: unstaged`.
   - **Hunk statistics**: Displays total hunk count in the file (e.g. `3 hunks`).
   - **Layout indicator**: `[unified]` or `[side-by-side]`.
-  - **Quick shortcuts hint**: `[s] stage  [S] split  [n/N] hunks`.
 - **Keyboard shortcuts**:
   - `s`: Cycle diff mode (`all` -> `staged` -> `unstaged` -> `all`).
-  - `S`: Toggle between side-by-side and unified diff layout.
-  - `n` / `N`: Jump to the next / previous diff hunk (`@@ ... @@`).
+  - `v`: Toggle between side-by-side and unified diff layout.
+  - `n` / `p`: Jump to the next / previous diff hunk (`@@ ... @@`).
 - **Mouse interactivity**:
   - Click the diff mode badge on the diff header or status bar to cycle diff modes.
   - Click the layout toggle on the diff header or status bar to switch side-by-side view.

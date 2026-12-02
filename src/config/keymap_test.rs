@@ -20,9 +20,9 @@ fn reset_alt() {
 }
 
 #[test]
-fn parses_single_char_preserving_case() {
+fn parses_single_char_as_lowercase_letter() {
     let g = parse_binding("G").unwrap();
-    assert_eq!(g.code, KeyCode::Char('G'));
+    assert_eq!(g.code, KeyCode::Char('g'));
     assert!(!g.ctrl && !g.alt);
 
     let lower = parse_binding("g").unwrap();
@@ -75,11 +75,12 @@ fn tab_actions_have_non_alt_default_bindings() {
 }
 
 #[test]
-fn symbol_outline_has_uppercase_o_content_binding() {
+fn symbol_outline_has_at_sign_content_binding() {
+    // `@`, as the palette's symbol route.
     let map = Keymap::default();
     let bindings = map.bindings_for_action("symbol_outline");
     assert_eq!(bindings.len(), 1);
-    assert_eq!(bindings[0].code, KeyCode::Char('O'));
+    assert_eq!(bindings[0].code, KeyCode::Char('@'));
     assert_eq!(bindings[0].scope, BindingScope::Content);
 }
 
@@ -307,8 +308,8 @@ fn parse_normalizes_modifier_letter_to_lowercase() {
         KeyCode::Char('p')
     );
     assert_eq!(parse_binding("cmd+F").unwrap().code, KeyCode::Char('f'));
-    // Unmodified letters keep their case (Shift is encoded in char case).
-    assert_eq!(parse_binding("G").unwrap().code, KeyCode::Char('G'));
+    // Unmodified letters are lowercased too: letters are case-insensitive.
+    assert_eq!(parse_binding("G").unwrap().code, KeyCode::Char('g'));
 }
 
 #[test]
@@ -337,12 +338,12 @@ fn ctrl_binding_rejects_different_char() {
 
 #[test]
 #[cfg(unix)]
-fn unmodified_binding_stays_case_sensitive() {
-    // Non-modifier bindings (e.g. 'G' for content_bottom) must NOT become
-    // case-insensitive — char case is how Shift is encoded for them.
+fn unmodified_letter_binding_is_case_insensitive() {
+    // A letter means one thing with or without Shift (and with CapsLock).
     reset_alt();
-    let binding = parse_binding("G").unwrap();
-    assert!(!binding.matches(&ev(KeyCode::Char('g'), KeyModifiers::empty())));
+    let binding = parse_binding("g").unwrap();
+    assert!(binding.matches(&ev(KeyCode::Char('g'), KeyModifiers::empty())));
+    assert!(binding.matches(&ev(KeyCode::Char('G'), KeyModifiers::SHIFT)));
 }
 
 #[test]
@@ -454,8 +455,8 @@ fn pressed_in_honours_scope() {
 #[test]
 fn default_content_reachable_letters_are_motions_only() {
     let motions = [
-        'j', 'k', 'h', 'l', 'g', 'G', '0', 'n', 'N', 'M', 'o', 'O', 'y', 'Y', 'B', 'F', 's', 'S',
-        ' ', 'z', 'L', 'J', 'T', 'q',
+        'j', 'k', 'h', 'l', 'g', '0', 'n', 'p', 'm', 'o', 'y', 'c', 'b', 'f', 's', 'v', ' ', 'z',
+        'i', 't', 'q',
     ];
     let tree_structural = [
         "tree_expand",
@@ -488,21 +489,69 @@ fn default_content_reachable_letters_are_motions_only() {
 }
 
 #[test]
-fn macos_defaults_add_cmd_primaries_with_ctrl_fallbacks() {
-    let mut map = Keymap::default();
-    apply_macos_defaults(&mut map);
-    let first = &map.find_files[0];
-    assert!(first.super_key, "mac find_files primary must be cmd+t");
-    assert_eq!(first.code, KeyCode::Char('t'));
-    assert!(
-        map.find_files.iter().any(|b| b.ctrl && !b.super_key),
-        "ctrl+t fallback must remain for terminals that swallow cmd"
+fn no_default_uses_cmd() {
+    // One set of shortcuts on every platform: Ctrl, never a Ctrl/Cmd mix.
+    let keymap = Keymap::default();
+    for action in crate::actions::ACTIONS {
+        for b in keymap.bindings_for_action(action.id) {
+            assert!(
+                !b.super_key,
+                "action '{}' binds {} by default",
+                action.id,
+                b.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn default_letters_are_unambiguous() {
+    // A letter means one action in a panel, whatever its case. `o` is the one
+    // contextual key: it opens the blame commit when blame is shown and the
+    // file externally otherwise.
+    let keymap = Keymap::default();
+    for pane in [BindingScope::Tree, BindingScope::Content] {
+        let mut by_letter: std::collections::BTreeMap<char, Vec<&str>> = Default::default();
+        for action in crate::actions::ACTIONS {
+            for b in keymap.bindings_for_action(action.id) {
+                if b.ctrl || b.alt || b.super_key {
+                    continue;
+                }
+                if b.scope != BindingScope::Global && b.scope != pane {
+                    continue;
+                }
+                if let KeyCode::Char(c) = b.code {
+                    if c.is_ascii_alphabetic() {
+                        let ids = by_letter.entry(c.to_ascii_lowercase()).or_default();
+                        if !ids.contains(&action.id) {
+                            ids.push(action.id);
+                        }
+                    }
+                }
+            }
+        }
+        for (letter, ids) in by_letter {
+            if letter == 'o' {
+                continue;
+            }
+            assert_eq!(ids.len(), 1, "{pane:?}: '{letter}' is bound to {ids:?}");
+        }
+    }
+}
+
+#[test]
+fn letters_match_regardless_of_case() {
+    #[cfg(unix)]
+    reset_alt();
+    let lower = parse_binding("g").unwrap();
+    let upper = parse_binding("G").unwrap();
+    assert_eq!(
+        (lower.code, upper.code),
+        (KeyCode::Char('g'), KeyCode::Char('g')),
+        "a config's `G` is the same binding as `g`"
     );
-    let palette = &map.command_palette[0];
-    assert!(palette.super_key, "mac palette primary must be cmd+p");
-    assert_eq!(palette.code, KeyCode::Char('p'));
-    // goto_line stays on ctrl even on mac (matching mac VS Code).
-    assert!(map.goto_line.iter().all(|b| !b.super_key));
+    assert!(lower.matches(&ev(KeyCode::Char('g'), KeyModifiers::NONE)));
+    assert!(lower.matches(&ev(KeyCode::Char('G'), KeyModifiers::SHIFT)));
 }
 
 // ---- stable cross-terminal defaults (no Ctrl+Shift) -------------------------
@@ -685,14 +734,14 @@ fn copy_line_default_binding_is_content_y() {
 }
 
 #[test]
-fn copy_file_default_binding_is_content_shift_y() {
+fn copy_file_default_binding_is_content_c() {
     let keymap = Keymap::default();
     assert!(
         pressed(
             &keymap.copy_file,
-            &ev(KeyCode::Char('Y'), KeyModifiers::SHIFT),
+            &ev(KeyCode::Char('c'), KeyModifiers::empty()),
         ),
-        "copy_file must match 'Y' in content scope"
+        "copy_file must match 'c' in content scope"
     );
 }
 
@@ -794,12 +843,12 @@ fn prev_tab_default_binding_is_ctrl_pageup() {
 }
 
 #[test]
-fn repo_commit_log_default_binding_is_shift_l_tree_scope() {
+fn repo_commit_log_default_binding_is_a_tree_scope() {
     let keymap = Keymap::default();
-    let l = ev(KeyCode::Char('L'), KeyModifiers::SHIFT);
+    let l = ev(KeyCode::Char('a'), KeyModifiers::empty());
     assert!(
         pressed_in(&keymap.repo_commit_log, &l, BindingScope::Tree),
-        "repo_commit_log must bind to 'L' in tree scope"
+        "repo_commit_log must bind to 'a' in tree scope"
     );
     assert!(
         !pressed_in(&keymap.repo_commit_log, &l, BindingScope::Content),
@@ -854,12 +903,13 @@ fn context_menu_defaults_to_menu_and_shift_f10() {
 }
 
 #[test]
-fn diff_view_defaults_bind_s_and_shift_s() {
+fn diff_view_defaults_bind_s_and_v() {
     let keymap = Keymap::default();
     let s = ev(KeyCode::Char('s'), KeyModifiers::empty());
-    let shift_s = ev(KeyCode::Char('S'), KeyModifiers::SHIFT);
+    let v = ev(KeyCode::Char('v'), KeyModifiers::empty());
     assert!(pressed(&keymap.toggle_diff_staged, &s));
-    assert!(pressed(&keymap.toggle_diff_side_by_side, &shift_s));
+    assert!(pressed(&keymap.toggle_diff_side_by_side, &v));
+    assert!(!pressed(&keymap.toggle_diff_side_by_side, &s));
 }
 #[test]
 fn every_default_binding_round_trips_through_its_spec() {
@@ -894,9 +944,9 @@ fn display_toggles_have_content_scoped_default_keys() {
     let keymap = Keymap::default();
     for (id, ch) in [
         ("toggle_wrap", 'z'),
-        ("toggle_line_numbers", 'L'),
-        ("toggle_pretty_json", 'J'),
-        ("toggle_table_view", 'T'),
+        ("toggle_line_numbers", '#'),
+        ("toggle_pretty_json", 'i'),
+        ("toggle_table_view", 't'),
     ] {
         let binds = keymap.bindings_for_action(id);
         // Windows reports an uppercase letter together with the SHIFT bit and
