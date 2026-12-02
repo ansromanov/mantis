@@ -25,9 +25,6 @@ pub fn state_base() -> Option<PathBuf> {
     base("XDG_STATE_HOME", &[".local", "state"], "state")
 }
 
-/// True in the crate's own unit tests and in any binary cargo builds into
-/// `target/<profile>/deps` (other crates' unit tests, integration tests,
-/// benches), never in the installed or `cargo run` binary.
 /// The user's home directory: `$HOME`, or `%USERPROFILE%` on Windows.
 /// `None` when it is unset, empty or not absolute.
 pub fn home_dir() -> Option<PathBuf> {
@@ -38,6 +35,9 @@ pub fn home_dir() -> Option<PathBuf> {
     home.map(PathBuf::from).filter(|dir| dir.is_absolute())
 }
 
+/// True in the crate's own unit tests and in any binary cargo builds into
+/// `target/<profile>/deps` (other crates' unit tests, integration tests,
+/// benches), never in the installed or `cargo run` binary.
 pub fn running_under_test_harness() -> bool {
     cfg!(test)
         || std::env::current_exe()
