@@ -669,3 +669,40 @@ fn saving_a_deferred_tab_keeps_its_stored_session() {
     fs::remove_dir_all(&root).ok();
     fs::remove_dir_all(&state_dir).ok();
 }
+
+// -- new tab in the home directory ----------------------------------------------
+
+#[test]
+fn a_bare_tilde_in_the_new_tab_prompt_is_the_home_directory() {
+    let Some(home) = crate::user_dirs::home_dir().filter(|h| h.is_dir()) else {
+        return; // no home directory in this environment
+    };
+    assert_eq!(resolve_tab_path("~"), Ok(home.canonicalize().unwrap()));
+}
+
+#[test]
+fn new_tab_home_requests_a_tab_for_the_home_directory() {
+    let root = temp_dir("new_tab_home");
+    let mut app = app_for(&root);
+    assert!(app.run_action("new_tab_home"));
+    match crate::user_dirs::home_dir() {
+        Some(home) => assert!(
+            matches!(&app.tab_action_request, Some(TabAction::Open(p)) if *p == home),
+            "{:?}",
+            app.tab_action_request
+        ),
+        None => assert!(app.status_message.is_some(), "explains why nothing opened"),
+    }
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn new_tab_home_is_in_the_palette_and_the_tabs_menu() {
+    let spec = crate::actions::ACTIONS
+        .iter()
+        .find(|a| a.id == "new_tab_home")
+        .expect("registered");
+    assert_eq!(spec.palette, Some("New tab in home directory"));
+    assert_eq!(spec.category, "Tabs");
+    assert!(spec.menu.is_some());
+}

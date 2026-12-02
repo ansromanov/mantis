@@ -564,19 +564,22 @@ impl Tabs {
     }
 }
 
-/// Resolves a typed "new tab" path: expands a leading `~`, resolves relative
-/// to the current directory, and requires the result to be an existing
-/// directory (matching what a CLI path argument accepts).
+/// Resolves a typed "new tab" path: expands a leading `~` (alone or as
+/// `~/…`) to the home directory, resolves relative to the current directory,
+/// and requires the result to be an existing directory (matching what a CLI
+/// path argument accepts).
 fn resolve_tab_path(typed: &str) -> Result<PathBuf, &'static str> {
     if typed.is_empty() {
         return Err("enter a directory path");
     }
-    let expanded = if let Some(rest) = typed.strip_prefix("~/") {
-        std::env::var_os("HOME")
-            .map(|home| PathBuf::from(home).join(rest))
-            .unwrap_or_else(|| PathBuf::from(typed))
+    let home_relative = if typed == "~" {
+        Some("")
     } else {
-        PathBuf::from(typed)
+        typed.strip_prefix("~/")
+    };
+    let expanded = match (home_relative, crate::user_dirs::home_dir()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(typed),
     };
     let canonical = expanded.canonicalize().map_err(|_| "no such path")?;
     if !canonical.is_dir() {
