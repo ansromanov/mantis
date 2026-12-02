@@ -1211,9 +1211,9 @@ fn in_file_search_navigation_keys_navigate_with_query_active() {
     app.refresh_in_file_search();
     assert!(app.in_file_search.as_ref().unwrap().matches.len() >= 2);
 
-    app.handle_in_file_search_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_in_file_search_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 1);
-    app.handle_in_file_search_key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::SHIFT));
+    app.handle_in_file_search_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
     assert_eq!(app.in_file_search.as_ref().unwrap().query, "o");
 

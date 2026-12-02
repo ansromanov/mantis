@@ -6,11 +6,13 @@
 //! convention `[scope:][modifier+]key` where scope is `tree` or `content`
 //! (restricting the binding to that focused panel; no scope = global),
 //! modifier is `ctrl`, `alt`, `cmd`/`super`, or `shift` for named special keys;
-//! key is a single character (preserving case) or a named key like `Enter`,
-//! `Up`, `PageDown`, `F5`, or `Menu`.
+//! key is a single character or a named key like `Enter`, `Up`, `PageDown`,
+//! `F5`, or `Menu`. Letters are case-insensitive: `G` and `g` are the same
+//! binding, and a letter means one thing whatever the Shift or CapsLock state.
 //! Serde deserialization of `KeyBinding` goes through `parse_binding`; the
-//! `Keymap::default()` provides the shipped bindings, which differ between
-//! macOS (`cmd+` primaries with `ctrl+` fallbacks) and other platforms.
+//! `Keymap::default()` provides the shipped bindings, the same on every
+//! platform: every modifier default uses Ctrl (a `cmd+` binding still works
+//! when set in the config).
 //! Default single-letter shortcuts are scoped to the tree panel so the
 //! content pane's letter keyspace stays free for future editing features;
 //! user configs may still bind unscoped letters explicitly.
@@ -143,14 +145,12 @@ impl KeyBinding {
             other => other,
         };
 
-        // Modifier+letter bindings match case-insensitively: Ctrl+Shift
-        // combos are unsupported (terminals reserve or conflate them), so
-        // the char case carries no meaning once a modifier is held — this
-        // also makes the bindings immune to CapsLock and a stray Shift.
+        // Letter bindings match case-insensitively, with or without a
+        // modifier: a letter means one thing whatever the Shift or CapsLock
+        // state (Ctrl+Shift combos are unsupported anyway, as terminals
+        // reserve or conflate them).
         let code_matches = match (self.code, event_code) {
-            (KeyCode::Char(b), KeyCode::Char(e))
-                if (self.ctrl || self.alt || self.super_key) && b.is_ascii_alphabetic() =>
-            {
+            (KeyCode::Char(b), KeyCode::Char(e)) if b.is_ascii_alphabetic() => {
                 b.eq_ignore_ascii_case(&e)
             }
             (b, e) => b == e,
@@ -492,20 +492,19 @@ pub struct Keymap {
 }
 
 impl Default for Keymap {
-    /// Editor-style defaults (VS Code / Sublime conventions). Single letters
-    /// are `tree:`-scoped so the content pane stays letter-free apart from
-    /// the vim motion set (`j k h l g G 0 n N`), the copy/blame pairs
-    /// (`content:y`/`content:Y`, `content:B`), and `M` (markdown raw/rendered
-    /// toggle). All other content-pane
-    /// toggles go through modifier combos or the command palette.
+    /// Editor-style defaults (VS Code / Sublime conventions), identical on
+    /// every platform: every modifier default is `ctrl+`, never `cmd+`.
+    /// Letters are case-insensitive and each one means a single action per
+    /// panel (`default_letters_are_unambiguous` checks this). Most letters are
+    /// `tree:`- or `content:`-scoped; the global ones are the vim motions
+    /// (`j k h l g 0`), `q`, and the diff keys (`s v n p o`).
     /// No default uses Ctrl+Shift (kitty's `kitty_mod`, Windows Terminal's
     /// own palette/search, indistinguishable from plain Ctrl on legacy
     /// terminals), the Alt modifier (unreliable across terminals), F-keys
     /// beyond F1/F5 and the F10 menu-bar shortcut (poor macOS ergonomics), or the
     /// terminal-critical Ctrl+S/Q/Z/L combinations.
     fn default() -> Self {
-        #[allow(unused_mut)]
-        let mut map = Keymap {
+        Keymap {
             quit: bind(&["ctrl+c", "q"]),
             help: bind(&["F1", "?"]),
             menu_bar: bind(&["F10"]),
@@ -516,8 +515,8 @@ impl Default for Keymap {
             reload: bind(&["ctrl+r", "F5", "tree:r"]),
             switch_panel: bind(&["Tab"]),
             context_menu: bind(&["Menu", "shift+F10"]),
-            file_history: bind(&["tree:H"]),
-            repo_commit_log: bind(&["tree:L"]),
+            file_history: bind(&["tree:c"]),
+            repo_commit_log: bind(&["tree:a"]),
             theme_picker: bind(&["tree:t"]),
             nav_up: bind(&["Up", "k"]),
             nav_down: bind(&["Down", "j"]),
@@ -530,41 +529,41 @@ impl Default for Keymap {
             content_left: bind(&["Left"]),
             content_right: bind(&["Right"]),
             content_top: bind(&["ctrl+Home", "g", "tree:Home"]),
-            content_bottom: bind(&["ctrl+End", "G", "tree:End"]),
+            content_bottom: bind(&["ctrl+End", "tree:End"]),
             content_page_up: bind(&["PageUp"]),
             content_page_down: bind(&["PageDown"]),
             content_reset_col: bind(&["Home", "0"]),
             toggle_wrap: bind(&["content:z"]),
-            toggle_line_numbers: bind(&["content:L"]),
-            toggle_pretty_json: bind(&["content:J"]),
-            toggle_table_view: bind(&["content:T"]),
+            toggle_line_numbers: bind(&["content:#"]),
+            toggle_pretty_json: bind(&["content:i"]),
+            toggle_table_view: bind(&["content:t"]),
             toggle_blame: bind(&["ctrl+b"]),
-            blame_line: bind(&["content:B"]),
-            toggle_diff_side_by_side: bind(&["S"]),
+            blame_line: bind(&["content:b"]),
+            toggle_diff_side_by_side: bind(&["v"]),
             toggle_diff_staged: bind(&["s"]),
             toggle_file_revision: bind(&["ctrl+u"]),
             blame_open_commit: bind(&["o"]),
             diff_hunk_next: bind(&["n"]),
-            diff_hunk_prev: bind(&["N"]),
+            diff_hunk_prev: bind(&["p"]),
             git_mode_toggle: bind(&["ctrl+d"]),
-            git_mode_flat_toggle: bind(&["tree:F"]),
-            command_palette: bind(&["ctrl+p", "tree:P"]),
+            git_mode_flat_toggle: bind(&["tree:d"]),
+            command_palette: bind(&["ctrl+p"]),
             open_in_editor: bind(&["ctrl+e", "tree:e"]),
             open_external: bind(&["o"]),
             fold_toggle: bind(&["Space"]),
-            toggle_watch: bind(&["tree:W"]),
+            toggle_watch: bind(&["tree:w"]),
             recent_files: bind(&["ctrl+o"]),
-            toggle_bookmark: bind(&["tree:B"]),
+            toggle_bookmark: bind(&["tree:m"]),
             bookmarks: bind(&["tree:b"]),
             copy_path: bind(&["tree:y"]),
-            copy_relative_path: bind(&["tree:Y"]),
+            copy_relative_path: bind(&["tree:u"]),
             copy_line: bind(&["content:y"]),
-            copy_file: bind(&["content:Y"]),
+            copy_file: bind(&["content:c"]),
             goto_line: bind(&["ctrl+g"]),
-            symbol_outline: bind(&["content:O"]),
+            symbol_outline: bind(&["content:@"]),
             diagnostics_picker: bind(&["content:!"]),
-            toggle_raw_markdown: bind(&["M"]),
-            follow_tail: bind(&["content:F"]),
+            toggle_raw_markdown: bind(&["content:m"]),
+            follow_tail: bind(&["content:f"]),
             filter_lines: bind(&["content:&"]),
             tree_up_dir: bind(&["Backspace"]),
             new_tab: bind(&["ctrl+n"]),
@@ -581,28 +580,8 @@ impl Default for Keymap {
             reopen_tab: bind(&["ctrl+Backspace"]),
             legacy_yaml_fold_toggle: None,
             legacy_visual_line_blame: None,
-        };
-        #[cfg(target_os = "macos")]
-        apply_macos_defaults(&mut map);
-        map
+        }
     }
-}
-
-/// Layers the macOS defaults over the base map: `cmd+` primaries with the
-/// cross-platform `ctrl+` bindings kept as fallbacks, because
-/// Terminal.app/iTerm2 intercept most `cmd+` shortcuts while
-/// kitty/WezTerm/Ghostty forward them. `goto_line`/`git_mode_toggle` stay on
-/// `ctrl` only.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) fn apply_macos_defaults(map: &mut Keymap) {
-    map.find_files = bind(&["cmd+t", "ctrl+t"]);
-    map.command_palette = bind(&["cmd+p", "ctrl+p", "tree:P"]);
-    map.search_content = bind(&["cmd+f", "ctrl+f", "tree:f"]);
-    map.reload = bind(&["cmd+r", "ctrl+r", "F5", "tree:r"]);
-    map.recent_files = bind(&["cmd+o", "ctrl+o"]);
-    map.content_top = bind(&["cmd+Up", "ctrl+Home", "g", "tree:Home"]);
-    map.content_bottom = bind(&["cmd+Down", "ctrl+End", "G", "tree:End"]);
-    map.content_reset_col = bind(&["cmd+Left", "Home", "0"]);
 }
 
 /// Build a list of bindings from string specs. Panics on an invalid spec, so
@@ -642,13 +621,12 @@ pub(crate) fn parse_binding(s: &str) -> Result<KeyBinding, String> {
 
     let mut code = parse_keycode(key[0], s)?;
     let shift = shift && !matches!(code, KeyCode::Char(_));
-    // Modifier+letter bindings are case-insensitive (Ctrl+Shift combos are
-    // unsupported); normalize to lowercase so `ctrl+P`, `ctrl+shift+p`, and
-    // `ctrl+p` in a config all serialize and match identically.
-    if ctrl || alt || super_key {
-        if let KeyCode::Char(c) = code {
-            code = KeyCode::Char(c.to_ascii_lowercase());
-        }
+    // Letter bindings are case-insensitive (Ctrl+Shift combos are
+    // unsupported); normalize to lowercase so `G`, `g`, `ctrl+P`,
+    // `ctrl+shift+p` and `ctrl+p` in a config serialize and match as the
+    // lowercase letter.
+    if let KeyCode::Char(c) = code {
+        code = KeyCode::Char(c.to_ascii_lowercase());
     }
 
     Ok(KeyBinding {

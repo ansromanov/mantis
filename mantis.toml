@@ -118,8 +118,8 @@ restore_on_launch = true     # reopen last session's tabs when launched with no 
 # PageDown Home End Space F1..F12 Menu), optionally prefixed with modifiers:
 # "ctrl+c", "shift+F10". A "tree:" or "content:" prefix limits a binding to
 # that focused panel ("tree:q", "content:z"); no prefix means everywhere.
-# Set an action to [] to unbind it. On macOS the primary bindings also accept
-# "cmd+" variants (e.g. cmd+p for the command palette).
+# Set an action to [] to unbind it. Letters are case-insensitive ("G" is "g").
+# Defaults use ctrl+ on every platform; "cmd+p" works too if you add it.
 #
 # The values below are the shipped defaults and are checked against the code
 # by a test, so this list is always accurate.
@@ -130,18 +130,18 @@ quit = ["ctrl+c", "q"]                # q quits from the main screen; in a popup
 help = ["F1", "?"]
 menu_bar = ["F10"]
 context_menu = ["Menu", "shift+F10"]
-command_palette = ["ctrl+p", "tree:P"]
+command_palette = ["ctrl+p"]
 reload = ["ctrl+r", "F5", "tree:r"]
 switch_panel = ["Tab"]
 theme_picker = ["tree:t"]
 toggle_hidden = ["tree:."]
-toggle_watch = ["tree:W"]
+toggle_watch = ["tree:w"]
 open_in_editor = ["ctrl+e", "tree:e"]
 open_external = ["o"]
 copy_path = ["tree:y"]
-copy_relative_path = ["tree:Y"]
+copy_relative_path = ["tree:u"]
 copy_line = ["content:y"]
-copy_file = ["content:Y"]
+copy_file = ["content:c"]
 
 # search and navigation
 search_files = ["/"]                 # in-file incremental search
@@ -149,12 +149,12 @@ find_files = ["ctrl+t"]              # fuzzy file-name picker
 search_content = ["ctrl+f", "tree:f"]  # project-wide content search
 goto_line = ["ctrl+g"]
 recent_files = ["ctrl+o"]
-toggle_bookmark = ["tree:B"]
+toggle_bookmark = ["tree:m"]
 bookmarks = ["tree:b"]
-symbol_outline = ["content:O"]
+symbol_outline = ["content:@"]
 diagnostics_picker = ["content:!"]
 filter_lines = ["content:&"]
-follow_tail = ["content:F"]
+follow_tail = ["content:f"]
 nav_up = ["Up", "k"]                 # shared by tree and content panes
 nav_down = ["Down", "j"]
 
@@ -172,29 +172,29 @@ fold_toggle = ["space"]
 content_left = ["Left"]
 content_right = ["Right"]
 content_top = ["ctrl+Home", "g", "tree:Home"]
-content_bottom = ["ctrl+End", "G", "tree:End"]
+content_bottom = ["ctrl+End", "tree:End"]
 content_page_up = ["PageUp"]
 content_page_down = ["PageDown"]
 content_reset_col = ["Home", "0"]
 toggle_wrap = ["content:z"]
-toggle_line_numbers = ["content:L"]
-toggle_pretty_json = ["content:J"]
-toggle_table_view = ["content:T"]
-toggle_raw_markdown = ["M"]
+toggle_line_numbers = ["content:#"]
+toggle_pretty_json = ["content:i"]
+toggle_table_view = ["content:t"]
+toggle_raw_markdown = ["content:m"]
 
 # git
 git_mode_toggle = ["ctrl+d"]
-git_mode_flat_toggle = ["tree:F"]
-file_history = ["tree:H"]
-repo_commit_log = ["tree:L"]
+git_mode_flat_toggle = ["tree:d"]
+file_history = ["tree:c"]
+repo_commit_log = ["tree:a"]
 toggle_blame = ["ctrl+b"]            # inline blame for the whole file
-blame_line = ["content:B"]           # blame popup for the current line
+blame_line = ["content:b"]           # blame popup for the current line
 blame_open_commit = ["o"]            # in the blame popup
 toggle_file_revision = ["ctrl+u"]
-toggle_diff_side_by_side = ["S"]
+toggle_diff_side_by_side = ["v"]
 toggle_diff_staged = ["s"]
 diff_hunk_next = ["n"]
-diff_hunk_prev = ["N"]
+diff_hunk_prev = ["p"]
 
 # tabs
 new_tab = ["ctrl+n"]

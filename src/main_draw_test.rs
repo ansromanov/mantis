@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 
 use mantis::app::App;
-use mantis::config::{bind, Config, Keymap};
+use mantis::config::Config;
 use mantis::ui;
 
 fn temp_dir() -> PathBuf {
@@ -66,21 +66,12 @@ fn app_draw_side_by_side_diff_does_not_panic() {
     fs::write(dir.join("f.txt"), "alpha\nBETA changed\ngamma\n").unwrap();
     git(&["commit", "-q", "-am", "change beta"]);
 
-    // toggle_diff_side_by_side has no default binding (palette-only);
-    // bind it to D for this test so the toggle can be driven by key.
-    let config = Config {
-        keys: Keymap {
-            toggle_diff_side_by_side: bind(&["D"]),
-            ..Keymap::default()
-        },
-        ..Config::default()
-    };
-    let mut app = App::new(dir.clone(), config, None, None).unwrap();
+    let mut app = App::new(dir.clone(), Config::default(), None, None).unwrap();
     app.open_file(&dir.join("f.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
     assert!(app.doc.is_diff, "history Enter should load a diff");
-    app.handle_key(KeyEvent::new(KeyCode::Char('D'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::empty()));
     assert!(app.diff_side_by_side);
 
     let backend = TestBackend::new(100, 20);

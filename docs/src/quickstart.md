@@ -55,7 +55,7 @@ If you're inside a git repository, you get this for free:
 
 - Tree entries are **colored by git status** (new, modified, deleted).
 - Press `Ctrl+b` to toggle **blame** — see who last touched each line.
-- Press `H` (while the tree is focused) for the **history** of the current
+- Press `c` (while the tree is focused) for the **history** of the current
   file, then pick a revision to view its diff.
 - Press `Ctrl+D` for **git mode**: show *only* changed files, with their diffs.
 

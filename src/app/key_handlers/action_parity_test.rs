@@ -98,7 +98,7 @@ fn pretty_json_keeps_the_viewport_on_both_paths() {
             app.set_content_scroll(3);
             app.active_line = 3;
         },
-        key('J'),
+        key('i'),
         "toggle_pretty_json",
         |app, path| {
             assert!(!app.doc.show_pretty_json, "{path}: toggled to raw");
@@ -120,7 +120,7 @@ fn pretty_json_explains_why_it_does_nothing_on_both_paths() {
             app.open_file(&path);
             app.focus = Focus::Content;
         },
-        key('J'),
+        key('i'),
         "toggle_pretty_json",
         |app, path| {
             let status = app.status_message.as_ref().map(|s| s.text.clone());

@@ -80,11 +80,11 @@ fills.
 **Search**
 - Fuzzy file-name search (`Ctrl+T`) — fzf-style, as you type
 - Full-text content search (`Ctrl+F`) across the tree
-- In-file search (`/`), go-to-line (`Ctrl+G`), symbol outline (`O`, Rust)
+- In-file search (`/`), go-to-line (`Ctrl+G`), symbol outline (`@`, Rust)
 
 **Viewing & rendering**
 - Syntax highlighting for a wide range of languages
-- **Built-in markdown rendering** — headings, lists, tables, code blocks; `M` toggles raw
+- **Built-in markdown rendering** — headings, lists, tables, code blocks; `m` toggles raw
 - JSON pretty-print and path queries, CSV/TSV tables, JSON Lines
 - Python diagnostics via [`ruff`](https://docs.astral.sh/ruff/) (if installed) and
   Kubernetes manifest facts in the status bar
@@ -164,7 +164,7 @@ man mantis    # view the man page
 - [Themes](https://ansromanov.github.io/mantis/themes.html) — presets and every recolorable role
 
 See [`example.md`](example.md) for a document that exercises the built-in markdown
-renderer (press `M` to toggle raw/rendered).
+renderer (press `m` to toggle raw/rendered).
 
 ## Development
 

@@ -24,7 +24,7 @@ fn ctrl_brackets_request_tab_reordering() {
 }
 
 #[test]
-fn uppercase_o_opens_symbol_outline_when_provider_symbols_exist() {
+fn at_sign_opens_symbol_outline_when_provider_symbols_exist() {
     let root = temp_tree();
     let mut app = app_for(&root);
     let path = root.join("long.txt");
@@ -41,7 +41,7 @@ fn uppercase_o_opens_symbol_outline_when_provider_symbols_exist() {
         }],
     );
 
-    app.handle_key(key(KeyCode::Char('O')));
+    app.handle_key(key(KeyCode::Char('@')));
 
     assert_eq!(
         app.overlays.command_palette.as_ref().map(|p| p.route()),
@@ -183,26 +183,26 @@ fn content_gg_resets_active_line_to_zero() {
 
 #[test]
 #[allow(non_snake_case)]
-fn tree_B_toggles_bookmark_for_open_file() {
+fn tree_m_toggles_bookmark_for_open_file() {
     let root = temp_tree();
     let path = root.join("a.txt");
     let mut app = app_for(&root);
     app.current_file = Some(path.clone());
     app.focus = Focus::Tree;
-    app.handle_key(key(KeyCode::Char('B')));
+    app.handle_key(key(KeyCode::Char('m')));
     assert_eq!(app.bookmark_paths, vec![path]);
     fs::remove_dir_all(&root).ok();
 }
 
 #[test]
 #[allow(non_snake_case)]
-fn content_G_marks_session_dirty() {
+fn content_ctrl_end_marks_session_dirty() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
     app.background.session_dirty = false;
-    app.handle_key(key(KeyCode::Char('G')));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert!(
         app.active_line > 0,
         "precondition: G must move the active line"
@@ -216,12 +216,12 @@ fn content_G_marks_session_dirty() {
 
 #[test]
 #[allow(non_snake_case)]
-fn content_G_moves_active_line_to_last() {
+fn content_ctrl_end_moves_active_line_to_last() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.handle_key(key(KeyCode::Char('G')));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     let last = app.display_line_count().saturating_sub(1);
     assert_eq!(app.active_line, last);
     fs::remove_dir_all(&root).ok();
@@ -242,13 +242,13 @@ fn content_gg_in_diff_mode_scrolls_to_top() {
 
 #[test]
 #[allow(non_snake_case)]
-fn content_G_in_diff_mode_scrolls_to_bottom() {
+fn content_ctrl_end_in_diff_mode_scrolls_to_bottom() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.focus = Focus::Content;
     app.doc.is_diff = true;
     app.content_scroll = 0;
-    app.handle_key(key(KeyCode::Char('G')));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert_eq!(app.content_scroll, app.content_scroll_max());
     fs::remove_dir_all(&root).ok();
 }
@@ -411,13 +411,13 @@ fn content_gg_keeps_line_blame_and_resets_line() {
 
 #[test]
 #[allow(non_snake_case)]
-fn content_G_keeps_line_blame_and_moves_to_last_line() {
+fn content_ctrl_end_keeps_line_blame_and_moves_to_last_line() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
     app.show_line_blame = true;
-    app.handle_key(key(KeyCode::Char('G')));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert!(app.show_line_blame, "blame popup stays open on G");
     let last = app.display_line_count().saturating_sub(1);
     assert_eq!(app.active_line, last, "active line moves to last");
@@ -571,7 +571,7 @@ fn git_mode_flat_toggle_noop_outside_git_mode() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.mode = false;
-    app.handle_key(key(KeyCode::Char('F')));
+    app.handle_key(key(KeyCode::Char('d')));
     assert_eq!(
         app.status_message.as_ref().map(|sm| sm.text.as_str()),
         Some("flat view: only in git mode (Ctrl+D)")
@@ -618,7 +618,7 @@ fn git_mode_flat_toggle_status_clears_on_valid_keypress() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.mode = false;
-    app.handle_key(key(KeyCode::Char('F')));
+    app.handle_key(key(KeyCode::Char('d')));
     assert!(app.status_message.is_some());
     app.handle_key(key(KeyCode::Char('j')));
     assert!(app.status_message.is_none());
@@ -631,8 +631,7 @@ fn toggle_pretty_json_status_clears_on_valid_keypress() {
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
     app.focus = Focus::Content;
-    app.keys.toggle_pretty_json = crate::config::bind(&["J"]);
-    app.handle_key(key(KeyCode::Char('J')));
+    app.handle_key(key(KeyCode::Char('i')));
     assert!(app.status_message.is_some());
     app.handle_key(key(KeyCode::Char('j')));
     assert!(app.status_message.is_none());
@@ -1064,7 +1063,7 @@ fn git_mode_flat_toggle_flips_flag_when_in_git_mode() {
     let mut app = app_for(&root);
     app.git.mode = true;
     assert!(!app.git.flat);
-    app.handle_key(key(KeyCode::Char('F')));
+    app.handle_key(key(KeyCode::Char('d')));
     assert!(app.git.flat, "F key must enable flat mode in git mode");
     fs::remove_dir_all(&root).ok();
 }
@@ -1640,12 +1639,12 @@ fn git_info() -> crate::git::GitRepoInfo {
 }
 
 #[test]
-fn shift_l_in_tree_scope_opens_repo_log() {
+fn a_in_tree_scope_opens_repo_log() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.git.info = Some(git_info());
     app.focus = Focus::Tree;
-    app.handle_key(key(KeyCode::Char('L')));
+    app.handle_key(key(KeyCode::Char('a')));
     assert!(app.overlays.repo_log.is_some());
     fs::remove_dir_all(&root).ok();
 }
@@ -1770,7 +1769,7 @@ fn log_follow_mode_toggles_and_navigation() {
     app.follow_pinned = false;
 
     // Toggle follow mode via keybind 'F' (follow_tail action)
-    app.handle_key(key(KeyCode::Char('F')));
+    app.handle_key(key(KeyCode::Char('f')));
     assert!(app.follow_mode);
     assert!(app.follow_pinned);
 
@@ -1780,7 +1779,7 @@ fn log_follow_mode_toggles_and_navigation() {
     assert!(!app.follow_pinned);
 
     // Navigating to bottom ('G') should pin the follow mode again
-    app.handle_key(key(KeyCode::Char('G')));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert!(app.follow_mode);
     assert!(app.follow_pinned);
 

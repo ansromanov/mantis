@@ -135,7 +135,7 @@ impl App {
                 .help_scroll
                 .scroll_down(HELP_PAGE_SIZE, usize::MAX),
             KeyCode::Home | KeyCode::Char('g') => self.overlays.help_scroll.scroll = 0,
-            KeyCode::End | KeyCode::Char('G') => self.overlays.help_scroll.scroll = usize::MAX,
+            KeyCode::End => self.overlays.help_scroll.scroll = usize::MAX,
             KeyCode::Right | KeyCode::Char('l') | KeyCode::Tab => {
                 self.overlays.help_tab =
                     (self.overlays.help_tab + 1) % crate::ui::popups::help_tabs().len();

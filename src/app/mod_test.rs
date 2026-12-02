@@ -178,7 +178,7 @@ fn file_history_opens_picker_and_shows_diff() {
     app.open_file(&root.join("tracked.txt"));
 
     // H opens the history picker.
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     assert!(app.overlays.history.is_some());
     assert!(!app.overlays.history.as_ref().unwrap().commits.is_empty());
 
@@ -537,7 +537,7 @@ fn g_key_stops_at_scroll_max_not_last_line() {
     app.focus = Focus::Content;
     app.geo.content_area = viewport(10); // scroll_max = 50 - 10 = 40
 
-    app.handle_key(KeyEvent::new(KeyCode::Char('G'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert_eq!(
         app.content_scroll, 40,
         "G should land at scroll_max, not total-1"
@@ -641,7 +641,7 @@ fn ctrl_d() -> KeyEvent {
 }
 
 fn flat_key() -> KeyEvent {
-    KeyEvent::new(KeyCode::Char('F'), KeyModifiers::SHIFT)
+    KeyEvent::new(KeyCode::Char('d'), KeyModifiers::empty())
 }
 
 #[test]
@@ -1523,7 +1523,7 @@ fn content_key_toggle_wrap_preserves_scroll_and_resets_hscroll() {
 }
 
 #[test]
-fn content_key_g_top_and_g_bottom() {
+fn content_key_g_top_and_ctrl_end_bottom() {
     let root = temp_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("long.txt"));
@@ -1532,7 +1532,7 @@ fn content_key_g_top_and_g_bottom() {
     app.content_scroll = 20;
     app.handle_key(KeyEvent::new(KeyCode::Char('g'), KeyModifiers::empty()));
     assert_eq!(app.content_scroll, 0);
-    app.handle_key(KeyEvent::new(KeyCode::Char('G'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::CONTROL));
     assert_eq!(app.content_scroll, app.content_scroll_max());
     fs::remove_dir_all(&root).ok();
 }
@@ -1630,7 +1630,7 @@ fn history_mouse_scroll_down_up() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     app.geo.history_area = Rect {
         x: 0,
         y: 0,
@@ -2249,41 +2249,37 @@ fn in_file_search_opens_when_content_focused() {
 }
 
 #[test]
-fn in_file_search_n_next_match_wraps() {
+fn in_file_search_down_next_match_wraps() {
     let root = temp_tree();
     let mut app = app_for(&root);
     setup_in_file_search(&mut app);
     app.in_file_search.as_mut().unwrap().query.clear();
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
-    app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 1);
-    app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 2);
-    app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 3);
-    app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 4);
     // Wrap to 0 when at last
     let last = app.in_file_search.as_ref().unwrap().matches.len() - 1;
     app.in_file_search.as_mut().unwrap().current = last;
-    app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
+    app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
     fs::remove_dir_all(&root).ok();
 }
 
 #[test]
-fn in_file_search_n_prev_match() {
+fn in_file_search_up_prev_match() {
     let root = temp_tree();
     let mut app = app_for(&root);
     setup_in_file_search(&mut app);
     app.in_file_search.as_mut().unwrap().query.clear();
     app.in_file_search.as_mut().unwrap().current = 1;
-    app.handle_key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::SHIFT));
-    assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
-    // "P" also goes back
-    app.in_file_search.as_mut().unwrap().current = 1;
-    app.handle_key(KeyEvent::new(KeyCode::Char('P'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
     fs::remove_dir_all(&root).ok();
 }
@@ -2295,9 +2291,23 @@ fn in_file_search_prev_wraps_to_last() {
     setup_in_file_search(&mut app);
     app.in_file_search.as_mut().unwrap().query.clear();
     assert_eq!(app.in_file_search.as_ref().unwrap().current, 0);
-    app.handle_key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::empty()));
     let last = app.in_file_search.as_ref().unwrap().matches.len() - 1;
     assert_eq!(app.in_file_search.as_ref().unwrap().current, last);
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn in_file_search_letters_type_into_the_query() {
+    // n, N and p used to navigate matches, so a query could never contain them.
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    setup_in_file_search(&mut app);
+    app.in_file_search.as_mut().unwrap().query.clear();
+    for c in ['f', 'u', 'n', 'N', 'p'] {
+        app.handle_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::empty()));
+    }
+    assert_eq!(app.in_file_search.as_ref().unwrap().query, "funNp");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -2378,7 +2388,7 @@ fn history_key_esc_closes() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     assert!(app.overlays.history.is_some());
     app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::empty()));
     assert!(app.overlays.history.is_none());
@@ -2390,7 +2400,7 @@ fn history_key_up_down_navigation() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     let max = app
         .overlays
         .history
@@ -2419,7 +2429,7 @@ fn history_key_typing_filters() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     let total = app.overlays.history.as_ref().unwrap().results_len();
     app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::empty()));
     let filtered = app.overlays.history.as_ref().unwrap().results_len();
@@ -3414,7 +3424,7 @@ fn history_mouse_click_out_of_range_index_noop() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     app.geo.history_area = Rect {
         x: 0,
         y: 0,
@@ -3435,7 +3445,7 @@ fn history_mouse_single_then_double_click_opens() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     app.geo.history_area = Rect {
         x: 0,
         y: 0,
@@ -4082,7 +4092,7 @@ fn diff_hunk_navigation_jumps_between_headers() {
     app.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::empty()));
     assert_eq!(app.content_scroll, headers[1]);
     // N goes back to the first.
-    app.handle_key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::empty()));
     assert_eq!(app.content_scroll, headers[0]);
     fs::remove_dir_all(&root).ok();
 }
@@ -4418,7 +4428,7 @@ fn history_mouse_scroll_at_boundary() {
     let root = temp_git_two_commits();
     let mut app = app_for(&root);
     app.open_file(&root.join("f.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     app.geo.history_area = Rect {
         x: 0,
         y: 0,
@@ -4677,7 +4687,7 @@ fn history_key_unrecognized_key_is_noop() {
     let root = temp_git_tree();
     let mut app = app_for(&root);
     app.open_file(&root.join("tracked.txt"));
-    app.handle_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::empty()));
     assert!(app.overlays.history.is_some());
     let selected = app.overlays.history.as_ref().unwrap().selected;
     app.handle_key(KeyEvent::new(KeyCode::F(2), KeyModifiers::empty()));
