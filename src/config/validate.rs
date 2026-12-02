@@ -10,6 +10,7 @@
 //! warnings without failing the launch. Validation is best-effort: unparseable
 //! input is left to the caller's error path.
 
+use super::notices::Notice;
 use super::{Config, StatusBarConfig};
 use crate::theme::{ThemeConfig, THEME_COLOR_ROLES};
 
@@ -104,6 +105,93 @@ pub(crate) fn validate_keys(src: &str) -> Vec<String> {
     collect_unknown(&actual, &schema_table(), "", &mut out);
     out.extend(validate_statusbar_values(&actual));
     out
+}
+
+/// One notice per deprecated setting present in `src`, each saying what
+/// replaced it. A path that is also a current setting (listed here from an
+/// older rename) is not reported, and a parent covers its children
+/// (`telemetry` covers `telemetry.enabled`).
+pub(crate) fn deprecated_notices(src: &str) -> Vec<Notice> {
+    let Ok(actual) = src.parse::<toml::Table>() else {
+        return Vec::new();
+    };
+    let schema = schema_table();
+    let mut found: Vec<&str> = DEPRECATED_KEYS
+        .iter()
+        .copied()
+        .filter(|path| path_present(&actual, path) && !path_present(&schema, path))
+        .collect();
+    let all = found.clone();
+    found.retain(|path| {
+        !all.iter()
+            .any(|parent| path.starts_with(&format!("{parent}.")))
+    });
+    found
+        .into_iter()
+        .map(|path| Notice {
+            headline: format!("`{path}` is deprecated"),
+            detail: deprecation_hint(path).to_string(),
+        })
+        .collect()
+}
+
+/// Whether the dotted `path` names a value in `table`.
+fn path_present(table: &toml::Table, path: &str) -> bool {
+    let mut current = table;
+    let mut parts = path.split('.').peekable();
+    while let Some(part) = parts.next() {
+        match current.get(part) {
+            Some(toml::Value::Table(next)) if parts.peek().is_some() => current = next,
+            Some(_) => return parts.peek().is_none(),
+            None => return false,
+        }
+    }
+    false
+}
+
+/// What to do about a deprecated path. The test `every_deprecated_key_has_a_hint`
+/// keeps this in step with `DEPRECATED_KEYS`.
+pub(crate) fn deprecation_hint(path: &str) -> &'static str {
+    match path {
+        "plugins" => {
+            "the plugin system was removed and its features are built in; \
+             `[plugins.iconize] enabled = true` is now `tree.icons = true`. Delete the table"
+        }
+        "telemetry" | "telemetry.enabled" | "telemetry.notice_shown" => {
+            "local telemetry was removed. Delete it"
+        }
+        "keys.plugin_picker" => "the plugin picker was removed. Delete this key",
+        "statusbar.colors.pluginerror" | "statusbar.colors.pluginfacts" => {
+            "the plugin status segments were removed. Delete this key"
+        }
+        "git_status" => "moved to `status` in the `[git]` table",
+        "git_show_deleted" => "moved to `show_deleted` in the `[git]` table",
+        "git_show_untracked" => "moved to `show_untracked` in the `[git]` table",
+        "git_show_ignored" => "moved to `show_ignored` in the `[git]` table",
+        "ignore_gitignore" => "moved to `ignore_gitignore` in the `[git]` table",
+        "diff_mode" => "moved to `mode` in the `[git.diff]` table",
+        "show_hidden" => "moved to `show_hidden` in the `[tree]` table",
+        "tree_width" => "moved to `width` in the `[tree]` table",
+        "tree_independent_scroll" => "moved to `independent_scroll` in the `[tree]` table",
+        "indent_guides" => "moved to `indent_guides` in the `[tree]` table",
+        "icons" => "moved to `icons` in the `[tree]` table",
+        "word_wrap" => "moved to `word_wrap` in the `[content]` table",
+        "line_numbers" => "moved to `line_numbers` in the `[content]` table",
+        "scrollbar" => "moved to `scrollbar` in the `[content]` table",
+        "scroll_percentage" => "moved to `scroll_percentage` in the `[content]` table",
+        "watch" => "moved to `watch` in the `[content]` table",
+        "show_file_info" => "moved to `show_file_info` in the `[content]` table",
+        "in_file_search" => "moved to `in_file_search` in the `[search]` table",
+        "search_context_lines" => "moved to `context_lines` in the `[search]` table",
+        "keep_search_query" => "moved to `keep_query` in the `[search]` table",
+        "git_mode" | "git_mode_flat" => {
+            "this is view state mantis keeps itself, not a setting. Delete it"
+        }
+        "keys.yaml_fold_toggle" => "renamed to `fold_toggle` in the `[keys]` table",
+        "keys.visual_line_blame" => "renamed to `blame_line` in the `[keys]` table",
+        "keys.visual_line_toggle" => "visual-line mode was removed. Delete this key",
+        _ => "no longer used. Delete it",
+    }
 }
 
 /// Builds the set of recognized keys, keyed by table, by serializing a fully

@@ -256,3 +256,68 @@ fn schema_paths_contains_at_least_50_entries() {
     );
 }
 // Satisfying require-tests check
+
+// -- deprecated settings are named, with what replaced them -----------------------
+
+#[test]
+fn deprecated_settings_are_listed_with_their_replacement() {
+    let notices = deprecated_notices(
+        "show_hidden = true\ntree_width = 30\n\n[plugins.iconize]\nenabled = true\n\n\
+         [telemetry]\nenabled = false\n",
+    );
+    let text: Vec<String> = notices.iter().map(Notice::full).collect();
+    let text = text.join("\n");
+    assert!(
+        text.contains("`show_hidden` is deprecated: moved to `show_hidden` in the `[tree]` table"),
+        "{text}"
+    );
+    assert!(
+        text.contains("`tree_width`") && text.contains("`width` in the `[tree]` table"),
+        "{text}"
+    );
+    assert!(
+        text.contains("`plugins`") && text.contains("`tree.icons = true`"),
+        "{text}"
+    );
+    assert!(text.contains("`telemetry`"), "{text}");
+    assert!(
+        !text.contains("telemetry.enabled"),
+        "a parent covers its children: {text}"
+    );
+    assert_eq!(notices.len(), 4, "{text}");
+}
+
+#[test]
+fn current_settings_are_never_called_deprecated() {
+    // `keys.toggle_raw_markdown` is in the deprecated list from an old rename
+    // but is a real key today.
+    let notices = deprecated_notices(
+        "[tree]\nicons = true\nshow_hidden = true\n\n[keys]\ntoggle_raw_markdown = [\"content:m\"]\n",
+    );
+    assert_eq!(notices, Vec::<Notice>::new());
+}
+
+#[test]
+fn every_deprecated_key_has_a_hint() {
+    // A key added to DEPRECATED_KEYS without a hint would tell the user nothing.
+    let fallback = deprecation_hint("no.such.key");
+    let schema = schema_table();
+    for path in DEPRECATED_KEYS {
+        if path_present(&schema, path) {
+            continue; // a current key, never reported
+        }
+        assert_ne!(deprecation_hint(path), fallback, "{path} has no hint");
+    }
+}
+
+#[test]
+fn an_old_config_names_only_the_plugins_table() {
+    let notices = deprecated_notices(
+        "[git]\nignore_gitignore = true\n\n[git.diff]\nside_by_side = true\n\n\
+         [plugins.iconize]\nenabled = true\nkind = \"process\"\n\n\
+         [plugins.go]\nenabled = true\n\n[theme]\nname = \"synthwave84\"\n\n\
+         [tree]\nicons = false\nwidth = 22\n",
+    );
+    assert_eq!(notices.len(), 1, "{notices:?}");
+    assert_eq!(notices[0].headline, "`plugins` is deprecated");
+}

@@ -494,3 +494,55 @@ fn reloading_the_config_applies_a_changed_diff_mode() {
     app.apply_reloaded_config(cfg);
     assert_eq!(app.config.git.diff.mode, crate::app::DiffMode::Staged);
 }
+
+// -- config notices on live reload ----------------------------------------------
+
+/// Writes `text` as the app's config file and reloads it the way the watcher does.
+fn reload_from(app: &mut App, text: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("mantis.toml");
+    std::fs::write(&path, text).expect("write config");
+    app.config_path = Some(path);
+    app.handle_config_change();
+    dir
+}
+
+#[test]
+fn a_live_reload_keeps_the_iconize_migration() {
+    // Startup applied it, so a reload must too, or icons vanish the moment
+    // the config file is saved.
+    let mut app = create_base_app();
+    let _dir = reload_from(
+        &mut app,
+        "[tree]\nicons = false\n\n[plugins.iconize]\nenabled = true\n",
+    );
+    assert!(app.config.tree.icons);
+}
+
+#[test]
+fn a_live_reload_reports_deprecated_settings_and_clashes() {
+    let mut app = create_base_app();
+    let _dir = reload_from(
+        &mut app,
+        "show_hidden = true\n\n[keys]\ntoggle_wrap = [\"content:b\"]\n",
+    );
+    assert_eq!(app.config.notices.len(), 2, "{:?}", app.config.notices);
+    let status = app.status_message.as_ref().expect("status").text.clone();
+    assert!(status.starts_with("mantis.toml reloaded: "), "{status}");
+    assert!(status.contains("+1 more"), "{status}");
+    assert!(
+        status.chars().count() < 120,
+        "short enough to show: {status}"
+    );
+}
+
+#[test]
+fn a_clean_live_reload_still_just_says_reloaded() {
+    let mut app = create_base_app();
+    let _dir = reload_from(&mut app, "[tree]\nwidth = 30\n");
+    assert_eq!(app.config.notices, Vec::<crate::config::Notice>::new());
+    assert_eq!(
+        app.status_message.as_ref().unwrap().text,
+        "mantis.toml reloaded"
+    );
+}

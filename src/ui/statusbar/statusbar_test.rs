@@ -479,6 +479,22 @@ fn config_error_displayed() {
 }
 
 #[test]
+fn config_notices_show_a_count_badge() {
+    let mut app = make_app();
+    assert!(!render_bar_width(&app, 120).contains("config:"));
+    let notice = |h: &str| crate::config::Notice {
+        headline: h.to_string(),
+        detail: String::new(),
+    };
+    app.config.notices = vec![notice("a")];
+    assert!(render_bar_width(&app, 120).contains("[config: 1 notice]"));
+    app.config.notices = vec![notice("a"), notice("b")];
+    let text = render_bar_width(&app, 120);
+    assert!(text.contains("[config: 2 notices]"), "{text}");
+    assert!(!text.contains("config error"), "a notice is not an error");
+}
+
+#[test]
 fn walk_errors_displayed() {
     let mut app = make_app();
     app.walk_errors = 3;

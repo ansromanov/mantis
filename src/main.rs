@@ -11,7 +11,7 @@
 //! alongside `App::new`; everything below degrades errors into UI messages
 //! instead of bubbling them up to here.
 
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -418,7 +418,7 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
     // Probe Kitty graphics support before the alternate screen is entered, same
     // as the background query above; the terminal replies land on stdin.
     mantis::graphics::detect::detect();
-    let _guard = TerminalGuard;
+    let guard = TerminalGuard;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
     mantis::app::set_alternate_scroll(false);
@@ -468,7 +468,17 @@ fn launch_tui(roots: Vec<PathBuf>, active: usize, initial: InitialContent) -> an
         // the release build wedged at 100% CPU instead of exiting.
         detach_from_terminal();
     }
-    result
+    let notes = result?;
+    if !notes.is_empty() && !terminal_gone() {
+        // Normal screen, so the text stays; `writeln!` can't panic on a closed stderr.
+        mantis::app::restore_terminal();
+        let mut stderr = io::stderr();
+        for note in notes {
+            let _ = writeln!(stderr, "{note}");
+        }
+        std::mem::forget(guard); // a second restore would move the cursor over the text
+    }
+    Ok(())
 }
 
 /// A ratatui backend whose errors `anyhow` can carry (ratatui 0.30 gives each
@@ -478,7 +488,9 @@ impl<B: Backend<Error: std::error::Error + Send + Sync + 'static>> AppBackend fo
 
 /// Builds one `App` per entry in `roots`, applies `initial` (a revealed file,
 /// piped stdin content, or nothing) to the first tab, runs the event loop
-/// against `terminal`, and reports any config error after the loop exits.
+/// against `terminal`, and returns what to tell the user about their config
+/// once the loop exits. The caller prints it after restoring the terminal:
+/// text written here would land on the alternate screen and vanish with it.
 /// Generic over the backend so tests can drive it with `TestBackend`.
 fn run_app(
     terminal: &mut Terminal<impl AppBackend>,
@@ -486,7 +498,7 @@ fn run_app(
     active: usize,
     initial: InitialContent,
     events: &mut dyn EventSource,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Vec<String>> {
     let mut apps = Vec::with_capacity(roots.len());
     let active = active.min(roots.len().saturating_sub(1));
     for (i, root) in roots.into_iter().enumerate() {
@@ -532,11 +544,16 @@ fn run_app(
 
     loop_result?;
 
+    let mut notes = Vec::new();
     if let Some(err) = &tabs.active_app().config_error {
-        eprintln!("mantis: ignoring invalid config: {err}");
+        notes.push(format!("mantis: ignoring invalid config: {err}"));
     }
-
-    Ok(())
+    notes.extend(mantis::config::notices::exit_report(
+        tabs.apps
+            .iter()
+            .map(|app| (app.config_path(), app.config.notices.as_slice())),
+    ));
+    Ok(notes)
 }
 
 /// Drives the event loop: renders the UI, pulls the next event from `events`,

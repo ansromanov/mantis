@@ -26,6 +26,8 @@
 //! a saved config is lossless.
 
 mod keymap;
+pub mod notices;
+pub use notices::Notice;
 pub mod static_keys;
 mod types;
 pub(crate) mod validate;
@@ -72,6 +74,7 @@ pub fn load(root: &Path) -> (Config, Option<PathBuf>, Option<String>) {
     let mut merged = toml::Value::Table(toml::map::Map::new());
     let mut loaded_path = None;
     let mut loaded_any = false;
+    let mut sources: Vec<String> = Vec::new();
 
     // Apply the least-specific file first so nearer project/ancestor files
     // override only the values they declare.
@@ -95,6 +98,7 @@ pub fn load(root: &Path) -> (Config, Option<PathBuf>, Option<String>) {
             }
         }
         merge_config_tables(&mut merged, value);
+        sources.push(s);
         loaded_any = true;
         loaded_path = Some(path.clone());
     }
@@ -104,10 +108,9 @@ pub fn load(root: &Path) -> (Config, Option<PathBuf>, Option<String>) {
     } else {
         Config::default()
     };
-    config.migrate_legacy_flat_fields();
-    config.migrate_legacy_git_fields();
-    config.migrate_legacy_plugins();
-    config.keys.migrate_legacy_keys();
+    config.migrate_legacy();
+    let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
+    config.notices = notices::collect(&config.keys, &sources);
     (config, loaded_path.or(global), error)
 }
 

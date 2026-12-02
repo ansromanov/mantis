@@ -237,13 +237,17 @@ impl App {
         let unknown = crate::config::validate::validate_keys(&s);
         match toml::from_str::<crate::config::Config>(&s) {
             Ok(mut cfg) => {
-                cfg.migrate_legacy_flat_fields();
-                cfg.migrate_legacy_git_fields();
-                cfg.keys.migrate_legacy_keys();
+                cfg.migrate_legacy();
+                cfg.notices = crate::config::notices::collect(&cfg.keys, &[s.as_str()]);
                 if !unknown.is_empty() {
                     self.set_status(format!("mantis.toml: {}", unknown.join("; ")));
-                } else {
+                } else if cfg.notices.is_empty() {
                     self.set_status("mantis.toml reloaded");
+                } else {
+                    self.set_status(format!(
+                        "mantis.toml reloaded: {}",
+                        crate::config::notices::summary(&cfg.notices)
+                    ));
                 }
                 self.apply_reloaded_config(cfg);
             }
