@@ -17,7 +17,8 @@ use crate::theme::{ThemeConfig, THEME_COLOR_ROLES};
 /// into their new home by a `migrate_legacy_*` step, or genuinely gone and safe
 /// to drop silently.
 const DEPRECATED_KEYS: &[&str] = &[
-    // the plugin system was removed; old `[plugins]` tables are ignored
+    // the plugin system was removed; old `[plugins]` tables are ignored, except
+    // `plugins.iconize.enabled`, which `Config::migrate_legacy_plugins` reads
     "plugins",
     // local telemetry was removed
     "telemetry",

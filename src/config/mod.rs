@@ -106,6 +106,7 @@ pub fn load(root: &Path) -> (Config, Option<PathBuf>, Option<String>) {
     };
     config.migrate_legacy_flat_fields();
     config.migrate_legacy_git_fields();
+    config.migrate_legacy_plugins();
     config.keys.migrate_legacy_keys();
     (config, loaded_path.or(global), error)
 }

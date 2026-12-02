@@ -36,7 +36,9 @@ into your `mantis.toml`.
 hot-reloads most settings (theme, keybindings, tree/content display options)
 immediately — the status bar shows `mantis.toml reloaded`, or the specific problem
 if the file failed to parse or contains unknown keys. (A leftover `[plugins]` table
-from older versions is ignored: the plugin system was removed.)
+from older versions is ignored, because the plugin system was removed and its
+jobs are built in. One exception: `[plugins.iconize] enabled = true`, which used to
+switch icons on by itself, now sets `tree.icons = true`.)
 
 ## Options
 
