@@ -874,3 +874,41 @@ fn a_large_first_file_without_a_session_opens_at_the_top() {
     fs::remove_dir_all(&root).ok();
     fs::remove_dir_all(&state_dir).ok();
 }
+
+// -- config notices at startup --------------------------------------------------
+
+#[test]
+fn startup_announces_config_notices() {
+    let root = temp_dir();
+    let notice = |headline: &str| crate::config::Notice {
+        headline: headline.to_string(),
+        detail: "details".to_string(),
+    };
+    let config = Config {
+        notices: vec![
+            notice("`plugins` is deprecated"),
+            notice("key `b` is bound to both `a` and `c`"),
+        ],
+        ..Config::default()
+    };
+    let app = new_app(&root, config);
+    let status = app
+        .status_message
+        .as_ref()
+        .expect("a startup message")
+        .text
+        .clone();
+    assert_eq!(
+        status,
+        "mantis.toml: `plugins` is deprecated, +1 more (details when you quit)"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn startup_without_notices_says_nothing() {
+    let root = temp_dir();
+    let app = new_app(&root, Config::default());
+    assert!(app.status_message.is_none());
+    fs::remove_dir_all(&root).ok();
+}

@@ -413,6 +413,11 @@ impl App {
     }
 
     /// Sets a transient status message with an auto-expiry timestamp.
+    /// The config file this tab loaded, when there is one.
+    pub fn config_path(&self) -> Option<&std::path::Path> {
+        self.config_path.as_deref()
+    }
+
     pub fn set_status(&mut self, msg: impl Into<String>) {
         let sm = StatusMessage::new(msg, self.now());
         self.status_message = Some(sm);

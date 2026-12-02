@@ -846,3 +846,52 @@ fn the_migration_is_not_written_back_as_a_plugins_table() {
     assert!(!saved.contains("plugins"), "{saved}");
     assert!(saved.contains("icons = true"), "{saved}");
 }
+
+// -- notices: deprecated settings and key clashes ---------------------------------
+
+#[test]
+fn a_current_config_has_no_notices() {
+    let config = load_text("notices_none", "[tree]\nwidth = 30\nicons = true\n");
+    assert_eq!(config.notices, Vec::<Notice>::new());
+}
+
+#[test]
+fn an_old_config_gets_a_notice_per_deprecated_setting() {
+    let config = load_text(
+        "notices_old",
+        "show_hidden = true\n\n[plugins.iconize]\nenabled = true\n",
+    );
+    assert_eq!(config.notices.len(), 2, "{:?}", config.notices);
+    let headlines: Vec<&str> = config.notices.iter().map(|n| n.headline.as_str()).collect();
+    assert!(
+        headlines.contains(&"`plugins` is deprecated"),
+        "{headlines:?}"
+    );
+    assert!(
+        headlines.contains(&"`show_hidden` is deprecated"),
+        "{headlines:?}"
+    );
+    assert!(
+        config.tree.icons && config.tree.show_hidden,
+        "and they still apply"
+    );
+}
+
+#[test]
+fn a_key_bound_twice_in_the_config_gets_a_notice() {
+    let config = load_text("notices_clash", "[keys]\ntoggle_wrap = [\"content:b\"]\n");
+    assert_eq!(config.notices.len(), 1, "{:?}", config.notices);
+    let headline = &config.notices[0].headline;
+    assert!(
+        headline.contains("`blame_line`") && headline.contains("`toggle_wrap`"),
+        "{headline}"
+    );
+}
+
+#[test]
+fn notices_are_never_written_to_a_config_file() {
+    let config = load_text("notices_not_saved", "show_hidden = true\n");
+    assert!(!config.notices.is_empty());
+    let saved = toml::to_string(&config).unwrap();
+    assert!(!saved.contains("notices"), "{saved}");
+}

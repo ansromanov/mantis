@@ -585,6 +585,15 @@ fn build_normal_lines(
             P_ERR,
         ));
     }
+    if !app.config.notices.is_empty() {
+        let count = app.config.notices.len();
+        let plural = if count == 1 { "" } else { "s" };
+        segs.push((
+            Span::styled(format!(" [config: {count} notice{plural}]"), badge),
+            StatusSegment::Badges,
+            P_INFO,
+        ));
+    }
     if let Some(ref err) = app.doc.yaml_error {
         let label = err.lines().next().unwrap_or(err);
         segs.push((

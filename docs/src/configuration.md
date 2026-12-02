@@ -40,6 +40,22 @@ from older versions is ignored, because the plugin system was removed and its
 jobs are built in. One exception: `[plugins.iconize] enabled = true`, which used to
 switch icons on by itself, now sets `tree.icons = true`.)
 
+### Config notices
+
+On startup and on every reload, mantis checks your `mantis.toml` for two things
+that are not errors but are worth knowing:
+
+- **Deprecated settings** — keys and tables from older versions that are no longer
+  used (for example `[plugins.*]`, or flat keys that moved into a table). Each
+  notice says what replaced the setting. Settings that are still migrated
+  automatically keep working.
+- **Duplicate key bindings** — one key bound to two actions in the same pane (letters
+  ignore case, so `G` and `g` are one key). Only one of the two runs. Clashes that
+  already exist in the default keymap are not reported.
+
+While mantis runs, the status bar shows a short message and a `[config: N notices]`
+badge. The full text, with the config file path, is printed once you quit.
+
 ## Options
 
 Options are grouped into tables by area. A few general keys sit at the top

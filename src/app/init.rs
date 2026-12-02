@@ -111,6 +111,7 @@ impl App {
         let (session_state, state) = RootState::load(&root, &cfg);
         let mut app = Self::assemble(root, cfg, config_path, config_error, state);
         app.apply_session(session_state);
+        app.announce_config_notices();
         Ok(app)
     }
 
@@ -154,6 +155,19 @@ impl App {
         self.apply_session(session_state);
         self.watch_root();
         self.install_config_watcher();
+        self.announce_config_notices();
+    }
+
+    /// Tells the user about deprecated settings and key clashes in the config
+    /// they started with: one status line now, the badge from then on, the
+    /// full list when mantis exits.
+    pub(crate) fn announce_config_notices(&mut self) {
+        if !self.config.notices.is_empty() {
+            self.set_status(format!(
+                "mantis.toml: {}",
+                crate::config::notices::summary(&self.config.notices)
+            ));
+        }
     }
 
     /// Builds the `App` value from the config and a loaded (or empty) root

@@ -356,6 +356,12 @@ pub struct Config {
     /// User-interface chrome settings.
     pub ui: UiConfig,
 
+    /// Things worth telling the user about this config: deprecated settings
+    /// and keys bound to two actions (see `config::notices`). Computed on
+    /// load and reload, never read from or written to a file.
+    #[serde(skip)]
+    pub notices: Vec<super::notices::Notice>,
+
     // --- deprecated flat keys (read for backward-compat; never written) ---
     /// The `[plugins]` table of a config from before the plugin system was
     /// removed. Kept as a loose value so an odd table can never fail the whole
@@ -445,6 +451,7 @@ impl Default for Config {
             legacy_search_context_lines: None,
             legacy_keep_search_query: None,
             legacy_plugins: None,
+            notices: Vec::new(),
         }
     }
 }
@@ -498,6 +505,15 @@ impl Config {
         if let Some(v) = self.legacy_keep_search_query.take() {
             self.search.keep_query = v;
         }
+    }
+
+    /// Runs every legacy migration, in order. Startup (`config::load`) and the
+    /// live reload both call this, so a config means the same thing either way.
+    pub fn migrate_legacy(&mut self) {
+        self.migrate_legacy_flat_fields();
+        self.migrate_legacy_git_fields();
+        self.migrate_legacy_plugins();
+        self.keys.migrate_legacy_keys();
     }
 
     /// Folds an old `[plugins.iconize] enabled = true` into `tree.icons`.
