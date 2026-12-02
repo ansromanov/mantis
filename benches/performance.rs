@@ -831,6 +831,17 @@ fn bench_startup(c: &mut Criterion) {
         })
     });
     fs::remove_dir_all(&dir).ok();
+
+    // The first file is opened before the first frame: a single large source
+    // file is the worst case a restored session can leave there.
+    let big = fixture_dir("startup_big");
+    generate_large_rs_file(&big.join("large.rs"), 100_000);
+    // The app is dropped outside the timed section: dropping it waits for the
+    // loader, which may still be reading the large file in the background.
+    c.bench_function("startup/app_new/first_file_100k_lines", |b| {
+        b.iter_with_large_drop(|| App::new(big.clone(), Config::default(), None, None).unwrap())
+    });
+    fs::remove_dir_all(&big).ok();
 }
 
 // ---------------------------------------------------------------------------

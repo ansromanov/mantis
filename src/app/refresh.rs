@@ -469,9 +469,18 @@ impl App {
         }
     }
 
-    /// Opens the currently selected node synchronously. Used at startup so the
-    /// first file renders on the first frame.
-    pub(super) fn open_selected_sync(&mut self) {
+    /// A first file bigger than this opens through the background loader at
+    /// startup (see `open_selected_at_startup`): reading and highlighting it
+    /// takes about 0.1 ms per KiB, which is a visible delay before the first
+    /// frame from a few hundred KiB on.
+    pub(super) const STARTUP_SYNC_LIMIT: u64 = 256 * 1024;
+
+    /// Opens the currently selected node at startup. A file up to
+    /// `STARTUP_SYNC_LIMIT` opens synchronously, so it renders on the first
+    /// frame and callers and tests see its content right after construction.
+    /// A larger one goes through the loader: the first frame shows the pane
+    /// as loading and the file lands on a later tick.
+    pub(super) fn open_selected_at_startup(&mut self) {
         if let Some(node) = self.nodes.get(self.tree_selected) {
             if node.is_dir {
                 return;
@@ -481,6 +490,8 @@ impl App {
                 self.show_deleted(&path);
             } else if self.git.mode {
                 self.show_working_tree_diff(&path);
+            } else if std::fs::metadata(&path).is_ok_and(|m| m.len() > Self::STARTUP_SYNC_LIMIT) {
+                self.request_open_file(&path);
             } else {
                 self.open_file(&path);
             }

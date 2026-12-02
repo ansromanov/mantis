@@ -791,3 +791,86 @@ fn app_new_restores_the_sessions_expanded_directories_in_the_first_walk() {
     fs::remove_dir_all(&root).ok();
     fs::remove_dir_all(&state_dir).ok();
 }
+
+// -- the first file at startup -------------------------------------------------
+
+/// Writes a text file of `lines` lines, each ~11 bytes.
+fn write_lines(path: &std::path::Path, lines: usize) {
+    let text: String = (0..lines).map(|i| format!("line {i:05}\n")).collect();
+    fs::write(path, text).unwrap();
+}
+
+#[test]
+fn a_small_first_file_is_open_before_the_first_frame() {
+    let root = temp_dir();
+    write_lines(&root.join("small.txt"), 100);
+    let app = new_app(&root, Config::default());
+    assert!(!app.loading, "a small file opens synchronously");
+    assert_eq!(
+        app.current_file.as_deref(),
+        Some(root.join("small.txt").as_path())
+    );
+    assert_eq!(app.line_count(), 100);
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_large_first_file_opens_through_the_loader_and_keeps_the_saved_position() {
+    let _lock = crate::session::STATE_DIR_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let root = temp_dir();
+    let state_dir = temp_dir();
+    std::env::set_var("MANTIS_STATE_DIR", &state_dir);
+    let file = root.join("big.txt");
+    // Over STARTUP_SYNC_LIMIT (256 KiB): 30,000 lines of 11 bytes.
+    write_lines(&file, 30_000);
+    assert!(fs::metadata(&file).unwrap().len() > App::STARTUP_SYNC_LIMIT);
+    crate::session::save(
+        &root,
+        &crate::session::SessionState {
+            expanded: Vec::new(),
+            bookmarks: Vec::new(),
+            current_file: Some(file.clone()),
+            content_scroll: 1_000,
+            active_line: 1_005,
+            initial_root: None,
+        },
+    );
+
+    let mut app = new_app(&root, Config::default());
+    std::env::remove_var("MANTIS_STATE_DIR");
+
+    // Construction returned without reading the file.
+    assert!(app.loading, "the file is on its way from the loader");
+    assert_eq!(app.line_count(), 0, "nothing was read yet");
+    assert_eq!(app.current_file, None);
+
+    app.pump_loads();
+    assert!(!app.loading);
+    assert_eq!(app.current_file.as_deref(), Some(file.as_path()));
+    assert_eq!(app.line_count(), 30_000);
+    assert_eq!(app.content_scroll, 1_000, "the saved scroll is restored");
+    assert_eq!(app.active_line, 1_005, "the saved cursor line is restored");
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&state_dir).ok();
+}
+
+#[test]
+fn a_large_first_file_without_a_session_opens_at_the_top() {
+    let _lock = crate::session::STATE_DIR_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let root = temp_dir();
+    let state_dir = temp_dir();
+    std::env::set_var("MANTIS_STATE_DIR", &state_dir);
+    write_lines(&root.join("big.txt"), 30_000);
+    let mut app = new_app(&root, Config::default());
+    std::env::remove_var("MANTIS_STATE_DIR");
+    assert!(app.loading);
+    app.pump_loads();
+    assert_eq!(app.line_count(), 30_000);
+    assert_eq!((app.content_scroll, app.active_line), (0, 0));
+    fs::remove_dir_all(&root).ok();
+    fs::remove_dir_all(&state_dir).ok();
+}

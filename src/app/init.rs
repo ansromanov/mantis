@@ -325,12 +325,22 @@ impl App {
             }
         }
 
-        // Open the selected file synchronously so it is visible on the first
-        // frame (and so callers/tests can observe content right after
-        // construction).
-        app.open_selected_sync();
+        // Remember the saved position of the session's file: a large first
+        // file loads on a later tick (see `open_selected_at_startup`), and
+        // `apply_file_load` restores a newly opened file's position from here.
+        if let Some(ref s) = session_state {
+            if let Some(ref cf) = s.current_file {
+                app.cursor_positions
+                    .insert(cf.clone(), (s.active_line, s.content_scroll));
+            }
+        }
 
-        // Restore scroll/active-line position after the file is loaded.
+        // A small first file opens right here, so it is visible on the first
+        // frame and callers/tests can observe content right after
+        // construction; a large one is handed to the loader.
+        app.open_selected_at_startup();
+
+        // Restore scroll/active-line position of a file that is already open.
         if let Some(ref s) = session_state {
             if s.current_file.as_deref() == app.current_file.as_deref() {
                 app.set_content_scroll(s.content_scroll);

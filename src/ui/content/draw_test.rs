@@ -822,3 +822,30 @@ fn wrapped_text_breaks_between_words_not_inside_them() {
     }
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn a_large_first_file_draws_as_loading_then_shows_its_content() {
+    // At startup a file over STARTUP_SYNC_LIMIT comes from the loader: the
+    // first frame must draw cleanly with an empty pane, and the next shows the file.
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("tv_draw_big_{}_{n}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let text: String = (0..30_000).map(|i| format!("row {i:05}\n")).collect();
+    fs::write(root.join("big.txt"), text).unwrap();
+
+    let mut app = app_for(&root);
+    assert!(app.loading);
+    let first = render_to_string(&mut app);
+    assert!(
+        first.contains("loading"),
+        "first frame says it is loading:\n{first}"
+    );
+    assert!(!first.contains("row 00000"));
+
+    app.pump_loads();
+    let second = render_to_string(&mut app);
+    assert!(!second.contains("loading"), "{second}");
+    assert!(second.contains("row 00000"), "the file is shown:\n{second}");
+    fs::remove_dir_all(&root).ok();
+}
