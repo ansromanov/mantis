@@ -1,0 +1,7 @@
+# Read by `cargo audit`, and so by the `Audit` workflow. Keep in step with the
+# `[advisories] ignore` list in deny.toml, which carries the reasons.
+[advisories]
+ignore = [
+    "RUSTSEC-2025-0141", # bincode: used by syntect's built-in syntax dump
+    "RUSTSEC-2024-0320", # yaml-rust: used by syntect's .sublime-syntax loader
+]

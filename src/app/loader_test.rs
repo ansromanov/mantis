@@ -511,3 +511,22 @@ fn compute_git_status_load_populates_status_and_partitions() {
     assert!(load.unstaged.is_empty());
     assert!(load.untracked.is_empty());
 }
+
+#[test]
+fn duplicate_mapping_keys_report_an_error() {
+    // YAML 1.2 requires mapping keys to be unique.
+    let yaml = load_yaml("a: 1\na: 2\n");
+    assert!(yaml.error.is_some(), "{:?}", yaml.error);
+}
+
+#[test]
+fn an_unknown_alias_reports_an_error() {
+    let yaml = load_yaml("a: *missing\n");
+    assert!(yaml.error.is_some(), "{:?}", yaml.error);
+}
+
+#[test]
+fn empty_documents_and_merge_keys_are_valid() {
+    assert_eq!(load_yaml("---\n---\na: 1\n").error, None);
+    assert_eq!(load_yaml("base: &b {x: 1}\nuse:\n  <<: *b\n").error, None);
+}

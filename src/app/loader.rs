@@ -418,11 +418,10 @@ pub(super) fn parse_shebang(bytes: &[u8]) -> Option<String> {
 
 /// Returns the first YAML parse error across all documents in a YAML stream.
 fn yaml_parse_error(input: &str) -> Option<String> {
-    serde_yaml_ng::Deserializer::from_str(input).find_map(|document| {
-        <serde_yaml_ng::Value as serde::Deserialize>::deserialize(document)
-            .err()
-            .map(|error| error.to_string())
-    })
+    use saphyr::LoadableYamlNode;
+    saphyr::Yaml::load_from_str(input)
+        .err()
+        .map(|error| error.to_string())
 }
 
 /// Parses JSON without imposing serde_json's default nesting limit. Valid
