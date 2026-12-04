@@ -132,6 +132,7 @@ fn draw_history_with_commits() {
                 date: "2024-01-15".into(),
                 author: "Alice".into(),
                 subject: "fix critical bug".into(),
+                ..Default::default()
             },
             crate::git::Commit {
                 hash: "def789abc012".into(),
@@ -139,6 +140,7 @@ fn draw_history_with_commits() {
                 date: "2024-01-14".into(),
                 author: "Bob".into(),
                 subject: "add new feature".into(),
+                ..Default::default()
             },
         ],
     ));

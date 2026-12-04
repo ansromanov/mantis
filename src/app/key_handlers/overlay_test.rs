@@ -1437,6 +1437,7 @@ fn repo_log_with_commits(root: PathBuf, n: usize) -> crate::search::RepoLogState
             date: "2024-01-01".to_string(),
             author: "Test".to_string(),
             subject: format!("commit {i}"),
+            ..Default::default()
         })
         .collect();
     s.filtered = (0..n).collect();

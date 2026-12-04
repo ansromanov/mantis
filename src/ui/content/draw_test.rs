@@ -849,3 +849,48 @@ fn a_large_first_file_draws_as_loading_then_shows_its_content() {
     assert!(second.contains("row 00000"), "the file is shown:\n{second}");
     fs::remove_dir_all(&root).ok();
 }
+
+/// Builds a unified diff of `n` rows named `row-NNN` into the content pane.
+fn set_long_diff(app: &mut App, n: usize) {
+    app.current_file = None;
+    app.doc.virtual_file = None;
+    app.doc.is_diff = true;
+    app.diff_side_by_side = false;
+    app.doc.content = (0..n).map(|i| format!("+row-{i:03}")).collect();
+    app.doc.highlighted = app
+        .doc
+        .content
+        .iter()
+        .map(|l| vec![(Style::default(), l.clone())])
+        .collect();
+}
+
+#[test]
+fn diff_view_scrolls_vertically() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    set_long_diff(&mut app, 100);
+    render_to_string(&mut app);
+    app.set_content_scroll(50);
+    let out = render_to_string(&mut app);
+    assert!(out.contains("row-050"), "scrolled-to row must be visible");
+    assert!(
+        !out.contains("row-000"),
+        "rows above the scroll must be gone"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn diff_view_scrolls_under_word_wrap() {
+    let root = temp_tree();
+    let mut app = app_for(&root);
+    set_long_diff(&mut app, 100);
+    app.word_wrap = true;
+    render_to_string(&mut app);
+    app.set_content_scroll(60);
+    let out = render_to_string(&mut app);
+    assert!(out.contains("row-060"));
+    assert!(!out.contains("row-059"));
+    fs::remove_dir_all(&root).ok();
+}

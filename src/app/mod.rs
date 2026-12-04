@@ -127,6 +127,10 @@ pub struct App {
     /// Full commit hash of `viewing_revision`. Used by the file-at-revision
     /// toggle to run `git show <hash>:<path>` and by Esc to restore the diff.
     pub viewing_revision_hash: Option<String>,
+    /// The file's path at `viewing_revision` when it differs from
+    /// `current_file` (a commit from before a rename), so the file-at-revision
+    /// toggle asks git for the right name.
+    pub viewing_revision_path: Option<PathBuf>,
     /// When `Some(FileAtRevision)`, the content pane shows a read-only snapshot
     /// of the file as it was at a specific git revision. Set by the
     /// `toggle_file_revision` action; cleared by Esc, navigation, or reload.

@@ -227,7 +227,9 @@ impl App {
                 true
             }
             "toggle_diff_staged" => {
-                if self.doc.is_diff {
+                if self.doc.is_diff && self.diff_commit_label().is_some() {
+                    self.set_status("staged/unstaged applies to working-tree diffs");
+                } else if self.doc.is_diff {
                     self.update_config(|c| c.git.diff.mode = c.git.diff.mode.next());
                     if let Some(path) = self.current_file.clone() {
                         self.show_working_tree_diff(&path);

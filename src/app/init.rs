@@ -220,6 +220,7 @@ impl App {
             diff_side_by_side: cfg.git.diff.side_by_side,
             viewing_revision: None,
             viewing_revision_hash: None,
+            viewing_revision_path: None,
             file_at_revision: None,
             focus: Focus::Tree,
             last_search_query: String::new(),

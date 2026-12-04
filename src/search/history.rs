@@ -56,7 +56,12 @@ impl HistoryState {
             &self.commits,
             &self.matcher,
             &self.query,
-            |c| std::borrow::Cow::Owned(format!("{} {} {}", c.short, c.date, c.subject)),
+            |c| {
+                std::borrow::Cow::Owned(format!(
+                    "{} {} {} {}",
+                    c.short, c.date, c.author, c.subject
+                ))
+            },
             false,
         )
         .into_iter()

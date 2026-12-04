@@ -545,7 +545,7 @@ fn file_commit_diff_shows_selected_commit_not_working_tree() {
     // Change the working tree after the selected commit. The commit diff must
     // remain the one-line change from "one" to "two".
     fs::write(&file, "working tree\n").unwrap();
-    let diff = file_commit_diff(dir.path(), second.trim(), &file).join("\n");
+    let diff = file_commit_diff(dir.path(), second.trim(), &[&file]).join("\n");
     assert!(diff.contains("-one"), "parent line missing: {diff}");
     assert!(diff.contains("+two"), "commit line missing: {diff}");
     assert!(

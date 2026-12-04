@@ -10,6 +10,7 @@ fn sample_commits() -> Vec<crate::git::Commit> {
             date: "2024-01-15".into(),
             author: "Alice".into(),
             subject: "fix critical bug".into(),
+            ..Default::default()
         },
         crate::git::Commit {
             hash: "def789abc012".into(),
@@ -17,6 +18,7 @@ fn sample_commits() -> Vec<crate::git::Commit> {
             date: "2024-01-14".into(),
             author: "Bob".into(),
             subject: "add new feature".into(),
+            ..Default::default()
         },
         crate::git::Commit {
             hash: "ghi345jkl678".into(),
@@ -24,6 +26,7 @@ fn sample_commits() -> Vec<crate::git::Commit> {
             date: "2024-01-13".into(),
             author: "Charlie".into(),
             subject: "refactor module".into(),
+            ..Default::default()
         },
     ]
 }

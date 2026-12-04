@@ -70,13 +70,31 @@ impl GitRepoInfo {
 }
 
 /// A commit that touched a particular file or the repository.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Commit {
     pub hash: String,
     pub short: String,
     pub date: String,
     pub author: String,
     pub subject: String,
+    /// File logs only: the file's absolute path at this commit, which differs
+    /// from the current path for commits before a rename.
+    pub path: Option<std::path::PathBuf>,
+    /// File logs only: on the commit that renamed the file, its previous path.
+    pub old_path: Option<std::path::PathBuf>,
+}
+
+impl Commit {
+    /// The pathspecs that show this commit's patch for the logged file: its
+    /// path at the commit, plus the rename source on a rename commit so git
+    /// pairs the two into a rename instead of an added file.
+    pub fn diff_paths(&self) -> Vec<&std::path::Path> {
+        self.old_path
+            .iter()
+            .chain(&self.path)
+            .map(|p| p.as_path())
+            .collect()
+    }
 }
 
 /// Per-line git blame annotation.
