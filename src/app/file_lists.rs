@@ -95,29 +95,49 @@ impl App {
         self.open_palette_search(search);
     }
 
-    /// Opens the git history of the currently displayed file as a picker.
-    /// Does nothing if no file is open or the file has no tracked history.
+    /// Opens the git history of the currently displayed file as a picker,
+    /// following renames. While a revision of the file is shown, that commit
+    /// is preselected so the neighbouring revisions are one key away. Reports
+    /// in the status bar when there is no file or no tracked history.
     pub(super) fn open_file_history(&mut self) {
         let Some(file) = self.current_file.clone() else {
+            self.set_status("file history: no file open");
             return;
         };
         let commits = crate::git::file_log(&self.root, &file);
         if commits.is_empty() {
+            let rel = file.strip_prefix(&self.root).unwrap_or(&file);
+            self.set_status(format!("file history: no commits for {}", rel.display()));
             return;
         }
-        self.overlays.history = Some(HistoryState::new(file, commits));
+        let mut history = HistoryState::new(file, commits);
+        if let Some(hash) = self.viewing_revision_hash.as_deref() {
+            if let Some(i) = history.commits.iter().position(|c| c.hash == hash) {
+                history.selected = i;
+            }
+        }
+        self.overlays.history = Some(history);
     }
 
-    /// Loads the diff of the selected revision into the content panel.
+    /// Loads the diff of the selected revision into the content panel, using
+    /// the file's path at that commit so revisions from before a rename work.
     pub(super) fn show_selected_revision(&mut self) {
-        let picked = self.overlays.history.as_ref().and_then(|h| {
-            h.selected_commit()
-                .map(|c| (c.hash.clone(), c.short.clone(), h.file.clone()))
-        });
+        let picked = self
+            .overlays
+            .history
+            .as_ref()
+            .and_then(|h| h.selected_commit().map(|c| (c.clone(), h.file.clone())));
         self.overlays.history = None;
-        if let Some((hash, short, file)) = picked {
-            let diff = crate::git::file_commit_diff(&self.root, &hash, &file);
-            self.show_diff(&file, &short, &diff, Some(&hash));
+        if let Some((commit, file)) = picked {
+            let paths = commit.diff_paths();
+            let paths = if paths.is_empty() {
+                vec![file.as_path()]
+            } else {
+                paths
+            };
+            let diff = crate::git::file_commit_diff(&self.root, &commit.hash, &paths);
+            self.show_diff(&file, &commit.short, &diff, Some(&commit.hash));
+            self.viewing_revision_path = commit.path.filter(|p| *p != file);
         }
     }
 
@@ -140,6 +160,7 @@ impl App {
         self.doc.is_diff = true;
         self.viewing_revision = Some(short.to_string());
         self.viewing_revision_hash = full_hash.map(|h| h.to_string());
+        self.viewing_revision_path = None;
         self.file_at_revision = None;
         self.set_content_scroll(0);
         self.content_hscroll = 0;
@@ -230,7 +251,8 @@ impl App {
         let Some(ref path) = self.current_file.clone() else {
             return;
         };
-        let Some(bytes) = crate::git::file_at_rev(&self.root, hash, path) else {
+        let rev_path = self.viewing_revision_path.as_deref().unwrap_or(path);
+        let Some(bytes) = crate::git::file_at_rev(&self.root, hash, rev_path) else {
             self.set_status(format!(
                 "file not found at revision {}",
                 rev.chars().take(7).collect::<String>()
@@ -312,3 +334,7 @@ impl App {
         self.toggle_file_revision();
     }
 }
+
+#[cfg(test)]
+#[path = "file_lists_test.rs"]
+mod tests;

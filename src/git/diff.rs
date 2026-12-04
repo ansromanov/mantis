@@ -96,7 +96,14 @@ pub fn unstaged_diff(repo_dir: &Path, file: &Path) -> Vec<String> {
 /// revision, the path is not relative to the repo root, or git is unavailable.
 pub fn file_at_rev(repo_dir: &Path, rev: &str, file: &Path) -> Option<Vec<u8>> {
     let root = git_toplevel(repo_dir)?;
-    let file = file.canonicalize().ok()?;
+    // A path from a file log may not exist on disk any more (renamed away).
+    let file = file.canonicalize().unwrap_or_else(|_| {
+        let parent = file.parent().and_then(|p| p.canonicalize().ok());
+        match (parent, file.file_name()) {
+            (Some(parent), Some(name)) => parent.join(name),
+            _ => file.to_path_buf(),
+        }
+    });
     let rel = file.strip_prefix(&root).ok()?;
     let rel_str = rel.to_str()?;
     let spec = format!("{rev}:{rel_str}");
@@ -139,10 +146,11 @@ pub fn file_diff(repo_dir: &Path, rev: &str, file: &Path) -> Vec<String> {
     }
 }
 
-/// Returns the patch introduced by `rev` for `file`, compared with its parent.
+/// Returns the patch introduced by `rev` for `paths`, compared with its parent.
 /// This is the appropriate view for a file-history entry; unlike `file_diff`,
 /// it does not compare the selected commit with the current working tree.
-pub fn file_commit_diff(repo_dir: &Path, rev: &str, file: &Path) -> Vec<String> {
+/// Pass both sides of a rename (see `Commit::diff_paths`) to see it as one.
+pub fn file_commit_diff(repo_dir: &Path, rev: &str, paths: &[&Path]) -> Vec<String> {
     let output = git_cmd()
         .arg("-C")
         .arg(repo_dir)
@@ -150,13 +158,13 @@ pub fn file_commit_diff(repo_dir: &Path, rev: &str, file: &Path) -> Vec<String> 
             "show",
             "--format=",
             "--no-color",
+            "-M",
             "--end-of-options",
             rev,
             "--",
         ])
-        .arg(file)
+        .args(paths)
         .output();
-
     match output {
         Ok(o) if o.status.success() => {
             let text = String::from_utf8_lossy(&o.stdout);

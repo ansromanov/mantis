@@ -149,6 +149,7 @@ fn commit_carries_author() {
         date: "2024-01-15".to_string(),
         author: "Alice".to_string(),
         subject: "add feature".to_string(),
+        ..Default::default()
     };
     assert_eq!(c.author, "Alice");
     let cloned = c.clone();

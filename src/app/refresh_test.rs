@@ -86,6 +86,7 @@ fn create_base_app() -> App {
         diff_side_by_side: false,
         viewing_revision: None,
         viewing_revision_hash: None,
+        viewing_revision_path: None,
         file_at_revision: None,
         focus: crate::app::Focus::Tree,
         last_search_query: String::new(),

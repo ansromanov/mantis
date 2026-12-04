@@ -1,8 +1,9 @@
 //! The file-history popup.
 //!
-//! `draw_history` renders the recently-opened-files picker as a centered overlay
-//! with a query input and a fuzzy-filtered, scored list of paths, the selected
-//! one highlighted. It reads the live `HistoryState` from `App` and shares its
+//! `draw_history` renders the commits that touched the open file (followed
+//! across renames) as a centered overlay with a query input and a
+//! fuzzy-filtered list of `hash date author subject` rows, the selected one
+//! highlighted. It reads the live `HistoryState` from `App` and shares its
 //! list-picker layout and interaction model with the search, command, and theme
 //! popups. Rendering only - building and reordering the history list and acting
 //! on a selection happen in the search/state and key-handler layers. Drawn only
@@ -81,6 +82,7 @@ pub(crate) fn draw_history(f: &mut Frame, app: &mut App, area: Rect) {
                     Style::default().fg(theme.accent_alt),
                 ),
                 Span::styled(format!("{} ", c.date), Style::default().fg(theme.accent)),
+                Span::styled(format!("{} ", c.author), Style::default().fg(theme.dim)),
                 Span::raw(c.subject.as_str()),
             ]))
         })

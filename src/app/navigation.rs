@@ -280,7 +280,7 @@ impl App {
             return;
         };
         let short = crate::git::short_revision(&self.root, &rev).unwrap_or(rev.clone());
-        let diff = crate::git::file_commit_diff(&self.root, &rev, path);
+        let diff = crate::git::file_commit_diff(&self.root, &rev, &[path]);
         self.show_diff(path, &short, &diff, None);
         self.viewing_revision = None;
         self.viewing_revision_hash = None;
