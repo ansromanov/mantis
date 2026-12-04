@@ -2,6 +2,8 @@ name: CI
 
 # One gate for pull requests and pushes to main: format, lint, the full test
 # suite, and a whole-binary e2e smoke test. Releases are cut by release.yml.
+# A pull request that changes only documentation skips the build and test steps;
+# the jobs still run (and report) so required checks stay satisfied.
 on:
   pull_request:
     branches: [main]
@@ -12,42 +14,69 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: docs-only change
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: detect
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/docs-only.py "origin/${{ github.base_ref }}"
+
   check:
     name: fmt, clippy, tests (Linux)
+    needs: changes
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.docs_only != 'true'
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           toolchain: stable
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: needs.changes.outputs.docs_only != 'true'
 
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           tool: nextest
 
       - name: Format
+        if: needs.changes.outputs.docs_only != 'true'
         run: cargo fmt --all -- --check
 
       - name: File size limit
+        if: needs.changes.outputs.docs_only != 'true'
         run: python3 scripts/check-file-size.py
 
       - name: Clippy
+        if: needs.changes.outputs.docs_only != 'true'
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Tests
+        if: needs.changes.outputs.docs_only != 'true'
         run: cargo nextest run --profile ci
 
       - name: E2E smoke test
+        if: needs.changes.outputs.docs_only != 'true'
         run: python3 scripts/ci-e2e.py
 
   portable:
     name: build + tests (${{ matrix.name }})
+    needs: changes
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -59,18 +88,23 @@ jobs:
           - { name: Windows, os: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.docs_only != 'true'
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: needs.changes.outputs.docs_only != 'true'
 
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           tool: nextest
 
       - name: Tests
+        if: needs.changes.outputs.docs_only != 'true'
         run: cargo nextest run --profile ci
 
   tests-changed:
@@ -124,9 +158,12 @@ jobs:
 
   deny:
     name: licenses, bans, sources
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.docs_only != 'true'
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           command: check bans licenses sources
