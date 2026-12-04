@@ -1,0 +1,86 @@
+name: AUR
+
+# Publishes the `mantis-bin` package to the Arch User Repository for a version
+# that is already released on GitHub. The Release workflow calls it after
+# publishing; it can also be run by hand to publish or repair one version.
+#
+# Needs the AUR_SSH_PRIVATE_KEY secret: the private half of an SSH key whose
+# public half is registered in the AUR account that maintains the package.
+# Without the secret the job reports that and does nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to publish, e.g. 0.29.0
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish mantis-bin
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      # The AUR's Ed25519 host key fingerprint, as listed on aur.archlinux.org.
+      AUR_HOST_FINGERPRINT: SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write the package files
+        run: |
+          set -euo pipefail
+          version="${VERSION#v}"
+          curl -fsSL --retry 3 -o SHA256SUMS \
+            "https://github.com/${{ github.repository }}/releases/download/v${version}/SHA256SUMS"
+          scripts/aur-package.sh "$version" SHA256SUMS aur-out
+          cat aur-out/PKGBUILD
+
+      - name: Report a missing key
+        if: env.AUR_SSH_PRIVATE_KEY == ''
+        run: echo "::warning::AUR_SSH_PRIVATE_KEY is not set; the AUR package was not published"
+
+      - name: Push to the AUR
+        if: env.AUR_SSH_PRIVATE_KEY != ''
+        run: |
+          set -euo pipefail
+          version="${VERSION#v}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+
+          # Trust the host only if its key matches the pinned fingerprint.
+          ssh-keyscan -t ed25519 aur.archlinux.org > aur_host_key 2>/dev/null
+          seen=$(ssh-keygen -lf aur_host_key | awk '{print $2}')
+          if [[ "$seen" != "$AUR_HOST_FINGERPRINT" ]]; then
+            echo "::error::aur.archlinux.org host key is $seen, expected $AUR_HOST_FINGERPRINT"
+            exit 1
+          fi
+          cat aur_host_key >> ~/.ssh/known_hosts
+
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/mantis-bin.git aur-repo
+          cp aur-out/PKGBUILD aur-out/.SRCINFO aur-repo/
+          cd aur-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "mantis-bin is already at ${version}"
+            exit 0
+          fi
+          git commit -m "Update to ${version}"
+          # A new AUR package is created by the first push to `master`.
+          git push origin HEAD:master

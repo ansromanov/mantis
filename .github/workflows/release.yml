@@ -461,6 +461,19 @@ jobs:
             git push origin HEAD:main
           fi
 
+  # The AUR package installs the Linux binaries, so it follows every release
+  # that published them. A failure here does not undo the release; the AUR
+  # workflow can be run again by hand for the same version.
+  aur:
+    name: publish AUR package
+    needs: [bump, plan, publish]
+    if: needs.publish.result == 'success' && needs.plan.outputs.update_homebrew == 'true'
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ needs.bump.outputs.version }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+
   # The release/vX.Y.Z staging branch only exists to make the candidate sha
   # fetchable while the pipeline validates it. Delete it whether the release
   # published or failed — main was either fast-forwarded by publish or never
