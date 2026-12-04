@@ -26,7 +26,7 @@ import re
 import sys
 import time
 import urllib.request
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 
 BOT_CHECK = "Kilo Code Review"
 APPEAR = 5 * 60
@@ -59,13 +59,32 @@ def decide(author: str, title: str, runs: List[Run], elapsed: float) -> Tuple[st
     return WAIT, f"waiting for `{BOT_CHECK}` to complete"
 
 
+PAGE = 100
+
+
+def collect(fetch_page: Callable[[int], Tuple[List[Run], int]]) -> List[Run]:
+    """Every check run: follow `page` until `total_count` runs are read or a page comes back short."""
+    runs: List[Run] = []
+    page = 1
+    while True:
+        batch, total = fetch_page(page)
+        runs.extend(batch)
+        if len(batch) < PAGE or len(runs) >= total:
+            return runs
+        page += 1
+
+
 def fetch_runs(repo: str, sha: str, token: str) -> List[Run]:
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response).get("check_runs", [])
+    def fetch_page(page: int) -> Tuple[List[Run], int]:
+        request = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page={PAGE}&page={page}",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            body = json.load(response)
+        return body.get("check_runs", []), body.get("total_count", 0)
+
+    return collect(fetch_page)
 
 
 def main() -> int:
