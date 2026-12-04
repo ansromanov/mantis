@@ -292,14 +292,9 @@ impl App {
             &mut self.last_click,
         ) == PickerMouseAction::Activate
         {
-            let path = self
-                .overlays
-                .worktree_picker
-                .as_ref()
-                .and_then(|p| p.selected_path());
-            self.overlays.worktree_picker = None;
-            if let Some(path) = path {
-                self.set_root(&path);
+            let enter = self.overlays.worktree_picker.as_ref().map(|p| p.enter);
+            if let Some(enter) = enter {
+                self.finish_worktree_picker(enter);
             }
         }
     }

@@ -1109,6 +1109,8 @@ fn worktree_picker_filters_by_branch() {
             prunable: false,
         },
         changed: 2,
+        base: None,
+        agents: Vec::new(),
     }]);
     assert_eq!(picker.filtered, vec![0]);
 }
@@ -1117,7 +1119,7 @@ fn worktree_picker_filters_by_branch() {
 fn worktree_picker_new_tab_constructor_selects_tab_activation() {
     let dir = tempfile::tempdir().unwrap();
     let picker = WorktreePicker::new_tab(dir.path());
-    assert!(picker.open_in_new_tab);
+    assert_eq!(picker.enter, WorktreeEnter::NewTab);
 }
 
 #[test]
@@ -1125,11 +1127,10 @@ fn worktree_picker_drops_disconnected_changed_count_worker() {
     let (tx, rx) = std::sync::mpsc::channel();
     drop(tx);
     let mut picker = WorktreePicker::for_test(Vec::new());
-    picker.changed_rx = Some(rx);
+    picker.details_rx = Some(rx);
 
-    picker.poll_changed_counts();
-
-    assert!(picker.changed_rx.is_none());
+    assert!(!picker.poll_details());
+    assert!(!picker.scanning());
 }
 
 fn in_file_matches(

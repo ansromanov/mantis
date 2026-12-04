@@ -528,16 +528,49 @@ same menu even when the persistent row is disabled.
   return with Left or Esc, activate with Enter or a left-click, and dismiss
   with `Esc` or a click anywhere else.
 
-### Worktree switcher
+### Worktree switcher and agents view
 
 When a repository has multiple linked worktrees, use the command palette and
-choose `Open worktree switcher`. The picker shows each worktree's branch and
-changed-file count; type to filter, then press Enter to switch the tree to that
-worktree. The picker opens immediately; changed-file counts are filled in as
-the background scan completes. The status bar shows the total worktree count
-when more than one is available.
+choose `Open worktree switcher`. The picker opens immediately with one row per
+worktree; a background scan then fills in the columns:
+
+| Column | Meaning |
+| --- | --- |
+| marker | `●` an agent session wrote in the last two minutes, `○` an older session |
+| WORKTREE / BRANCH | the worktree directory and its branch |
+| VS BASE | commits ahead (`↑`) and behind (`↓`) the default branch |
+| COMMIT | files changed by the branch's commits since the merge-base |
+| DIRTY | uncommitted files (staged, unstaged and untracked) |
+| AGENT / LAST / TASK | the coding agent(s) detected, the last activity and the session's title or first prompt |
+
+The default branch is the target of `origin/HEAD`, else `main`, else `master`.
+The line under the list shows the selected worktree's path, its base and any
+further agents. Type to filter by name, branch, agent or task, then press Enter
+to switch the tree to that worktree. The status bar shows the total worktree
+count when more than one is available.
 
 Press Ctrl+Enter on a worktree to open it in a new tab. If that worktree
 already has a tab, Mantis activates it instead of creating a duplicate. The
 command palette also offers `Open worktree in new tab`, where Enter opens the
 selected worktree in its own tab. Each tab keeps its own session state.
+
+Press Ctrl+R to **review a worktree's changes against its base**: Mantis opens
+the worktree in a tab, in git [compare mode](git.md#compare-mode) against the
+merge-base with the default branch, so the tree lists everything the branch
+changed: its commits and its uncommitted (including new, untracked) files.
+The palette's `Agents view (worktrees, sessions, changes)` opens the same list
+with Enter set to this review.
+
+Agent detection is read-only, local and best effort. It runs only when the
+view opens, reads the newest few session files and only their first 64 KB,
+and is cached for a few seconds. Unknown formats are skipped quietly.
+
+| Agent | Where Mantis looks |
+| --- | --- |
+| Claude Code | `$CLAUDE_CONFIG_DIR/projects/<encoded cwd>/*.jsonl` (default `~/.claude`) |
+| Codex CLI | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`) |
+| opencode | session JSON files under `$XDG_DATA_HOME/opencode/storage/session` (default `~/.local/share/opencode`) |
+| Aider | `.aider.chat.history.md` in the worktree |
+| any | a branch named `claude/…`, `codex/…`, `cursor/…`, `copilot/…`, `opencode/…`, `devin/…` or `jules/…` |
+
+A session belongs to the worktree that contains its working directory.

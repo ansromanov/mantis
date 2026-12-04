@@ -41,7 +41,7 @@ pub(super) use tab::draw_tab_picker;
 pub(super) use theme::draw_theme;
 pub(super) use tree_filter::draw_tree_filter;
 pub(super) use welcome::draw_welcome;
-pub(super) use worktree::draw_worktree_picker;
+pub(super) use worktree::{draw_worktree_picker, worktree_key_hint};
 
 #[cfg(test)]
 #[path = "popups_test.rs"]

@@ -158,11 +158,7 @@ pub fn ahead_behind(repo_dir: &Path) -> Option<(usize, usize)> {
     if !out.status.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut parts = text.split_whitespace();
-    let ahead = parts.next()?.parse().ok()?;
-    let behind = parts.next()?.parse().ok()?;
-    Some((ahead, behind))
+    super::base::parse_left_right(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// Lists worktrees known to the repository, preserving git's porcelain order.
@@ -441,6 +437,10 @@ pub fn repo_status_details(
 /// Parent directories are included with their highest-priority child status so
 /// collapsed dirs can be colored when they contain changes.
 ///
+/// Untracked (not ignored) files are part of the working tree too, so they
+/// are reported as `New`: an agent's freshly created files show up in a
+/// review against its base.
+///
 /// Returns `Err` with a message describing the failure (e.g. an unknown
 /// revision) so the caller can surface it to the user instead of silently
 /// showing an empty compare view.
@@ -460,7 +460,43 @@ pub fn range_status(dir: &Path, rev: &str) -> Result<HashMap<PathBuf, GitStatus>
         Err(e) => return Err(e.to_string()),
     };
 
-    Ok(parse_name_status(&root, &out.stdout))
+    let mut map = parse_name_status(&root, &out.stdout);
+    add_untracked(&root, &mut map);
+    Ok(map)
+}
+
+/// Adds untracked, non-ignored files under `root` (and their parent
+/// directories) to `map` as `New`.
+fn add_untracked(root: &Path, map: &mut HashMap<PathBuf, GitStatus>) {
+    let Ok(out) = git_cmd()
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "--others", "--exclude-standard", "-z"])
+        .output()
+    else {
+        return;
+    };
+    if !out.status.success() {
+        return;
+    }
+    for seg in out.stdout.split(|&b| b == 0) {
+        let Ok(rel) = std::str::from_utf8(seg) else {
+            continue;
+        };
+        if rel.is_empty() {
+            continue;
+        }
+        let abs = root.join(rel);
+        let mut cur = abs.parent();
+        while let Some(d) = cur {
+            if d == root || !d.starts_with(root) {
+                break;
+            }
+            set_if_higher(map, d.to_path_buf(), GitStatus::New);
+            cur = d.parent();
+        }
+        set_if_higher(map, abs, GitStatus::New);
+    }
 }
 
 /// Parses NUL-delimited git name-status output and adds parent directories.

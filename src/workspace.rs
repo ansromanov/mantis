@@ -560,6 +560,21 @@ impl Tabs {
                     ));
                 }
             }
+            TabAction::ReviewRoot { root, rev } => match self.open_tab(root.clone()) {
+                Ok(()) => {
+                    let app = self.active_app_mut();
+                    app.enter_compare_mode(rev.clone());
+                    if app.git.compare_base.as_deref() == Some(rev.as_str()) {
+                        app.set_status(format!(
+                            "reviewing committed + uncommitted changes since merge-base {rev}"
+                        ));
+                    }
+                }
+                Err(err) => self.active_app_mut().set_status(format!(
+                    "couldn't open '{}' as a tab: {err}",
+                    root.display()
+                )),
+            },
         }
     }
 }

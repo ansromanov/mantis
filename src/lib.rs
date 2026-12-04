@@ -7,7 +7,7 @@
 //! modules (`tree`, `git`, `highlight`, `search`, `diff`,
 //! `selection`, `session`, `theme`,
 //! `virtual_file`, `fold`, `yaml_fold`, `file`, `command_palette`,
-//! `release_info`, `ansi`, `actions`, `pager`, and `update` each provide
+//! `release_info`, `ansi`, `actions`, `agents`, `pager`, and `update` each provide
 //! one focused capability consumed by `app`/`ui`. Keep this list in sync with
 //! the directory structure documented in AGENTS.md. `actions` is the
 //! canonical action registry that `command_palette`, `config::keymap`, and
@@ -15,6 +15,7 @@
 //! for pager mode (`git diff | mantis`).
 
 pub mod actions;
+pub mod agents;
 pub mod ansi;
 pub mod app;
 pub mod code_intel;

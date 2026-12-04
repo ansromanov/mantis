@@ -10,9 +10,11 @@ pub use types::*;
 mod core;
 pub use core::*;
 
+mod base;
 mod blame;
 mod diff;
 mod log;
+pub use base::*;
 pub use blame::*;
 pub use diff::*;
 pub use log::*;

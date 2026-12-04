@@ -543,3 +543,15 @@ fn repo_commit_log_action_requires_git_repo() {
     assert_eq!(spec.palette, Some("Browse repository commits"));
     assert_eq!(spec.category, "Git");
 }
+
+#[test]
+fn agents_view_is_a_palette_only_git_action() {
+    let action = ACTIONS
+        .iter()
+        .find(|a| a.id == "agents_view")
+        .expect("agents_view must be registered");
+    assert_eq!(action.category, "Git");
+    assert!(action.palette.is_some_and(|p| p.starts_with("Agents view")));
+    assert_eq!(action.applicability(), Applicability::GitRepo);
+    assert!(!KEYMAP_FIELD_ACTION_IDS.contains(&"agents_view"));
+}

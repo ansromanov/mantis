@@ -101,30 +101,59 @@ pub struct Worktree {
     pub prunable: bool,
 }
 
-/// Worktree metadata prepared for the picker UI.
+/// Worktree metadata prepared for the worktree switcher / agents view.
 #[derive(Debug, Clone)]
 pub struct WorktreeItem {
     pub worktree: Worktree,
+    /// Uncommitted changed files (staged, unstaged and untracked).
     pub changed: usize,
+    /// How the branch relates to the default branch; filled in by the
+    /// background scan.
+    pub base: Option<super::BaseStats>,
+    /// Coding agents detected for this worktree, newest first.
+    pub agents: Vec<crate::agents::AgentSession>,
 }
 
 impl WorktreeItem {
-    pub fn display(&self) -> String {
-        let name = self
-            .worktree
+    /// An item with no counts or agents yet (the background scan adds them).
+    pub fn new(worktree: Worktree) -> Self {
+        Self {
+            worktree,
+            changed: 0,
+            base: None,
+            agents: Vec::new(),
+        }
+    }
+
+    /// The worktree directory's name.
+    pub fn name(&self) -> &str {
+        self.worktree
             .path
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or("/");
+            .unwrap_or("/")
+    }
+
+    /// The text the fuzzy filter matches: name, branch, flags, agents and
+    /// session titles.
+    pub fn display(&self) -> String {
         let branch = self.worktree.branch.as_deref().unwrap_or("detached");
-        let mut markers = String::new();
+        let mut text = format!("{}  {branch}  {} changed", self.name(), self.changed);
         if self.worktree.locked {
-            markers.push_str(" locked");
+            text.push_str(" locked");
         }
         if self.worktree.prunable {
-            markers.push_str(" prunable");
+            text.push_str(" prunable");
         }
-        format!("{name}  {branch}  {} changed{markers}", self.changed)
+        for session in &self.agents {
+            text.push_str("  ");
+            text.push_str(session.agent.label());
+            if let Some(title) = &session.title {
+                text.push(' ');
+                text.push_str(title);
+            }
+        }
+        text
     }
 }
 

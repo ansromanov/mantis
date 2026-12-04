@@ -30,7 +30,7 @@ pub use symbol::SymbolPicker;
 pub use tab::{TabPicker, TabPickerItem};
 pub use theme::ThemePicker;
 pub use tree_filter::TreeFilter;
-pub use worktree::WorktreePicker;
+pub use worktree::{WorktreeEnter, WorktreePicker};
 
 #[cfg(test)]
 #[path = "../pickers_test.rs"]

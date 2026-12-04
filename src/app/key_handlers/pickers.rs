@@ -51,36 +51,72 @@ impl App {
         }
     }
 
-    /// Handles picker keys: Enter switches roots (or opens a tab when launched
-    /// from that palette command), while Ctrl+Enter requests a separate tab.
+    /// Handles worktree-picker keys: Enter does what the picker's
+    /// `WorktreeEnter` says, Ctrl+Enter opens a tab, and Ctrl+R opens the
+    /// worktree's changes against its base in a tab.
     pub(super) fn handle_worktree_key(&mut self, key: KeyEvent) {
         use crossterm::event::KeyModifiers;
+
+        use crate::search::WorktreeEnter;
 
         let Some(ref mut picker) = self.overlays.worktree_picker else {
             return;
         };
-        if key.code == KeyCode::Enter && key.modifiers.contains(KeyModifiers::CONTROL) {
-            let path = picker.selected_path();
-            self.overlays.worktree_picker = None;
-            if let Some(path) = path {
-                self.tab_action_request = Some(super::super::TabAction::OpenRoot(path));
-            }
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        if ctrl && key.code == KeyCode::Enter {
+            self.finish_worktree_picker(WorktreeEnter::NewTab);
+            return;
+        }
+        if ctrl && matches!(key.code, KeyCode::Char('r' | 'R')) {
+            self.finish_worktree_picker(WorktreeEnter::Review);
             return;
         }
         match handle_list_picker_key(picker, &key) {
             OverlayKey::Activate => {
-                let (path, open_in_new_tab) = (picker.selected_path(), picker.open_in_new_tab);
-                self.overlays.worktree_picker = None;
-                if let Some(path) = path {
-                    if open_in_new_tab {
-                        self.tab_action_request = Some(super::super::TabAction::OpenRoot(path));
-                    } else {
-                        self.set_root(&path);
-                    }
-                }
+                let enter = picker.enter;
+                self.finish_worktree_picker(enter);
             }
             OverlayKey::Close => self.overlays.worktree_picker = None,
             _ => {}
+        }
+    }
+
+    /// Closes the worktree picker and applies `action` to its selection.
+    pub(crate) fn finish_worktree_picker(&mut self, action: crate::search::WorktreeEnter) {
+        use crate::search::WorktreeEnter;
+
+        let Some(picker) = self.overlays.worktree_picker.take() else {
+            return;
+        };
+        let Some(item) = picker.selected_item() else {
+            return;
+        };
+        let path = item.worktree.path.clone();
+        match action {
+            WorktreeEnter::SwitchRoot => self.set_root(&path),
+            WorktreeEnter::NewTab => {
+                self.tab_action_request = Some(super::super::TabAction::OpenRoot(path));
+            }
+            WorktreeEnter::Review => {
+                let merge_base = item
+                    .base
+                    .as_ref()
+                    .map(|b| b.merge_base.clone())
+                    .or_else(|| {
+                        let base_ref = crate::git::default_base_ref(&path)?;
+                        crate::git::base_stats(&path, &base_ref).map(|b| b.merge_base)
+                    });
+                let Some(merge_base) = merge_base else {
+                    self.set_status(
+                        "review: no default branch (origin/HEAD, main or master) to compare with"
+                            .to_string(),
+                    );
+                    return;
+                };
+                let rev = crate::git::short_revision(&path, &merge_base).unwrap_or(merge_base);
+                self.tab_action_request =
+                    Some(super::super::TabAction::ReviewRoot { root: path, rev });
+            }
         }
     }
 }

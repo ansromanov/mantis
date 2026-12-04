@@ -156,11 +156,7 @@ pub(super) fn draw_statusbar(f: &mut Frame, app: &App, area: Rect) -> Vec<Status
             Vec::new(),
         )
     } else if let Some(picker) = &app.overlays.worktree_picker {
-        let hint = if picker.open_in_new_tab {
-            " Enter open tab  Esc cancel"
-        } else {
-            " Enter switch root  Ctrl+Enter open tab  Esc cancel"
-        };
+        let hint = crate::ui::popups::worktree_key_hint(picker.enter);
         (vec![overlay_line(hint, base, area.width)], Vec::new())
     } else if app.overlays.theme_picker.is_some() {
         (
