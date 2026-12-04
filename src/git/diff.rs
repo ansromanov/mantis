@@ -22,7 +22,22 @@ pub fn working_tree_diff(repo_dir: &Path, file: &Path) -> Vec<String> {
         }
     }
 
-    // Untracked (unstaged) new file: build the diff manually.
+    untracked_file_diff(repo_dir, file)
+}
+
+/// True when `file` is not tracked by the repository at `repo_dir`.
+fn is_untracked(repo_dir: &Path, file: &Path) -> bool {
+    git_cmd()
+        .arg("-C")
+        .arg(repo_dir)
+        .args(["ls-files", "--error-unmatch", "--"])
+        .arg(file)
+        .output()
+        .is_ok_and(|o| !o.status.success())
+}
+
+/// Builds an all-added diff for an untracked file (git has no blob for it).
+fn untracked_file_diff(repo_dir: &Path, file: &Path) -> Vec<String> {
     let bytes = match std::fs::read(file) {
         Ok(b) => b,
         Err(_) => return vec!["(no diff available)".to_string()],
@@ -133,6 +148,9 @@ pub fn file_diff(repo_dir: &Path, rev: &str, file: &Path) -> Vec<String> {
         Ok(o) if o.status.success() => {
             let text = String::from_utf8_lossy(&o.stdout);
             if text.trim().is_empty() {
+                if file.is_file() && is_untracked(repo_dir, file) {
+                    return untracked_file_diff(repo_dir, file);
+                }
                 vec!["(no changes between this revision and the working tree)".to_string()]
             } else {
                 text.lines().map(|l| l.to_string()).collect()
@@ -181,3 +199,7 @@ pub fn file_commit_diff(repo_dir: &Path, rev: &str, paths: &[&Path]) -> Vec<Stri
         Err(e) => vec![format!("[git unavailable] {e}")],
     }
 }
+
+#[cfg(test)]
+#[path = "diff_test.rs"]
+mod tests;

@@ -160,9 +160,15 @@ or enter any revision (a commit hash, tag, branch name, or something
 like `HEAD~3`) freely — press `Enter` to select the highlighted item, or
 when no items match, the typed text is used as a raw revspec. `mantis`
 switches into git mode: the tree shows only files changed between that
-revision and your working tree, and opening a file shows
-`git diff <rev> -- <file>` instead of the usual working-tree diff. The
-status bar shows a `[compare: <rev>]` badge while active.
+revision and your working tree (untracked files included, shown as added),
+and opening a file shows `git diff <rev> -- <file>` instead of the usual
+working-tree diff. The status bar shows a `[compare: <rev>]` badge while
+active.
+
+The [agents view](usage.md#worktree-switcher-and-agents-view) uses compare
+mode to review a worktree's branch: it compares the worktree with its
+merge-base against the default branch, so one review covers the branch's
+commits and its uncommitted edits.
 
 Press `Ctrl+D` to leave compare mode and return to full browsing.
 

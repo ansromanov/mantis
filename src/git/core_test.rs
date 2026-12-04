@@ -586,3 +586,23 @@ fn repo_status_details_partitions_staged_unstaged_and_untracked() {
 
     assert!(details.untracked.contains(&root.join("untracked.txt")));
 }
+
+#[test]
+fn range_status_reports_untracked_files_as_new() {
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q"]);
+    fs::write(dir.path().join(".gitignore"), "ignored.txt\n").unwrap();
+    fs::write(dir.path().join("tracked.txt"), "hello\n").unwrap();
+    git(dir.path(), &["add", "-A"]);
+    git(dir.path(), &["commit", "-q", "-m", "init"]);
+    fs::create_dir(dir.path().join("sub")).unwrap();
+    fs::write(dir.path().join("sub/fresh.txt"), "new\n").unwrap();
+    fs::write(dir.path().join("ignored.txt"), "x\n").unwrap();
+
+    let map = range_status(dir.path(), "HEAD").expect("range_status should succeed");
+    let root = repo_root(dir.path());
+    assert_eq!(map.get(&root.join("sub/fresh.txt")), Some(&GitStatus::New));
+    assert_eq!(map.get(&root.join("sub")), Some(&GitStatus::New));
+    assert!(!map.contains_key(&root.join("ignored.txt")));
+    assert!(!map.contains_key(&root.join("tracked.txt")));
+}

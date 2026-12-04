@@ -388,6 +388,11 @@ impl App {
                     Some(crate::search::WorktreePicker::new(&self.root));
                 true
             }
+            "agents_view" => {
+                self.overlays.worktree_picker =
+                    Some(crate::search::WorktreePicker::agents(&self.root));
+                true
+            }
             "open_worktree_new_tab" => {
                 self.overlays.worktree_picker =
                     Some(crate::search::WorktreePicker::new_tab(&self.root));

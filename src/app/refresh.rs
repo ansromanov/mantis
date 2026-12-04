@@ -45,7 +45,7 @@ impl App {
     pub fn tick(&mut self) -> bool {
         let mut changed = false;
         if let Some(picker) = &mut self.overlays.worktree_picker {
-            changed |= picker.poll_changed_counts();
+            changed |= picker.poll_details();
         }
         changed |= self.drain_loads();
         changed |= self.drain_diagnostics();

@@ -1518,6 +1518,8 @@ fn worktree_picker_ctrl_enter_requests_open_root_tab() {
                 prunable: false,
             },
             changed: 0,
+            base: None,
+            agents: Vec::new(),
         },
     ]));
 
@@ -1548,6 +1550,8 @@ fn worktree_picker_enter_keeps_switching_the_current_root() {
                 prunable: false,
             },
             changed: 0,
+            base: None,
+            agents: Vec::new(),
         },
     ]));
 
@@ -1573,8 +1577,10 @@ fn worktree_picker_new_tab_mode_uses_enter_to_request_open_root_tab() {
             prunable: false,
         },
         changed: 0,
+        base: None,
+        agents: Vec::new(),
     }]);
-    picker.open_in_new_tab = true;
+    picker.enter = crate::search::WorktreeEnter::NewTab;
     app.overlays.worktree_picker = Some(picker);
 
     app.handle_worktree_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
@@ -1587,6 +1593,96 @@ fn worktree_picker_new_tab_mode_uses_enter_to_request_open_root_tab() {
     fs::remove_dir_all(root).ok();
     fs::remove_dir_all(target).ok();
 }
+fn reviewable_item(path: &std::path::Path) -> crate::git::WorktreeItem {
+    let mut item = crate::git::WorktreeItem::new(crate::git::Worktree {
+        path: path.to_path_buf(),
+        head: "abc".into(),
+        branch: Some("claude/x".into()),
+        locked: false,
+        prunable: false,
+    });
+    item.base = Some(crate::git::BaseStats {
+        base_ref: "main".into(),
+        merge_base: "0123456789abcdef0123456789abcdef01234567".into(),
+        ahead: 1,
+        behind: 0,
+        committed_files: 1,
+    });
+    item
+}
+
+#[test]
+fn worktree_picker_ctrl_r_requests_a_review_against_the_merge_base() {
+    let root = temp_tree();
+    let target = temp_tree();
+    let mut app = app_for(&root);
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![
+        reviewable_item(&target),
+    ]));
+
+    app.handle_worktree_key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL));
+
+    assert!(app.overlays.worktree_picker.is_none());
+    assert_eq!(
+        app.tab_action_request,
+        Some(crate::app::TabAction::ReviewRoot {
+            root: target.clone(),
+            rev: "0123456789abcdef0123456789abcdef01234567".into(),
+        })
+    );
+    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(target).ok();
+}
+
+#[test]
+fn agents_view_enter_reviews_and_typing_r_still_filters() {
+    let root = temp_tree();
+    let target = temp_tree();
+    let mut app = app_for(&root);
+    let mut picker = crate::search::WorktreePicker::for_test(vec![reviewable_item(&target)]);
+    picker.enter = crate::search::WorktreeEnter::Review;
+    app.overlays.worktree_picker = Some(picker);
+
+    app.handle_worktree_key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::empty()));
+    assert_eq!(
+        app.overlays
+            .worktree_picker
+            .as_ref()
+            .map(|p| p.query.as_str()),
+        Some("r")
+    );
+    app.handle_worktree_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::empty()));
+    app.handle_worktree_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::empty()));
+
+    assert!(matches!(
+        app.tab_action_request,
+        Some(crate::app::TabAction::ReviewRoot { ref root, .. }) if *root == target
+    ));
+    assert_eq!(app.root, root);
+    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(target).ok();
+}
+
+#[test]
+fn review_without_a_default_branch_reports_it() {
+    let root = temp_tree();
+    let target = temp_tree();
+    let mut app = app_for(&root);
+    let mut item = reviewable_item(&target);
+    item.base = None;
+    app.overlays.worktree_picker = Some(crate::search::WorktreePicker::for_test(vec![item]));
+
+    app.handle_worktree_key(KeyEvent::new(KeyCode::Char('R'), KeyModifiers::CONTROL));
+
+    assert!(app.tab_action_request.is_none());
+    assert!(app
+        .status_message
+        .as_ref()
+        .is_some_and(|m| m.text.contains("no default branch")));
+    fs::remove_dir_all(root).ok();
+    fs::remove_dir_all(target).ok();
+}
+
 #[test]
 fn tree_filter_key_handler_owns_navigation_while_open() {
     let root = temp_tree();

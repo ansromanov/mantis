@@ -28,7 +28,7 @@ pub use repo_log::RepoLogState;
 pub use pickers::{
     BugReportFocus, BugReportState, DiagnosticPicker, FilterBarState, GotoLineState, InFileMatch,
     InFileSearch, RecentFilesState, RevisionItem, RevisionPicker, RevisionTab, SymbolPicker,
-    TabPicker, TabPickerItem, ThemePicker, TreeFilter, WorktreePicker,
+    TabPicker, TabPickerItem, ThemePicker, TreeFilter, WorktreeEnter, WorktreePicker,
 };
 
 use std::collections::HashSet;

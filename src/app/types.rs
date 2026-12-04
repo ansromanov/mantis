@@ -46,6 +46,12 @@ pub enum TabAction {
     /// Open the given project root in its own tab, or activate its tab if
     /// that root is already open.
     OpenRoot(PathBuf),
+    /// Open (or activate) `root` in a tab and compare its working tree with
+    /// `rev` in git mode: the agents view's "review changes against base".
+    ReviewRoot {
+        root: PathBuf,
+        rev: String,
+    },
 }
 
 /// Which git diff view is active in the content pane.

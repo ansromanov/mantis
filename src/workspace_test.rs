@@ -43,6 +43,8 @@ fn worktree_item(path: &std::path::Path) -> crate::git::WorktreeItem {
             prunable: false,
         },
         changed: 0,
+        base: None,
+        agents: Vec::new(),
     }
 }
 
@@ -705,4 +707,66 @@ fn new_tab_home_is_in_the_palette_and_the_tabs_menu() {
     assert_eq!(spec.palette, Some("New tab in home directory"));
     assert_eq!(spec.category, "Tabs");
     assert!(spec.menu.is_some());
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.email=t@e.x", "-c", "user.name=T"])
+        .args(args)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?} failed");
+}
+
+#[test]
+fn ctrl_r_reviews_a_worktree_against_its_merge_base_in_a_tab() {
+    let base = temp_dir("review");
+    let _state = IsolatedState::new(&base);
+    let main = base.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    fs::write(main.join("a.txt"), "a\n").unwrap();
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "base"]);
+    let agent = base.join("agent");
+    git(
+        &main,
+        &[
+            "worktree", "add", "-q", "-b", "claude/x",
+            // Relative: git cannot take the `\\?\` form `canonicalize`
+            // returns on Windows.
+            "../agent",
+        ],
+    );
+    fs::write(agent.join("committed.txt"), "c\n").unwrap();
+    git(&agent, &["add", "-A"]);
+    git(&agent, &["commit", "-q", "-m", "agent work"]);
+    fs::write(agent.join("fresh.txt"), "u\n").unwrap();
+
+    let mut tabs = Tabs::new(vec![app_for(&main)], 0);
+    tabs.active_app_mut().overlays.worktree_picker =
+        Some(crate::search::WorktreePicker::for_test(vec![
+            worktree_item(&agent),
+        ]));
+    tabs.dispatch_event(ctrl_key('r'));
+
+    assert_eq!(tabs.apps.len(), 2);
+    let app = tabs.active_app_mut();
+    assert_eq!(app.root, agent);
+    assert!(app.git.mode, "the review opens in git mode");
+    assert!(
+        app.git.compare_base.is_some(),
+        "compares against the merge-base"
+    );
+    app.pump_loads();
+    assert!(app
+        .git
+        .status_map
+        .contains_key(&agent.join("committed.txt")));
+    assert!(app.git.status_map.contains_key(&agent.join("fresh.txt")));
+    assert!(!app.git.status_map.contains_key(&agent.join("a.txt")));
+    drop(tabs);
+    fs::remove_dir_all(&base).ok();
 }

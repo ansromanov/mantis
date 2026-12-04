@@ -1375,7 +1375,30 @@ fn dispatch_open_worktree_new_tab_opens_picker_in_tab_mode() {
         .overlays
         .worktree_picker
         .as_ref()
-        .is_some_and(|picker| picker.open_in_new_tab));
+        .is_some_and(|picker| picker.enter == crate::search::WorktreeEnter::NewTab));
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn dispatch_agents_view_opens_picker_in_review_mode() {
+    let root = temp_tree();
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .args(["init", "-q"])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let mut app = app_for(&root);
+    app.overlays.command_palette = Some(palette_with_query("Agents view"));
+
+    assert!(app.dispatch_command());
+
+    assert!(app
+        .overlays
+        .worktree_picker
+        .as_ref()
+        .is_some_and(|picker| picker.enter == crate::search::WorktreeEnter::Review));
     fs::remove_dir_all(&root).ok();
 }
 

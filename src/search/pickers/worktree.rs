@@ -1,4 +1,10 @@
-//! Picker: worktree.
+//! Picker: the worktree switcher, which doubles as the agents view.
+//!
+//! Opening it lists `git worktree list` at once; a worker thread then fills in
+//! each worktree's uncommitted count, its branch's standing against the
+//! default branch (`git::base_stats`) and the coding agents detected for it
+//! (`agents::detect`). Results are cached per repository for a few seconds so
+//! reopening the picker does not rescan. `WorktreeEnter` picks what Enter does.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,16 +29,36 @@ fn worktree_cache() -> &'static Mutex<HashMap<PathBuf, WorktreeCacheEntry>> {
     WORKTREE_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// What Enter does on the selected worktree.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum WorktreeEnter {
+    /// Switch this tab's root to the worktree (the worktree switcher).
+    SwitchRoot,
+    /// Open or activate the worktree in its own tab.
+    NewTab,
+    /// Open the worktree in a tab, reviewing its changes against the merge-base
+    /// with the default branch (the agents view).
+    Review,
+}
+
+/// Background-scan result for one worktree.
+pub(crate) struct WorktreeDetails {
+    path: PathBuf,
+    changed: usize,
+    base: Option<crate::git::BaseStats>,
+    agents: Vec<crate::agents::AgentSession>,
+}
+
 /// Fuzzy-filterable worktree overview shown by the worktree switcher.
 pub struct WorktreePicker {
     pub items: Vec<crate::git::WorktreeItem>,
     pub query: String,
     pub filtered: Vec<usize>,
     pub selected: usize,
-    /// Makes Enter open the selection in a tab. Ctrl+Enter always does so.
-    pub open_in_new_tab: bool,
+    /// What Enter does. Ctrl+Enter always opens a tab; Ctrl+R always reviews.
+    pub enter: WorktreeEnter,
     pub(super) matcher: SkimMatcherV2,
-    pub(super) changed_rx: Option<Receiver<Vec<(PathBuf, usize)>>>,
+    pub(super) details_rx: Option<Receiver<Vec<WorktreeDetails>>>,
     cache_key: PathBuf,
 }
 
@@ -44,9 +70,9 @@ impl WorktreePicker {
             query: String::new(),
             filtered: Vec::new(),
             selected: 0,
-            open_in_new_tab: false,
+            enter: WorktreeEnter::SwitchRoot,
             matcher: SkimMatcherV2::default(),
-            changed_rx: None,
+            details_rx: None,
             cache_key: PathBuf::new(),
         };
         picker.refresh();
@@ -65,78 +91,96 @@ impl WorktreePicker {
         let items = cached.unwrap_or_else(|| {
             crate::git::worktree_list(root)
                 .into_iter()
-                .map(|worktree| crate::git::WorktreeItem {
-                    worktree,
-                    changed: 0,
-                })
+                .map(crate::git::WorktreeItem::new)
                 .collect()
         });
-        let paths = items
-            .iter()
-            .map(|item| item.worktree.path.clone())
-            .collect::<Vec<_>>();
-        let changed_rx = if needs_scan {
-            let (changed_tx, changed_rx) = mpsc::channel();
-            std::thread::Builder::new()
-                .name("mantis-worktree-info".into())
-                .spawn(move || {
-                    let updates = paths
-                        .into_iter()
-                        .map(|path| {
-                            let changed =
-                                crate::git::repo_info(&path).map_or(0, |info| info.total_changed);
-                            (path, changed)
-                        })
-                        .collect();
-                    let _ = changed_tx.send(updates);
-                })
-                .ok();
-            Some(changed_rx)
-        } else {
-            None
-        };
+        let details_rx = needs_scan.then(|| Self::spawn_scan(root, &items));
         let mut picker = Self {
             items,
             query: String::new(),
             filtered: Vec::new(),
             selected: 0,
-            open_in_new_tab: false,
+            enter: WorktreeEnter::SwitchRoot,
             matcher: SkimMatcherV2::default(),
-            changed_rx,
+            details_rx,
             cache_key,
         };
         picker.refresh();
         picker
     }
 
+    /// Scans counts, base standing and agents for `items` on a worker thread.
+    fn spawn_scan(
+        root: &std::path::Path,
+        items: &[crate::git::WorktreeItem],
+    ) -> Receiver<Vec<WorktreeDetails>> {
+        let worktrees: Vec<(PathBuf, Option<String>)> = items
+            .iter()
+            .map(|item| (item.worktree.path.clone(), item.worktree.branch.clone()))
+            .collect();
+        let root = root.to_path_buf();
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("mantis-worktree-info".into())
+            .spawn(move || {
+                let base_ref = crate::git::default_base_ref(&root);
+                let agents =
+                    crate::agents::detect(&worktrees, &crate::agents::AgentHomes::from_env());
+                let updates = worktrees
+                    .into_iter()
+                    .zip(agents)
+                    .map(|((path, _), agents)| WorktreeDetails {
+                        changed: crate::git::repo_info(&path).map_or(0, |info| info.total_changed),
+                        base: base_ref
+                            .as_deref()
+                            .and_then(|base| crate::git::base_stats(&path, base)),
+                        agents,
+                        path,
+                    })
+                    .collect();
+                let _ = tx.send(updates);
+            })
+            .ok();
+        rx
+    }
+
     /// Builds the picker with Enter set to open the selection in a tab.
     pub fn new_tab(root: &std::path::Path) -> Self {
         let mut picker = Self::new(root);
-        picker.open_in_new_tab = true;
+        picker.enter = WorktreeEnter::NewTab;
         picker
     }
 
-    /// Applies any completed background changed-file count scan.
-    pub(crate) fn poll_changed_counts(&mut self) -> bool {
-        let Some(rx) = &self.changed_rx else {
+    /// Builds the agents view: Enter reviews the selection against its base.
+    pub fn agents(root: &std::path::Path) -> Self {
+        let mut picker = Self::new(root);
+        picker.enter = WorktreeEnter::Review;
+        picker
+    }
+
+    /// Applies a completed background scan, if one has arrived.
+    pub(crate) fn poll_details(&mut self) -> bool {
+        let Some(rx) = &self.details_rx else {
             return false;
         };
         let updates = match rx.try_recv() {
             Ok(updates) => updates,
             Err(mpsc::TryRecvError::Empty) => return false,
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.changed_rx = None;
+                self.details_rx = None;
                 return false;
             }
         };
-        self.changed_rx = None;
-        for (path, changed) in updates {
+        self.details_rx = None;
+        for details in updates {
             if let Some(item) = self
                 .items
                 .iter_mut()
-                .find(|item| item.worktree.path == path)
+                .find(|item| item.worktree.path == details.path)
             {
-                item.changed = changed;
+                item.changed = details.changed;
+                item.base = details.base;
+                item.agents = details.agents;
             }
         }
         worktree_cache()
@@ -153,6 +197,11 @@ impl WorktreePicker {
         true
     }
 
+    /// True while the background scan has not reported yet.
+    pub fn scanning(&self) -> bool {
+        self.details_rx.is_some()
+    }
+
     fn refresh(&mut self) {
         self.filtered = crate::search::fuzzy_refilter(
             &self.items,
@@ -167,11 +216,15 @@ impl WorktreePicker {
         self.selected = self.selected.min(self.filtered.len().saturating_sub(1));
     }
 
-    pub fn selected_path(&self) -> Option<std::path::PathBuf> {
+    /// The highlighted worktree.
+    pub fn selected_item(&self) -> Option<&crate::git::WorktreeItem> {
         self.filtered
             .get(self.selected)
             .and_then(|&i| self.items.get(i))
-            .map(|i| i.worktree.path.clone())
+    }
+
+    pub fn selected_path(&self) -> Option<std::path::PathBuf> {
+        self.selected_item().map(|i| i.worktree.path.clone())
     }
 }
 

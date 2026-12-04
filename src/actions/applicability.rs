@@ -47,7 +47,7 @@ impl ActionSpec {
             "file_history" => Applicability::GitRepoAndFile,
             "repo_commit_log" => Applicability::GitRepo,
             "git_mode_toggle" => Applicability::GitRepo,
-            "compare_against" => Applicability::GitRepo,
+            "compare_against" | "agents_view" => Applicability::GitRepo,
             "toggle_diff_staged" => Applicability::GitRepoAndDiffView,
             "toggle_diff_side_by_side" | "diff_hunk_next" | "diff_hunk_prev" => {
                 Applicability::DiffView

@@ -224,7 +224,7 @@ fn hint_worktree_picker_shows_new_tab_binding() {
 fn hint_worktree_new_tab_mode_shows_enter_activation() {
     let mut app = make_app();
     let mut picker = crate::search::WorktreePicker::for_test(vec![]);
-    picker.open_in_new_tab = true;
+    picker.enter = crate::search::WorktreeEnter::NewTab;
     app.overlays.worktree_picker = Some(picker);
     let text = render_bar(&app);
     assert!(text.contains("Enter open tab"));

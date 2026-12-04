@@ -325,7 +325,15 @@ pub static ACTIONS: &[ActionSpec] = &[
         help: Some("switch git worktree"),
         category: "Git",
         menu: Some(1),
-        description: Some("Browse branches and changed-file counts across worktrees"),
+        description: Some("Browse worktrees with their branches, changes and agents"),
+    },
+    ActionSpec {
+        id: "agents_view",
+        palette: Some("Agents view (worktrees, sessions, changes)"),
+        help: None,
+        category: "Git",
+        menu: Some(13),
+        description: Some("See which coding agent works in which worktree and review its changes"),
     },
     ActionSpec {
         id: "open_worktree_new_tab",
