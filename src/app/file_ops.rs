@@ -266,10 +266,16 @@ impl App {
         self.set_file_watch(None);
     }
 
-    /// Opens the currently selected file and selects it in the tree, expanding
-    /// parent directories as needed. Used when a file path is passed on the
-    /// command line.
+    /// Opens `path` and selects it in the tree, expanding parent directories
+    /// as needed. This is a jump: the location being left is recorded in the
+    /// jump list. Used by pickers, search results and the command line.
     pub fn open_and_reveal(&mut self, path: &Path) {
+        self.record_jump();
+        self.show_and_reveal(path);
+    }
+
+    /// [`App::open_and_reveal`] without recording a jump.
+    pub(super) fn show_and_reveal(&mut self, path: &Path) {
         if !path.exists() && self.git.status_map.get(path) == Some(&GitStatus::Deleted) {
             self.show_deleted(path);
         } else {

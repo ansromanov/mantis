@@ -58,6 +58,7 @@ mod fold;
 mod geometry;
 mod git_state;
 mod init;
+mod jump_list;
 mod key_handlers;
 mod lint;
 mod loader;
@@ -152,6 +153,8 @@ pub struct App {
     pub recent_ring: Vec<PathBuf>,
     /// Files pinned by the user for quick access within this workspace.
     pub bookmark_paths: Vec<PathBuf>,
+    /// Back/forward history of visited locations (see `jump_list.rs`).
+    pub(crate) jumps: jump_list::JumpList,
     /// Monotonically increasing counter bumped every time the tree is rebuilt.
     /// Used to invalidate the tree-filter cache.
     pub tree_revision: u64,

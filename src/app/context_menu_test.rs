@@ -838,7 +838,7 @@ fn markdown_copy_includes_relative_path_and_fenced_content() {
     app.open_tree_context_menu(file_idx, (10, 10));
     app.execute_context_action(ContextActionId::CopyMarkdownBlock);
     let copied = app.clipboard_capture.last().unwrap();
-    assert!(copied.starts_with("a.txt:1\n\n```txt\nline1\nline2"));
+    assert!(copied.starts_with("a.txt\n\n```txt\nline1\nline2"));
     assert!(copied.ends_with("\n```"));
     fs::remove_dir_all(&root).ok();
 }

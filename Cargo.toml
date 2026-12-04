@@ -28,7 +28,7 @@ panic = "abort"     # no unwinding tables; smaller binary
 
 [dependencies]
 ratatui = "0.30"
-crossterm = "0.29"
+crossterm = { version = "0.29", features = ["osc52"] }
 libc = "0.2"
 ignore = "0.4"
 fuzzy-matcher = "0.3"

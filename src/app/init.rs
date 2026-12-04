@@ -232,6 +232,7 @@ impl App {
             command_usage: crate::command_usage::UsageStats::load(),
             recent_ring: Vec::new(),
             bookmark_paths: Vec::new(),
+            jumps: Default::default(),
             geo: Default::default(),
             tree_revision: 0,
             tree_width: cfg.tree.width,

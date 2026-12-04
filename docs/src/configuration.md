@@ -193,7 +193,8 @@ which a test keeps in sync with the code. The letters:
 | `z` | | | word wrap |
 
 Non-letter keys: `?` help, `/` search, `.` hidden files, `0` reset column,
-`-`/`=` collapse/expand all, `[`/`]` tree width, `#` line numbers, `@` symbol
+`-`/`=` collapse/expand all, `[`/`]` tree width (tree) or jump back/forward
+(content), `#` line numbers, `@` symbol
 outline, `!` diagnostics, `&` filter lines, `Space` fold. Modifier keys:
 `Ctrl+P` palette, `Ctrl+T` find file, `Ctrl+F` content search, `Ctrl+R`
 reload, `Ctrl+O` recent files, `Ctrl+G` go to line, `Ctrl+E` editor, `Ctrl+B`
