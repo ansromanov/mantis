@@ -3,9 +3,13 @@
 
 A docs-only pull request needs no build or test run: the CI jobs keep their
 names (so required checks still report) but skip their steps. Documentation is
-Markdown anywhere, `docs/**`, `media/**` and `LICENSE`. Everything else counts
-as code, including `mantis.toml` and `release-info.toml`, which the binary
-embeds.
+Markdown anywhere, everything under `docs/` (the mdBook sources, its
+`book.toml`, theme and VHS tapes) and `media/` (screenshots, casts), and
+`LICENSE`; nothing under those two directories is compiled into the binary.
+Everything else counts as code, including `mantis.toml` and
+`release-info.toml`, which the binary embeds. A rename or deletion always runs
+the tests: the help popup's tests check that the `docs/src` pages it links to
+exist.
 
 Usage: docs-only.py BASE   (for example origin/main; run from the repository root)
 Prints `docs_only=true|false`; appends the same line to $GITHUB_OUTPUT when set.
@@ -21,16 +25,23 @@ import sys
 DOCS = re.compile(r"\.md$|^docs/|^media/|^LICENSE$")
 
 
-def docs_only(paths: list[str]) -> bool:
-    """True when every changed path is documentation (and there is at least one)."""
-    return bool(paths) and all(DOCS.search(path) for path in paths)
+def docs_only(changes: list[tuple[str, str]]) -> bool:
+    """True when every change (git status letter, path) adds or modifies
+    documentation, and there is at least one."""
+    return bool(changes) and all(
+        status[:1] in ("A", "M") and DOCS.search(path) for status, path in changes
+    )
 
 
-def changed_paths(base: str) -> list[str]:
+def changed_paths(base: str) -> list[tuple[str, str]]:
     out = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...HEAD"], capture_output=True, text=True, check=True
+        ["git", "diff", "--name-status", f"{base}...HEAD"], capture_output=True, text=True, check=True
     ).stdout
-    return [line for line in out.splitlines() if line]
+    changes = []
+    for line in out.splitlines():
+        status, *paths = line.split("\t")
+        changes.append((status, paths[-1]))
+    return changes
 
 
 def main() -> int:
