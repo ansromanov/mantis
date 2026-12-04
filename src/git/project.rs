@@ -5,6 +5,11 @@
 //! repository's directory name (`mantis`), shown in front of the worktree's
 //! own name so `feat` reads as `mantis/feat`. Reading one small file per root,
 //! memoised, keeps this off the git CLI and out of the draw loop's cost.
+//!
+//! The memo lives for the process: a worktree moved or repaired while mantis
+//! runs keeps its old label until restart. Layouts other than `<project>/.git`
+//! and `<project>.git` (e.g. `git init --separate-git-dir`) are labelled by the
+//! common dir's name, since the main worktree's path is not recorded there.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +25,7 @@ pub fn worktree_project(root: &Path) -> Option<String> {
     }
     let project = std::fs::read_to_string(root.join(".git"))
         .ok()
+        .filter(|text| is_worktree_admin_dir(root, text))
         .and_then(|text| project_from_gitdir_file(&text));
     if let Ok(mut c) = cache.lock() {
         c.insert(root.to_path_buf(), project.clone());
@@ -40,11 +46,21 @@ pub fn worktree_label(root: &Path) -> String {
     }
 }
 
+/// Whether the `.git` pointer names a linked worktree's admin dir, which holds
+/// a `commondir` file; a submodule's `modules/<path>` dir does not, even under
+/// a directory that happens to be called `worktrees`.
+fn is_worktree_admin_dir(root: &Path, text: &str) -> bool {
+    let Some(gitdir) = text.lines().next().and_then(|l| l.strip_prefix("gitdir:")) else {
+        return false;
+    };
+    root.join(gitdir.trim()).join("commondir").is_file()
+}
+
 /// Parses a linked worktree's `.git` file. The pointer names
 /// `<common dir>/worktrees/<name>`; the project is the directory holding the
 /// common dir (`/work/mantis/.git` gives `mantis`), or the common dir itself
 /// without `.git` for a bare repository (`/work/mantis.git` gives `mantis`).
-pub(crate) fn project_from_gitdir_file(text: &str) -> Option<String> {
+fn project_from_gitdir_file(text: &str) -> Option<String> {
     let gitdir = Path::new(text.lines().next()?.strip_prefix("gitdir:")?.trim());
     let worktrees = gitdir.parent()?;
     if worktrees.file_name()? != "worktrees" {

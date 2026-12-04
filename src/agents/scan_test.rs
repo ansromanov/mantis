@@ -306,3 +306,21 @@ fn the_tail_starts_at_a_line_boundary() {
     let tail = read_tail(&path).unwrap();
     assert_eq!(tail, "{\"cwd\":\"/last\"}\n");
 }
+
+#[test]
+fn a_tail_without_a_line_boundary_is_kept_whole() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("one-line.jsonl");
+    fs::write(&path, "y".repeat(HEAD_BYTES + 10)).unwrap();
+    assert_eq!(read_tail(&path).unwrap().len(), HEAD_BYTES);
+}
+
+#[test]
+fn a_tail_cut_inside_a_character_drops_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("partial.jsonl");
+    let mut bytes = b"{\"cwd\":\"/a\"}\n".to_vec();
+    bytes.extend_from_slice(&"é".as_bytes()[..1]);
+    fs::write(&path, bytes).unwrap();
+    assert_eq!(read_tail(&path).unwrap(), "{\"cwd\":\"/a\"}\n");
+}

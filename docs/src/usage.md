@@ -581,7 +581,7 @@ worktree; a background scan then fills in the columns:
 | Column | Meaning |
 | --- | --- |
 | marker | `●` an agent session wrote in the last two minutes, `○` an older session |
-| WORKTREE / BRANCH | the worktree directory and its branch; a linked worktree is prefixed with its project (`mantis/feat`), as is its tab in the workspace list |
+| WORKTREE / BRANCH | the worktree directory and its branch; a linked worktree is prefixed with its project (`mantis/feat`), as is its tab in the workspace list while that label is unique among open tabs |
 | VS BASE | commits ahead (`↑`) and behind (`↓`) the default branch |
 | COMMIT | files changed by the branch's commits since the merge-base |
 | DIRTY | uncommitted files (staged, unstaged and untracked) |

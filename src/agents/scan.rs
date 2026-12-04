@@ -310,6 +310,11 @@ pub(super) fn read_head(path: &Path) -> Option<String> {
     let file = fs::File::open(path).ok()?;
     let mut buf = Vec::with_capacity(8 * 1024);
     file.take(HEAD_BYTES as u64).read_to_end(&mut buf).ok()?;
+    valid_utf8_prefix(buf)
+}
+
+/// `buf` up to its last whole UTF-8 character.
+fn valid_utf8_prefix(buf: Vec<u8>) -> Option<String> {
     match String::from_utf8(buf) {
         Ok(text) => Some(text),
         Err(error) => {
@@ -321,7 +326,8 @@ pub(super) fn read_head(path: &Path) -> Option<String> {
     }
 }
 
-/// The last `HEAD_BYTES` of `path`, starting at a line boundary.
+/// The last `HEAD_BYTES` of `path`, starting at a line boundary when the
+/// window has one (a window inside a single long line is kept whole).
 fn read_tail(path: &Path) -> Option<String> {
     let mut file = fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
@@ -330,13 +336,10 @@ fn read_tail(path: &Path) -> Option<String> {
     let mut buf = Vec::with_capacity((len - start) as usize);
     file.read_to_end(&mut buf).ok()?;
     if start > 0 {
-        let cut = buf
-            .iter()
-            .position(|&b| b == b'\n')
-            .map_or(buf.len(), |i| i + 1);
+        let cut = buf.iter().position(|&b| b == b'\n').map_or(0, |i| i + 1);
         buf.drain(..cut);
     }
-    Some(String::from_utf8_lossy(&buf).into_owned())
+    valid_utf8_prefix(buf)
 }
 
 fn canonical(path: &Path) -> PathBuf {
