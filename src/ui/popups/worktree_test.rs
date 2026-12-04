@@ -123,9 +123,11 @@ fn footer_names_the_path_base_and_other_agents() {
         session(crate::agents::Agent::Claude),
         session(crate::agents::Agent::Aider),
     ];
+    // The footer shows the path as the platform writes it (`\` on Windows).
+    let path = row.worktree.path.display().to_string();
     let picker = crate::search::WorktreePicker::for_test(vec![row]);
     let footer = footer_line(&picker);
-    assert!(footer.contains("/work/agent-a"), "{footer}");
+    assert!(footer.contains(&path), "{footer}");
     assert!(footer.contains("base origin/main @ 0123456"), "{footer}");
     assert!(footer.contains("also aider"), "{footer}");
 }
