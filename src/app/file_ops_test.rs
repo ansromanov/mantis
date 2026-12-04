@@ -1298,6 +1298,7 @@ fn show_repo_log_compare_rejects_unresolvable_selected_revision() {
         date: "2024-01-01".to_string(),
         author: "T".to_string(),
         subject: "x".to_string(),
+        ..Default::default()
     }];
     state.filtered = vec![0];
     state.selected = 0;

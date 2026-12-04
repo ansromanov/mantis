@@ -42,6 +42,7 @@ fn draw_history_some_does_not_panic() {
             date: "2024-01-01".into(),
             author: "Test".into(),
             subject: "test commit".into(),
+            ..Default::default()
         }],
     ));
     let backend = TestBackend::new(80, 24);

@@ -275,12 +275,12 @@ impl App {
         self.mark_session_dirty();
     }
 
-    fn show_commit_diff(&mut self, path: &std::path::Path) {
+    pub(super) fn show_commit_diff(&mut self, path: &std::path::Path) {
         let Some(rev) = self.git.commit_base.clone() else {
             return;
         };
         let short = crate::git::short_revision(&self.root, &rev).unwrap_or(rev.clone());
-        let diff = crate::git::file_commit_diff(&self.root, &rev, path);
+        let diff = crate::git::file_commit_diff(&self.root, &rev, &[path]);
         self.show_diff(path, &short, &diff, None);
         self.viewing_revision = None;
         self.viewing_revision_hash = None;

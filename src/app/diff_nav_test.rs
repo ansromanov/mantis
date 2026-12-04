@@ -316,3 +316,136 @@ fn diff_hunk_rows_finds_all_hunks_in_unified_diff() {
     assert_eq!(rows, vec![4, 9, 14]);
     fs::remove_dir_all(&root).ok();
 }
+
+// -- crossing file boundaries in git mode -------------------------------------
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.email=t@e.x", "-c", "user.name=T"])
+        .args(args)
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "git {args:?} failed");
+}
+
+/// A repo with `a.txt` and `b.txt` each changed in two far-apart places (two
+/// hunks each), `c.txt` unchanged and `d.txt` deleted, opened in git mode on
+/// `a.txt`.
+fn git_mode_app() -> (tempfile::TempDir, App) {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    git(d, &["init", "-q"]);
+    let body: String = (1..=40).map(|i| format!("line {i}\n")).collect();
+    for name in ["a.txt", "b.txt", "c.txt", "d.txt"] {
+        fs::write(d.join(name), &body).unwrap();
+    }
+    git(d, &["add", "."]);
+    git(d, &["commit", "-q", "-m", "init"]);
+    let changed = body
+        .replace("line 2\n", "line 2 changed\n")
+        .replace("line 38\n", "line 38 changed\n");
+    fs::write(d.join("a.txt"), &changed).unwrap();
+    fs::write(d.join("b.txt"), &changed).unwrap();
+    fs::remove_file(d.join("d.txt")).unwrap();
+    let root = d.canonicalize().unwrap();
+    let mut app = app_for(&root);
+    app.toggle_git_mode();
+    app.pump_loads();
+    let a = root.join("a.txt");
+    if let Some(i) = app.nodes.iter().position(|n| n.path == a) {
+        app.tree_selected = i;
+    }
+    app.show_working_tree_diff(&a);
+    app.geo.content_area = Rect::new(0, 0, 80, 5);
+    (dir, app)
+}
+
+fn current_name(app: &App) -> String {
+    app.current_file
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn hunk_index(app: &App) -> Option<usize> {
+    app.diff_hunk_rows()
+        .iter()
+        .position(|&r| r == app.content_scroll)
+}
+
+#[test]
+fn next_hunk_past_the_last_one_opens_the_next_changed_file() {
+    let (_dir, mut app) = git_mode_app();
+    app.diff_next_hunk();
+    app.diff_next_hunk();
+    assert_eq!(
+        (current_name(&app), hunk_index(&app)),
+        ("a.txt".into(), Some(1))
+    );
+
+    app.diff_next_hunk();
+    assert_eq!(current_name(&app), "b.txt");
+    assert_eq!(hunk_index(&app), Some(0), "lands on the first hunk");
+    let selected = app.nodes.get(app.tree_selected).map(|n| n.path.clone());
+    assert_eq!(selected, app.current_file, "tree selection follows");
+}
+
+#[test]
+fn prev_hunk_before_the_first_one_opens_the_previous_file_at_its_last_hunk() {
+    let (_dir, mut app) = git_mode_app();
+    app.diff_next_hunk();
+    app.diff_next_hunk();
+    app.diff_next_hunk(); // b.txt, first hunk
+    app.diff_prev_hunk();
+    assert_eq!(current_name(&app), "a.txt");
+    assert_eq!(hunk_index(&app), Some(1), "lands on the last hunk");
+}
+
+#[test]
+fn next_hunk_walks_into_a_deleted_file_and_shows_its_removal() {
+    let (_dir, mut app) = git_mode_app();
+    for _ in 0..5 {
+        app.diff_next_hunk();
+    }
+    assert_eq!(current_name(&app), "d.txt");
+    assert!(app.doc.is_diff, "a deleted file shows its removal diff");
+    assert!(app.doc.content.iter().any(|l| l == "-line 1"));
+}
+
+#[test]
+fn next_hunk_at_the_end_of_the_last_file_stays_and_says_so() {
+    let (_dir, mut app) = git_mode_app();
+    for _ in 0..12 {
+        app.diff_next_hunk();
+    }
+    assert_eq!(current_name(&app), "d.txt");
+    let msg = app.status_message.as_ref().map(|m| m.text.clone());
+    assert!(
+        msg.as_deref().unwrap_or("").contains("last change"),
+        "status was {msg:?}"
+    );
+}
+
+#[test]
+fn hunk_nav_stays_within_the_file_outside_git_mode() {
+    let (_dir, mut app) = git_mode_app();
+    app.git.mode = false;
+    for _ in 0..4 {
+        app.diff_next_hunk();
+    }
+    assert_eq!(current_name(&app), "a.txt");
+}
+
+#[test]
+fn next_hunk_crosses_once_the_view_cannot_scroll_further() {
+    // The whole diff fits: the remaining hunks are already on screen, so the
+    // next press must move on instead of trying to scroll past the end.
+    let (_dir, mut app) = git_mode_app();
+    app.geo.content_area = Rect::new(0, 0, 80, 40);
+    app.diff_next_hunk();
+    assert_eq!(current_name(&app), "b.txt");
+}

@@ -77,3 +77,35 @@ fn draw_diff_info_bar_side_by_side_layout_label() {
         "expected side-by-side: {row_str}"
     );
 }
+
+fn header_row(app: &App) -> String {
+    let backend = TestBackend::new(100, 1);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| draw_diff_info_bar(f, app, Rect::new(0, 0, 100, 1)))
+        .unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..100)
+        .map(|x| buffer[(x, 0)].symbol().chars().next().unwrap_or(' '))
+        .collect()
+}
+
+#[test]
+fn working_diff_hint_names_the_mode_switch_not_staging() {
+    let mut app = test_app();
+    app.doc.content = vec!["@@ -1 +1 @@".to_string()];
+    let row = header_row(&app);
+    assert!(row.contains("[s] mode"), "row: {row}");
+    assert!(!row.contains("stage "), "mantis never stages: {row}");
+}
+
+#[test]
+fn revision_diff_header_names_the_commit_instead_of_a_diff_mode() {
+    let mut app = test_app();
+    app.doc.content = vec!["@@ -1 +1 @@".to_string()];
+    app.viewing_revision = Some("abc1234".to_string());
+    let row = header_row(&app);
+    assert!(row.contains("Commit abc1234"), "row: {row}");
+    assert!(!row.contains("Diff: all"), "row: {row}");
+    assert!(!row.contains("[s]"), "s does not apply to a commit: {row}");
+}

@@ -178,13 +178,16 @@ pub(crate) fn draw_content(f: &mut Frame, app: &mut App, area: Rect) {
 
     // ln_width, ln_lines, content_lines, fold_gutter_rows
     let (ln_width, mut ln_lines, mut content_lines, mut new_fold_gutter_rows) = if app.doc.is_diff {
-        // Diff view: iterate all highlighted lines (diffs are never large).
-        let lines = app
-            .doc
-            .highlighted
+        // Diff view: only the visible window, like every other view; the
+        // paragraph is drawn unscrolled, so materialising from line 0 would
+        // pin the view to the top of the diff.
+        let end = visible_end.min(app.doc.highlighted.len());
+        let start = render_scroll.min(end);
+        let lines = app.doc.highlighted[start..end]
             .iter()
             .enumerate()
-            .map(|(i, spans)| {
+            .map(|(offset, spans)| {
+                let i = start + offset;
                 let regions_owned: Vec<(Style, String)> =
                     spans.iter().map(|(s, t)| (*s, t.clone())).collect();
                 Line::from(if let Some(s) = in_file_search {
