@@ -64,5 +64,33 @@ class WaitForReviewTests(unittest.TestCase):
         self.assertEqual(decide("owner", "feat: x", [lookalike], 10)[0], "wait")
 
 
+class CollectTests(unittest.TestCase):
+    def pages(self, sizes):
+        """A fake API: pages of the given sizes; returns (fetch_page, calls)."""
+        total = sum(sizes)
+        calls = []
+
+        def fetch(page):
+            calls.append(page)
+            return [{"name": f"run{page}-{i}"} for i in range(sizes[page - 1])], total
+
+        return fetch, calls
+
+    def test_follows_every_page(self):
+        fetch, calls = self.pages([100, 100, 7])
+        self.assertEqual(len(wfr.collect(fetch)), 207)
+        self.assertEqual(calls, [1, 2, 3])
+
+    def test_stops_after_a_short_page(self):
+        fetch, calls = self.pages([3])
+        self.assertEqual(len(wfr.collect(fetch)), 3)
+        self.assertEqual(calls, [1])
+
+    def test_a_full_last_page_needs_no_extra_request(self):
+        fetch, calls = self.pages([100, 100])
+        self.assertEqual(len(wfr.collect(fetch)), 200)
+        self.assertEqual(calls, [1, 2])
+
+
 if __name__ == "__main__":
     unittest.main()
