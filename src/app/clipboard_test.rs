@@ -28,14 +28,6 @@ fn app_with_main(root: &std::path::Path) -> App {
     app
 }
 
-/// `src/main.rs` with the platform's separator, as references are written.
-fn rel() -> String {
-    std::path::Path::new("src")
-        .join("main.rs")
-        .display()
-        .to_string()
-}
-
 fn copied(app: &App) -> &str {
     app.clipboard_capture
         .last()
@@ -53,7 +45,7 @@ fn copy_reference_gives_relative_path_and_cursor_line() {
     let mut app = app_with_main(&root);
     app.active_line = 2;
     assert!(app.dispatch_action_id("copy_reference"));
-    assert_eq!(copied(&app), format!("{}:3", rel()));
+    assert_eq!(copied(&app), "src/main.rs:3");
     assert_eq!(
         app.status_message.as_ref().map(|m| m.text.as_str()),
         Some("copied reference")
@@ -67,11 +59,11 @@ fn copy_reference_with_a_selection_gives_the_line_range() {
     let mut app = app_with_main(&root);
     select(&mut app, (2, 4), (1, 0));
     assert!(app.dispatch_action_id("copy_reference"));
-    assert_eq!(copied(&app), format!("{}:2-3", rel()));
+    assert_eq!(copied(&app), "src/main.rs:2-3");
     // A drag that ends at column 0 of the next line does not include it.
     select(&mut app, (1, 0), (2, 0));
     assert!(app.dispatch_action_id("copy_reference"));
-    assert_eq!(copied(&app), format!("{}:2", rel()));
+    assert_eq!(copied(&app), "src/main.rs:2");
     fs::remove_dir_all(&root).ok();
 }
 
@@ -84,10 +76,7 @@ fn markdown_block_of_a_selection_has_a_range_header_and_language() {
     assert!(app.dispatch_action_id("copy_markdown_block"));
     assert_eq!(
         copied(&app),
-        format!(
-            "{}:2-3\n\n```rs\n    let a = 1;\n    let b = 2;\n```",
-            rel()
-        )
+        "src/main.rs:2-3\n\n```rs\n    let a = 1;\n    let b = 2;\n```"
     );
     assert_eq!(
         app.status_message.as_ref().map(|m| m.text.as_str()),
@@ -104,10 +93,7 @@ fn markdown_block_without_a_selection_is_the_whole_file() {
     assert!(app.dispatch_action_id("copy_markdown_block"));
     assert_eq!(
         copied(&app),
-        format!(
-            "{}\n\n```rs\nfn main() {{\n    let a = 1;\n    let b = 2;\n}}\n```",
-            rel()
-        )
+        "src/main.rs\n\n```rs\nfn main() {\n    let a = 1;\n    let b = 2;\n}\n```"
     );
     fs::remove_dir_all(&root).ok();
 }
