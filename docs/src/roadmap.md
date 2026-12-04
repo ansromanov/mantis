@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-11-22. Living document — the epics linked below are the
+> Last updated: 2026-12-04. Living document — the epics linked below are the
 > source of truth for status; this page explains the *why* and the sequencing.
 
 ## Positioning: the reading tool for the AI era
@@ -50,6 +50,10 @@ git status/diff, side-by-side rendering) — this pillar composes them:
   that refreshes while the agent edits; hunk-walking across files; per-file
   "seen" marks.
 - **Session summary** — on quit, a plain-text list of files/hunks reviewed.
+- **Agents view** ([#989](https://github.com/ansromanov/mantis/issues/989)) —
+  which coding agent (Claude Code, Codex, opencode, Aider, ...) works or worked
+  in which worktree, what it was asked, whether it is still active, and one
+  review of everything it changed against the base branch.
 
 ### 2. Machine interface
 *Epic: [#470](https://github.com/ansromanov/mantis/issues/470)*
@@ -82,6 +86,9 @@ just code:
 ### 4. Reading UX polish
 *Epic: [#472](https://github.com/ansromanov/mantis/issues/472)*
 
+Content search upgrades — scope filters, query history, result export — are
+tracked in [#988](https://github.com/ansromanov/mantis/issues/988).
+
 Continuous ergonomics investment: theme live preview, scrollable help,
 onboarding hints, regex/case search toggles, sticky scroll, bookmarks, a
 context menu, a jump-back navigation stack, line wrap, search result counts.
@@ -110,8 +117,30 @@ results are present on the first painted frame:
 ### 6. File-type coverage
 *Epic: [#602](https://github.com/ansromanov/mantis/issues/602)*
 
-- **Syntax packs** (`.sublime-syntax`, embedded in the binary): TOML, TypeScript/TSX, Dockerfile, Nginx, Justfile, Terraform bundled; PowerShell and Jinja2/Go-template next.
+- **Syntax packs** (`.sublime-syntax`, embedded in the binary): TOML, TypeScript/TSX, Dockerfile, Nginx, Justfile, Terraform, Go templates bundled, on top of syntect's defaults (C, C++, C#, Go, Python, JS, Shell, Makefile, YAML, XML, Lua, SQL, ...).
 - **Rich viewers** (built in): Markdown, JSON/JSONL, CSV/TSV and images shipped; SQLite/DB views planned.
+
+#### Next, from the maintainer's own projects
+
+Ordered by what the active projects use (Rust, C++ audio plugins with JUCE and
+CMake, a Qt/QML desktop app, Rust TUIs for Windows tooling, Python and Go
+services, Terraform, Helm, shell dotfiles):
+
+| Priority | File types | Gap today | Work |
+|---|---|---|---|
+| 1 | C / C++ (`.c .h .cpp .hpp .cc .inl`), C# (`.cs`), Java, Kotlin | highlighted, but **no folding** | add to the brace fold detector; symbol outline patterns for classes, functions, namespaces |
+| 1 | CMake (`CMakeLists.txt`, `.cmake`) | no highlighting, no folding | syntax pack; fold `if/endif`, `function/endfunction`, `macro/endmacro`, `foreach/endforeach` |
+| 1 | QML (`.qml`), Qt project files (`.qrc .ui` as XML, `.pro .pri`) | QML has neither; Qt XML files not mapped | QML syntax pack + brace folding; map `.qrc`/`.ui`/`.ts` (Qt Linguist) to XML |
+| 2 | INI-family highlighting (`.ini .cfg .conf .desktop .service .timer`) | folded, but **not highlighted** | small INI syntax pack shared by all of them |
+| 2 | PowerShell (`.ps1 .psm1 .psd1`) | none | syntax pack (already planned) + brace folding |
+| 2 | JUCE / Apple metadata (`.jucer`, `.plist`, `.entitlements`) | not mapped | map to XML; show bundle id / version as status-bar facts |
+| 2 | Helm (`templates/*.yaml` with `{{ }}`, `values.yaml`, `Chart.yaml`) | Go-template syntax exists but YAML-with-templates is detected as plain YAML | detect chart templates by path and use the template syntax |
+| 3 | Lua, Swift, Objective-C++ (`.mm`), GLSL/HLSL shaders | Lua/ObjC highlighted, no folding; Swift and shaders none | brace folding for the highlighted ones; Swift and GLSL syntax packs |
+| 3 | Protobuf (`.proto`), `.editorconfig`, `.gitattributes`, `.env.*` variants | none / partial | small syntax packs or mappings |
+| 3 | Audio-adjacent data: `.vstpreset`/`.fxp` (binary, show a hex/info view), REAPER project `.rpp` (text, nested `<...>` blocks) | none | `.rpp` folding by `<`/`>` blocks; binary presets get the existing binary-file view with a size/format line |
+
+Every row stays inside the non-goals: built into the binary, zero config, no
+runtime plugin loading.
 
 ---
 
