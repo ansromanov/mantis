@@ -100,6 +100,28 @@ jobs:
           PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
 
+  review-bot:
+    name: review bot finished
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      checks: read
+      pull-requests: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests of the gate scripts
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Wait for the review bot to finish
+        run: python3 scripts/wait-for-review.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+
   deny:
     name: licenses, bans, sources
     runs-on: ubuntu-latest
