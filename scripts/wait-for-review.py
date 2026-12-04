@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Tuple
 
 BOT_CHECK = "Kilo Code Review"
 APPEAR = 5 * 60
-FINISH = 20 * 60
+FINISH = 45 * 60
 POLL = 15
 EXEMPT_AUTHORS = {"dependabot[bot]", "app/dependabot"}
 # The release pull request is generated (scripts/release-pr.sh): its title starts with this.
