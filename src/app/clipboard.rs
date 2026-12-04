@@ -96,12 +96,11 @@ impl App {
         self.copy_to_clipboard(markdown_block(&header, path, body), "markdown block");
     }
 
-    /// `path` relative to the viewer root when it is inside it.
+    /// `path` relative to the viewer root when it is inside it, with `/`
+    /// separators on every platform (what editors, agents and forges expect).
     fn relative_display(&self, path: &Path) -> String {
-        path.strip_prefix(&self.root)
-            .unwrap_or(path)
-            .display()
-            .to_string()
+        let relative = path.strip_prefix(&self.root).unwrap_or(path);
+        forward_slashes(relative)
     }
 
     /// The `:line` / `:start-end` suffix for the selection or cursor line, or
@@ -132,6 +131,16 @@ impl App {
             end
         };
         Some((start, end))
+    }
+}
+
+/// `path` as text with `/` between components, even on Windows.
+fn forward_slashes(path: &Path) -> String {
+    let text = path.display().to_string();
+    if std::path::MAIN_SEPARATOR == '/' {
+        text
+    } else {
+        text.replace(std::path::MAIN_SEPARATOR, "/")
     }
 }
 

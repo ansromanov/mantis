@@ -124,3 +124,9 @@ fn osc52_sequence_carries_base64_text() {
     write_osc52(&mut out, "hi").unwrap();
     assert_eq!(out, b"\x1b]52;c;aGk=\x1b\\");
 }
+
+#[test]
+fn reference_paths_use_forward_slashes() {
+    let nested = std::path::Path::new("src").join("app").join("mod.rs");
+    assert_eq!(forward_slashes(&nested), "src/app/mod.rs");
+}
