@@ -581,7 +581,7 @@ worktree; a background scan then fills in the columns:
 | Column | Meaning |
 | --- | --- |
 | marker | `●` an agent session wrote in the last two minutes, `○` an older session |
-| WORKTREE / BRANCH | the worktree directory and its branch |
+| WORKTREE / BRANCH | the worktree directory and its branch; a linked worktree is prefixed with its project (`mantis/feat`), as is its tab in the workspace list while that label is unique among open tabs |
 | VS BASE | commits ahead (`↑`) and behind (`↓`) the default branch |
 | COMMIT | files changed by the branch's commits since the merge-base |
 | DIRTY | uncommitted files (staged, unstaged and untracked) |
@@ -611,7 +611,7 @@ and is cached for a few seconds. Unknown formats are skipped quietly.
 
 | Agent | Where Mantis looks |
 | --- | --- |
-| Claude Code | `$CLAUDE_CONFIG_DIR/projects/<encoded cwd>/*.jsonl` (default `~/.claude`) |
+| Claude Code | `$CLAUDE_CONFIG_DIR/projects/<encoded cwd>/*.jsonl` and the subagents they launch (`<session>/subagents/*.jsonl`, titled by their description); a session belongs to the worktree it was last working in (default `~/.claude`) |
 | Codex CLI | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`) |
 | opencode | session JSON files under `$XDG_DATA_HOME/opencode/storage/session` (default `~/.local/share/opencode`) |
 | Aider | `.aider.chat.history.md` in the worktree |

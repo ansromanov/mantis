@@ -90,7 +90,7 @@ struct ClaudeTitle<'a> {
 
 /// The non-blank lines of a head. A line cut off by the head limit is not
 /// valid JSON, so the record parsers skip it like any other unknown line.
-fn complete_lines(head: &str) -> impl Iterator<Item = &str> {
+fn complete_lines(head: &str) -> impl DoubleEndedIterator<Item = &str> {
     head.lines().map(str::trim).filter(|l| !l.is_empty())
 }
 
@@ -116,6 +116,32 @@ fn content_title(content: &Content<'_>, part_kind: &str) -> Option<String> {
 }
 
 /// Parses the head of a Claude Code `<session>.jsonl`.
+/// The last `cwd` recorded in `text` (JSON lines, newest last). Claude Code
+/// writes the working directory on every record, so a session that moved into
+/// a worktree (`EnterWorktree`, `cd`) is found where it is now, not where it
+/// started.
+pub fn last_cwd(text: &str) -> Option<String> {
+    complete_lines(text)
+        .rev()
+        .filter(|line| line.contains("\"cwd\""))
+        .find_map(|line| match serde_json::from_str(line) {
+            Ok(CwdRecord { cwd: Some(cwd) }) => Some(cwd.into_owned()),
+            _ => None,
+        })
+}
+
+/// The `description` a Claude Code subagent was launched with, from its
+/// `agent-<id>.meta.json`.
+pub fn subagent_description(meta: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Meta<'a> {
+        #[serde(borrow)]
+        description: Option<Cow<'a, str>>,
+    }
+    let meta: Meta = serde_json::from_str(meta).ok()?;
+    one_line(&meta.description?)
+}
+
 pub fn parse_claude(head: &str) -> ParsedSession {
     let mut parsed = ParsedSession::default();
     let mut custom_title = None;

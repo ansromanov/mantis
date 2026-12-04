@@ -143,13 +143,10 @@ impl WorktreeItem {
         }
     }
 
-    /// The worktree directory's name.
-    pub fn name(&self) -> &str {
-        self.worktree
-            .path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("/")
+    /// The worktree's directory name, prefixed with its project for a linked
+    /// worktree (`mantis/feat`).
+    pub fn name(&self) -> String {
+        super::worktree_label(&self.worktree.path)
     }
 
     /// The text the fuzzy filter matches: name, branch, flags, agents and

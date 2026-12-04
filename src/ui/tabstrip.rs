@@ -227,11 +227,22 @@ pub(crate) fn draw_workspace_list(
     area
 }
 
-/// Produces the shortest trailing path suffix that uniquely identifies a tab.
+/// Produces the shortest trailing path suffix that uniquely identifies a tab,
+/// or `project/worktree` for a linked worktree.
 fn unique_tab_label(tabs: &Tabs, index: usize) -> String {
     let Some(app) = tabs.apps.get(index) else {
         return String::new();
     };
+    // A linked worktree reads as `project/worktree` while that is unique.
+    if crate::git::worktree_project(&app.root).is_some() {
+        let label = crate::git::worktree_label(&app.root);
+        let unique = tabs.apps.iter().enumerate().all(|(other_index, other)| {
+            other_index == index || crate::git::worktree_label(&other.root) != label
+        });
+        if unique {
+            return label;
+        }
+    }
     let parts = app
         .root
         .components()

@@ -227,3 +227,100 @@ fn from_env_reads_nothing_under_the_test_harness() {
     assert!(homes.codex_sessions.is_none());
     assert!(homes.opencode_sessions.is_none());
 }
+
+#[test]
+fn claude_subagents_are_found_in_their_worktree_with_their_description() {
+    let f = fixture();
+    let projects = f.store.join("claude/projects");
+    // The parent session runs in the main worktree; its subagent was launched
+    // into worktree B and is stored under the parent's project directory.
+    let session = projects.join(claude_project_dir_name(&f.wt_a));
+    write_aged(
+        &session.join("parent.jsonl"),
+        &claude_line(&f.wt_a, "coordinate the work"),
+        Duration::from_secs(600),
+    );
+    let subagents = session.join("parent").join("subagents");
+    write_aged(
+        &subagents.join("agent-1.jsonl"),
+        &claude_line(&f.wt_b, "a very long brief the user never typed"),
+        Duration::from_secs(5),
+    );
+    write_aged(
+        &subagents.join("agent-1.meta.json"),
+        r#"{"agentType":"general-purpose","description":"Fix the parser"}"#,
+        Duration::from_secs(5),
+    );
+    let homes = AgentHomes {
+        claude_projects: Some(projects),
+        ..AgentHomes::default()
+    };
+    let found = detect(&worktrees(&f), &homes);
+    assert_eq!(found[0][0].title.as_deref(), Some("coordinate the work"));
+    assert_eq!(found[1][0].agent, Agent::Claude);
+    assert_eq!(found[1][0].title.as_deref(), Some("Fix the parser"));
+}
+
+#[test]
+fn a_claude_session_that_moved_into_a_worktree_belongs_to_it() {
+    let f = fixture();
+    let projects = f.store.join("claude/projects");
+    let text = format!(
+        "{}{}",
+        claude_line(&f.wt_a, "set up a worktree and fix it"),
+        claude_line(&f.wt_b, "follow-up")
+    );
+    write_aged(
+        &projects
+            .join(claude_project_dir_name(&f.wt_a))
+            .join("s.jsonl"),
+        &text,
+        Duration::from_secs(5),
+    );
+    let homes = AgentHomes {
+        claude_projects: Some(projects),
+        ..AgentHomes::default()
+    };
+    let found = detect(&worktrees(&f), &homes);
+    assert!(
+        found[0].iter().all(|s| s.agent != Agent::Claude),
+        "{found:?}"
+    );
+    assert_eq!(found[1][0].agent, Agent::Claude);
+    assert_eq!(
+        found[1][0].title.as_deref(),
+        Some("set up a worktree and fix it")
+    );
+}
+
+#[test]
+fn the_tail_starts_at_a_line_boundary() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("big.jsonl");
+    let filler = "x".repeat(HEAD_BYTES);
+    fs::write(
+        &path,
+        format!("{{\"cwd\":\"/first\",\"pad\":\"{filler}\"}}\n{{\"cwd\":\"/last\"}}\n"),
+    )
+    .unwrap();
+    let tail = read_tail(&path).unwrap();
+    assert_eq!(tail, "{\"cwd\":\"/last\"}\n");
+}
+
+#[test]
+fn a_tail_without_a_line_boundary_is_kept_whole() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("one-line.jsonl");
+    fs::write(&path, "y".repeat(HEAD_BYTES + 10)).unwrap();
+    assert_eq!(read_tail(&path).unwrap().len(), HEAD_BYTES);
+}
+
+#[test]
+fn a_tail_cut_inside_a_character_drops_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("partial.jsonl");
+    let mut bytes = b"{\"cwd\":\"/a\"}\n".to_vec();
+    bytes.extend_from_slice(&"é".as_bytes()[..1]);
+    fs::write(&path, bytes).unwrap();
+    assert_eq!(read_tail(&path).unwrap(), "{\"cwd\":\"/a\"}\n");
+}
