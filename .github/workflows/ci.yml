@@ -3,7 +3,8 @@ name: CI
 # One gate for pull requests and pushes to main: format, lint, the full test
 # suite, and a whole-binary e2e smoke test. Releases are cut by release.yml.
 # A pull request that changes only documentation skips the build and test steps;
-# the jobs still run (and report) so required checks stay satisfied.
+# the jobs still run (and report) so required checks stay satisfied. If the
+# detection itself fails, everything runs.
 on:
   pull_request:
     branches: [main]
@@ -33,6 +34,8 @@ jobs:
   check:
     name: fmt, clippy, tests (Linux)
     needs: changes
+    # Run even if `changes` failed: its output is then empty, so nothing is skipped.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,6 +80,8 @@ jobs:
   portable:
     name: build + tests (${{ matrix.name }})
     needs: changes
+    # Run even if `changes` failed: its output is then empty, so nothing is skipped.
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -159,6 +164,8 @@ jobs:
   deny:
     name: licenses, bans, sources
     needs: changes
+    # Run even if `changes` failed: its output is then empty, so nothing is skipped.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
