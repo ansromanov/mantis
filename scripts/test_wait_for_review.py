@@ -39,13 +39,13 @@ class WaitForReviewTests(unittest.TestCase):
         self.assertIn("5 minutes", reason)
 
     def test_waits_while_the_review_runs(self):
-        self.assertEqual(decide("owner", "feat: x", [RUNNING, SELF], 1199)[0], "wait")
+        self.assertEqual(decide("owner", "feat: x", [RUNNING, SELF], 2699)[0], "wait")
 
     def test_fails_when_the_review_does_not_complete_and_says_which(self):
-        verdict, reason = decide("owner", "feat: x", [RUNNING, SELF], 1200)
+        verdict, reason = decide("owner", "feat: x", [RUNNING, SELF], 2700)
         self.assertEqual(verdict, "fail")
         self.assertIn("complete", reason)
-        self.assertIn("20 minutes", reason)
+        self.assertIn("45 minutes", reason)
 
     def test_passes_when_the_review_completed_with_any_conclusion(self):
         for conclusion in ("success", "failure", "neutral", "cancelled", "timed_out"):
