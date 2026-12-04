@@ -113,3 +113,21 @@ fn aider_title_is_the_first_prompt_line() {
     assert_eq!(parse_aider(head).as_deref(), Some("add a --verbose flag"));
     assert_eq!(parse_aider("# aider chat started\n"), None);
 }
+
+#[test]
+fn last_cwd_takes_the_newest_record() {
+    let text = "{\"cwd\":\"/repo\"}\n{\"type\":\"x\"}\n{\"cwd\":\"/repo/.claude/worktrees/a\"}\nnot json\n";
+    assert_eq!(last_cwd(text).as_deref(), Some("/repo/.claude/worktrees/a"));
+    assert_eq!(last_cwd("{\"type\":\"x\"}\n"), None);
+}
+
+#[test]
+fn subagent_description_is_one_line() {
+    assert_eq!(
+        subagent_description(r#"{"description":"Fix the parser\nmore","agentType":"x"}"#)
+            .as_deref(),
+        Some("Fix the parser")
+    );
+    assert_eq!(subagent_description(r#"{"agentType":"x"}"#), None);
+    assert_eq!(subagent_description("garbage"), None);
+}

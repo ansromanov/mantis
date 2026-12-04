@@ -4,22 +4,27 @@
 //! the directories that can hold sessions for these worktrees (Claude Code
 //! keeps one directory per cwd) or the newest few files overall (Codex CLI and
 //! opencode store by date or project id), reads the first `HEAD_BYTES` of the
-//! newest files, and assigns each session to the deepest worktree containing
+//! newest files (and, for Claude Code, the last `HEAD_BYTES` too, for the
+//! latest cwd), and assigns each session to the deepest worktree containing
 //! its cwd. Paths are canonicalised before comparing. Errors (a missing
 //! directory, an unreadable file, an unknown format) only drop that source.
 
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::parsers::{parse_aider, parse_claude, parse_codex, parse_opencode, ParsedSession};
+use super::parsers::{
+    last_cwd, parse_aider, parse_claude, parse_codex, parse_opencode, subagent_description,
+    ParsedSession,
+};
 use super::{
     agent_from_branch, claude_project_dir_name, owning_worktree, Agent, AgentSession, HEAD_BYTES,
 };
 
-/// Newest Claude Code sessions read per project directory.
-const CLAUDE_PER_PROJECT: usize = 3;
+/// Newest Claude Code transcripts (sessions and subagents) read per project
+/// directory.
+const CLAUDE_PER_PROJECT: usize = 12;
 /// Newest Codex CLI rollouts read in total (they are not grouped by project).
 const CODEX_NEWEST: usize = 24;
 /// Newest opencode session files read in total.
@@ -180,13 +185,17 @@ fn scan_claude(
         if !related {
             continue;
         }
-        let mut files = Vec::new();
-        collect_files(&entry.path(), "jsonl", 0, &mut files);
-        for (file, mtime) in newest(files, CLAUDE_PER_PROJECT) {
+        for (file, mtime) in newest(claude_transcripts(&entry.path()), CLAUDE_PER_PROJECT) {
             let Some(head) = read_head(&file) else {
                 continue;
             };
-            let parsed = parse_claude(&head);
+            let mut parsed = parse_claude(&head);
+            if let Some(cwd) = read_tail(&file).as_deref().and_then(last_cwd) {
+                parsed.cwd = Some(cwd);
+            }
+            if let Some(title) = subagent_title(&file) {
+                parsed.title = Some(title);
+            }
             let cwd = match (&parsed.cwd, exact) {
                 (Some(cwd), _) => PathBuf::from(cwd),
                 (None, Some(index)) => worktrees[index].clone(),
@@ -195,6 +204,33 @@ fn scan_claude(
             add(&cwd, Agent::Claude, parsed, mtime);
         }
     }
+}
+
+/// A project directory's transcripts: `<uuid>.jsonl` sessions and the
+/// `<uuid>/subagents/agent-<id>.jsonl` subagents they launched (which is where
+/// agents running in their own worktree are recorded).
+fn claude_transcripts(project: &Path) -> Vec<(PathBuf, SystemTime)> {
+    let mut files = Vec::new();
+    collect_files(project, "jsonl", 0, &mut files);
+    if let Ok(entries) = fs::read_dir(project) {
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                collect_files(&entry.path().join("subagents"), "jsonl", 0, &mut files);
+            }
+        }
+    }
+    files
+}
+
+/// A subagent's launch description, read from the `agent-<id>.meta.json` next
+/// to its transcript. `None` for a top-level session.
+fn subagent_title(transcript: &Path) -> Option<String> {
+    let parent = transcript.parent()?;
+    if parent.file_name()? != "subagents" {
+        return None;
+    }
+    let meta = transcript.with_extension("meta.json");
+    subagent_description(&read_head(&meta)?)
 }
 
 /// Codex CLI stores `sessions/YYYY/MM/DD/rollout-*.jsonl`. Walks the date
@@ -283,6 +319,24 @@ pub(super) fn read_head(path: &Path) -> Option<String> {
             String::from_utf8(bytes).ok()
         }
     }
+}
+
+/// The last `HEAD_BYTES` of `path`, starting at a line boundary.
+fn read_tail(path: &Path) -> Option<String> {
+    let mut file = fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let start = len.saturating_sub(HEAD_BYTES as u64);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut buf = Vec::with_capacity((len - start) as usize);
+    file.read_to_end(&mut buf).ok()?;
+    if start > 0 {
+        let cut = buf
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(buf.len(), |i| i + 1);
+        buf.drain(..cut);
+    }
+    Some(String::from_utf8_lossy(&buf).into_owned())
 }
 
 fn canonical(path: &Path) -> PathBuf {

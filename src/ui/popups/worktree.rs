@@ -35,7 +35,7 @@ pub(crate) struct Columns {
     agent: usize,
 }
 
-const NAME_MAX: usize = 28;
+const NAME_MAX: usize = 36;
 const BRANCH_MAX: usize = 32;
 const AGENT_MAX: usize = 16;
 const BASE_W: usize = 9;
@@ -50,7 +50,7 @@ impl Columns {
             agent: "AGENT".len(),
         };
         for item in items {
-            cols.name = cols.name.max(str_width(item.name()));
+            cols.name = cols.name.max(str_width(&item.name()));
             cols.branch = cols.branch.max(str_width(branch(item)));
             cols.agent = cols.agent.max(str_width(&agent_labels(item)));
         }
@@ -152,7 +152,7 @@ pub(crate) fn row_line(
     Line::from(vec![
         marker,
         Span::styled(
-            format!("{} ", fit(item.name(), cols.name)),
+            format!("{} ", fit(&item.name(), cols.name)),
             Style::default().add_modifier(Modifier::BOLD),
         ),
         Span::styled(
