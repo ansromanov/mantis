@@ -734,12 +734,10 @@ fn ctrl_r_reviews_a_worktree_against_its_merge_base_in_a_tab() {
     git(
         &main,
         &[
-            "worktree",
-            "add",
-            "-q",
-            "-b",
-            "claude/x",
-            agent.to_str().unwrap(),
+            "worktree", "add", "-q", "-b", "claude/x",
+            // Relative: git cannot take the `\\?\` form `canonicalize`
+            // returns on Windows.
+            "../agent",
         ],
     );
     fs::write(agent.join("committed.txt"), "c\n").unwrap();
