@@ -2,9 +2,17 @@ name: Dependabot auto-merge
 
 # Turns on auto-merge for Dependabot's pull requests: GitHub merges them once the
 # required checks pass. An update that breaks the build stays open for a person.
+#
+# GitHub can switch auto-merge off by itself at the moment it tries to merge (seen
+# when other pull requests landed on main just before), and nothing turns it on
+# again. So the same job also runs on a schedule and by hand: it finds the open
+# Dependabot pull requests without an auto-merge request and arms them again.
 on:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,11 +20,27 @@ permissions:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Enable auto-merge
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+  rearm:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-enable auto-merge on open Dependabot pull requests
+        run: |
+          failed=0
+          for pr in $(gh pr list --repo "$GITHUB_REPOSITORY" --author app/dependabot --state open \
+              --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest == null) | .number'); do
+            echo "Arming auto-merge on #$pr"
+            gh pr merge --repo "$GITHUB_REPOSITORY" --auto --squash "$pr" || { echo "::error::could not arm #$pr"; failed=1; }
+          done
+          exit "$failed"
+        env:
           GH_TOKEN: ${{ github.token }}
