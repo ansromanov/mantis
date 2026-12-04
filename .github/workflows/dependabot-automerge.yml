@@ -7,6 +7,13 @@ name: Dependabot auto-merge
 # when other pull requests landed on main just before), and nothing turns it on
 # again. So the same job also runs on a schedule and by hand: it finds the open
 # Dependabot pull requests without an auto-merge request and arms them again.
+#
+# The scheduled job also arms other pull requests whose review is done: the owner's
+# comment `<!-- code-review: done -->` names the current head SHA (scripts/arm-reviewed.py
+# picks them; never drafts, forks or `chore(release)` pull requests). Those are armed with
+# RELEASE_TOKEN (one that can merge now is merged at once, if github.token sees it
+# mergeable), so the merge is the owner's and the push workflows on main run; without
+# that secret the step does nothing. It runs only from main, never with pull request code.
 on:
   pull_request:
     branches: [main]
@@ -44,3 +51,47 @@ jobs:
           exit "$failed"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          persist-credentials: false
+      - name: Arm reviewed pull requests (owner's review marker names the current head)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        run: |
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "::warning::RELEASE_TOKEN is not set; reviewed pull requests are not armed"
+            exit 0
+          fi
+          # arm NUMBER SHA: auto-merge as the owner. GitHub refuses that for a pull request
+          # that can merge now ("clean status"); merge it directly then, but only if it is
+          # mergeable at SHA for github.token, which cannot bypass the branch rules.
+          arm() {
+            GH_TOKEN="$RELEASE_TOKEN" gh pr merge --repo "$GITHUB_REPOSITORY" --auto --squash \
+                --match-head-commit "$2" "$1" && return 0
+            state=$(gh pr view --repo "$GITHUB_REPOSITORY" "$1" --json mergeStateStatus,headRefOid \
+                --jq '.mergeStateStatus + " " + .headRefOid') || return 1
+            # UNSTABLE: required checks pass, another one does not; auto-merge merges that too.
+            case "$state" in
+              "CLEAN $2" | "UNSTABLE $2" | "HAS_HOOKS $2") ;;
+              "UNKNOWN $2") echo "#$1: GitHub is still computing its state; the next run retries"; return 0 ;;
+              *) echo "#$1 cannot merge now ($state)"; return 1 ;;
+            esac
+            echo "#$1 can merge now ($state); merging it"
+            # The REST endpoint, not `gh pr merge`: gh refuses client-side when its own view
+            # through RELEASE_TOKEN is not clean. `sha` makes GitHub refuse a moved head.
+            GH_TOKEN="$RELEASE_TOKEN" gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$1/merge" \
+                -f merge_method=squash -f sha="$2" --jq .message
+          }
+          selected=$(python3 scripts/arm-reviewed.py) || exit 1
+          failed=0
+          while read -r pr sha; do
+            [ -n "$pr" ] || continue
+            echo "Arming auto-merge on #$pr at $sha"
+            arm "$pr" "$sha" || { echo "::error::could not arm #$pr"; failed=1; }
+          done <<< "$selected"
+          exit "$failed"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
