@@ -236,9 +236,14 @@ impl App {
         self.doc.file_line_ending = None;
     }
 
-    /// Shows a "[deleted]" placeholder for a file that was removed from the
-    /// working tree but is tracked by git.
+    /// Shows a file that was removed from the working tree but is tracked by
+    /// git: in git mode its removal diff, like any other change; elsewhere a
+    /// "[deleted]" placeholder.
     pub(super) fn show_deleted(&mut self, path: &Path) {
+        if self.git.mode {
+            self.show_working_tree_diff(path);
+            return;
+        }
         self.invalidate_pending_load();
         self.close_diagnostics_picker();
         self.viewing_revision = None;

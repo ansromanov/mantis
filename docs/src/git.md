@@ -61,9 +61,18 @@ while viewing a diff.
 ## Git file history
 
 With a file open, press `c` in the tree panel to open an fzf-style list of the
-commits that touched it. Type to fuzzy-filter, navigate with `↑`/`↓`, and press
-`Enter` (or double-click) to load the diff of that revision against your current
-working tree into the content panel — additions in green, deletions in red.
+commits that touched it, each with its short hash, date, author and subject.
+The history follows the file across renames (`git log --follow`). Type to
+fuzzy-filter (by hash, date, author or subject), navigate with `↑`/`↓`, and
+press `Enter` (or double-click) to load the patch that commit made to the file
+into the content panel — additions in green, deletions in red. Commits from
+before a rename show the file under its old name, and the rename commit itself
+shows as a rename rather than a new file.
+
+`Ctrl+U` toggles between that patch and the whole file as it was at the
+commit. Press `c` again while a revision is on screen and the list opens with
+that commit selected, so the neighbouring revisions are one key away. A file
+with no commits (untracked) says so in the status bar.
 
 ## Repository commit log
 
@@ -103,13 +112,21 @@ Diffs refresh on the 30-second auto-reload tick and on manual `r`.
 
 When viewing any diff (in git mode, compare mode, or file history):
 - An informative **diff header bar** is shown at the top of the content pane:
-  - **Mode indicator**: `Diff: all`, `Diff: staged`, or `Diff: unstaged`.
+  - **Mode indicator**: `Diff: all`, `Diff: staged`, or `Diff: unstaged` —
+    or `Commit <hash>` for a commit's patch (file history, commit mode), where
+    the staged/unstaged mode does not apply.
   - **Hunk statistics**: Displays total hunk count in the file (e.g. `3 hunks`).
   - **Layout indicator**: `[unified]` or `[side-by-side]`.
 - **Keyboard shortcuts**:
-  - `s`: Cycle diff mode (`all` -> `staged` -> `unstaged` -> `all`).
+  - `s`: Cycle diff mode (`all` -> `staged` -> `unstaged` -> `all`) of a
+    working-tree diff. mantis never stages anything; this only picks which
+    side of the index is shown.
   - `v`: Toggle between side-by-side and unified diff layout.
-  - `n` / `p`: Jump to the next / previous diff hunk (`@@ ... @@`).
+  - `n` / `p`: Jump to the next / previous diff hunk (`@@ ... @@`). In git
+    mode they cross file boundaries: past the last hunk (or once the view
+    cannot scroll further) `n` opens the next changed file in the tree at its
+    first hunk, and `p` before the first hunk opens the previous file at its
+    last, so one key walks the whole review.
 - **Mouse interactivity**:
   - Click the diff mode badge on the diff header or status bar to cycle diff modes.
   - Click the layout toggle on the diff header or status bar to switch side-by-side view.
@@ -123,7 +140,7 @@ git_show_deleted = false # show ghost nodes outside git mode (default: false)
 ```
 
 Git mode always includes deleted tracked files so the change list remains
-complete, regardless of this setting.
+complete, regardless of this setting; selecting one shows its removal diff.
 
 ## Compare mode
 

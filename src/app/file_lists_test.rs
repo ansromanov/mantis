@@ -110,3 +110,18 @@ fn reopening_history_preselects_the_revision_on_screen() {
     let selected = app.overlays.history.as_ref().map(|h| h.selected);
     assert_eq!(selected, Some(2));
 }
+
+#[test]
+fn diff_mode_key_leaves_a_history_diff_alone() {
+    let dir = renamed_repo();
+    let root = dir.path().canonicalize().unwrap();
+    let mut app = open_in_tree_focus(&root, "new.txt");
+    app.handle_key(key(KeyCode::Char('c')));
+    app.handle_key(key(KeyCode::Enter));
+    let before = app.doc.content.clone();
+    let mode = app.config.git.diff.mode;
+    app.handle_key(key(KeyCode::Char('s')));
+    assert_eq!(app.doc.content, before, "the commit diff must stay");
+    assert!(app.viewing_revision.is_some());
+    assert_eq!(app.config.git.diff.mode, mode, "the diff mode is unchanged");
+}

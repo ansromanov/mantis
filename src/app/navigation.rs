@@ -275,7 +275,7 @@ impl App {
         self.mark_session_dirty();
     }
 
-    fn show_commit_diff(&mut self, path: &std::path::Path) {
+    pub(super) fn show_commit_diff(&mut self, path: &std::path::Path) {
         let Some(rev) = self.git.commit_base.clone() else {
             return;
         };
