@@ -48,6 +48,7 @@ jobs:
     outputs:
       matrix: ${{ steps.set.outputs.matrix }}
       update_homebrew: ${{ steps.set.outputs.update_homebrew }}
+      linux_binaries: ${{ steps.set.outputs.linux_binaries }}
       run_linux_tests: ${{ steps.set.outputs.run_linux_tests }}
       run_windows_tests: ${{ steps.set.outputs.run_windows_tests }}
     steps:
@@ -62,18 +63,22 @@ jobs:
             mac-linux)
               matrix="[$linux_x86,$linux_arm,$macos_arm,$macos_x86]"
               update_homebrew=true
+              linux_binaries=true
               ;;
             windows)
               matrix="[$windows]"
               update_homebrew=false
+              linux_binaries=false
               ;;
             all|*)
               matrix="[$linux_x86,$linux_arm,$macos_arm,$macos_x86,$windows]"
               update_homebrew=true
+              linux_binaries=true
               ;;
           esac
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "update_homebrew=$update_homebrew" >> "$GITHUB_OUTPUT"
+          echo "linux_binaries=$linux_binaries" >> "$GITHUB_OUTPUT"
 
           case "${{ inputs.test_targets }}" in
             linux) run_linux_tests=true;  run_windows_tests=false ;;
@@ -460,6 +465,19 @@ jobs:
             git rebase origin/main
             git push origin HEAD:main
           fi
+
+  # The AUR package installs the Linux binaries, so it follows every release
+  # that published them. A failure here does not undo the release; the AUR
+  # workflow can be run again by hand for the same version.
+  aur:
+    name: publish AUR package
+    needs: [bump, plan, publish]
+    if: needs.publish.result == 'success' && needs.plan.outputs.linux_binaries == 'true'
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ needs.bump.outputs.version }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
 
   # The release/vX.Y.Z staging branch only exists to make the candidate sha
   # fetchable while the pipeline validates it. Delete it whether the release

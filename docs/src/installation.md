@@ -136,6 +136,20 @@ version.
 The formula installs **bash**, **zsh**, and **fish** completions plus the **man
 page** automatically — no extra steps needed.
 
+### AUR (Arch Linux)
+
+The [`mantis-bin`](https://aur.archlinux.org/packages/mantis-bin) package installs
+the prebuilt binary for x86_64 or aarch64, with **bash**, **zsh**, and **fish**
+completions and the **man page**. Use any AUR helper:
+
+```sh
+yay -S mantis-bin
+# or
+paru -S mantis-bin
+```
+
+The package is updated automatically on every release.
+
 ### Manual: completions and man page
 
 After installing `mantis` from any method, you can generate completions and the
