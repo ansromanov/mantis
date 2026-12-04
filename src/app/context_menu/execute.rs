@@ -18,8 +18,6 @@ use crate::app::{
 };
 use crate::config::static_keys;
 
-use super::entries::markdown_code_fence;
-
 impl App {
     /// The path the open menu's target refers to, if any.
     fn context_target_path(&self) -> Option<&Path> {
@@ -467,6 +465,7 @@ impl App {
             | ContextActionId::CollapseAll
             | ContextActionId::CopyLine
             | ContextActionId::CopyFile
+            | ContextActionId::CopyReference
             | ContextActionId::GotoLine
             | ContextActionId::FoldAll
             | ContextActionId::UnfoldAll
@@ -484,31 +483,18 @@ impl App {
         self.close_context_menu();
     }
 
+    /// Copies the menu's target as a fenced markdown block: on the content
+    /// pane the selection (or open file), on a tree row that file.
     fn copy_context_markdown_block(&mut self) {
-        let Some(path) = self.context_target_path().map(Path::to_path_buf) else {
-            self.set_status("nothing selected");
+        let target = self.overlays.context_menu.as_ref().map(|m| &m.target);
+        if matches!(target, Some(ContextMenuTarget::Content)) {
+            self.copy_markdown_block();
             return;
-        };
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) => {
-                self.set_status(format!("cannot read {}: {error}", path.display()));
-                return;
-            }
-        };
-        let relative = path.strip_prefix(&self.root).unwrap_or(&path).display();
-        let line = if matches!(
-            self.overlays.context_menu.as_ref().map(|m| &m.target),
-            Some(ContextMenuTarget::Content)
-        ) {
-            self.active_line.saturating_add(1)
-        } else {
-            1
-        };
-        let language = path.extension().and_then(|s| s.to_str()).unwrap_or("");
-        let fence = markdown_code_fence(&text);
-        let block = format!("{relative}:{line}\n\n{fence}{language}\n{text}\n{fence}");
-        self.copy_to_clipboard(block, "markdown block");
+        }
+        match self.context_target_path().map(Path::to_path_buf) {
+            Some(path) => self.copy_file_markdown_block(&path),
+            None => self.set_status("nothing selected"),
+        }
     }
 
     /// Copies the absolute (or viewer-root-relative) path of the menu's target.

@@ -329,6 +329,14 @@ impl App {
                 self.copy_file_content();
                 true
             }
+            "copy_reference" => {
+                self.copy_reference();
+                true
+            }
+            "copy_markdown_block" => {
+                self.copy_markdown_block();
+                true
+            }
             "tree_collapse_all" => {
                 self.collapse_all();
                 true
@@ -363,6 +371,14 @@ impl App {
             }
             "bookmarks" => {
                 self.open_bookmarks();
+                true
+            }
+            "jump_back" => {
+                self.jump_back();
+                true
+            }
+            "jump_forward" => {
+                self.jump_forward();
                 true
             }
             "worktree_picker" => {

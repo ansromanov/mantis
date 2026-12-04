@@ -37,7 +37,9 @@ keys.content_top
 keys.context_menu
 keys.copy_file
 keys.copy_line
+keys.copy_markdown_block
 keys.copy_path
+keys.copy_reference
 keys.copy_relative_path
 keys.diagnostics_picker
 keys.diff_hunk_next
@@ -51,6 +53,8 @@ keys.git_mode_flat_toggle
 keys.git_mode_toggle
 keys.goto_line
 keys.help
+keys.jump_back
+keys.jump_forward
 keys.menu_bar
 keys.move_tab_next
 keys.move_tab_prev

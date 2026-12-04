@@ -32,6 +32,8 @@ pub enum ContextActionId {
     CopyLine,
     /// Copy the whole open file (content pane).
     CopyFile,
+    /// Copy `path:line` (or `path:start-end` for a selection) of the open file.
+    CopyReference,
     /// Toggle word wrap for the content pane.
     ToggleWordWrap,
     /// Toggle raw vs rendered markdown (content pane).
@@ -120,6 +122,7 @@ impl ContextActionId {
             Self::CollapseAll => "tree_collapse_all",
             Self::CopyLine => "copy_line",
             Self::CopyFile => "copy_file",
+            Self::CopyReference => "copy_reference",
             Self::GotoLine => "goto_line",
             Self::FoldAll => "fold_all",
             Self::UnfoldAll => "unfold_all",

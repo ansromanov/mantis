@@ -2,8 +2,7 @@
 //!
 //! Builders keep action availability and labels in one place so menus only
 //! show operations that make sense for the current file, tree node, or status
-//! segment. The module also owns the markdown fence helper used when copying
-//! source as a fenced block. Rows are consumed by the parent input module and
+//! segment. Rows are consumed by the parent input module and
 //! tested here as well as through end-to-end menu-opening tests.
 //! Git actions are filtered through the shared action applicability registry.
 //! Labels and available operations therefore stay in sync with application state.
@@ -166,6 +165,12 @@ pub(super) fn content_entries(app: &App) -> Vec<ContextMenuEntry> {
         id: ContextActionId::CopyFile,
         label: "Copy file".to_string(),
     });
+    if app.current_file.is_some() {
+        entries.push(action(
+            ContextActionId::CopyReference,
+            "Copy path:line reference",
+        ));
+    }
     entries.push(ContextMenuEntry::Separator);
     entries.push(ContextMenuEntry::Action {
         id: ContextActionId::ToggleWordWrap,
@@ -286,20 +291,6 @@ pub(super) fn hunk_entries() -> Vec<ContextMenuEntry> {
         action(ContextActionId::NextHunk, "Next hunk"),
         action(ContextActionId::CopyHunk, "Copy hunk"),
     ]
-}
-
-pub(super) fn markdown_code_fence(text: &str) -> String {
-    let mut max_run = 0usize;
-    let mut run = 0usize;
-    for ch in text.chars() {
-        if ch == '`' {
-            run += 1;
-            max_run = max_run.max(run);
-        } else {
-            run = 0;
-        }
-    }
-    "`".repeat(max_run.max(2) + 1)
 }
 
 /// Entries for a right-click on the status bar, chosen by the segment under

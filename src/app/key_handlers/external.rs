@@ -4,6 +4,7 @@ use crossterm::event::EnableMouseCapture;
 use crossterm::execute;
 use crossterm::terminal::{enable_raw_mode, EnterAlternateScreen};
 
+use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::path::Path;
 
@@ -55,6 +56,49 @@ pub(super) fn resolve_editor(config_editor: Option<&str>) -> (String, bool) {
     }
 }
 
+/// Builds the program and arguments that open `path` in `editor` (a command
+/// line such as `"code --wait"`), at 1-based `line` when the editor is one
+/// mantis knows how to point at a line: `+N file` for vi/vim/nvim/nano/emacs/
+/// micro/kakoune, `--goto file:N` for VS Code and its forks, `file:N` for
+/// Helix, Zed and Sublime Text. Other editors just get the file. `None` for
+/// an empty command.
+pub(super) fn editor_command(
+    editor: &str,
+    path: &Path,
+    line: Option<usize>,
+) -> Option<(String, Vec<OsString>)> {
+    let mut parts = editor.split_whitespace();
+    let program = parts.next()?.to_string();
+    let mut args: Vec<OsString> = parts.map(OsString::from).collect();
+    let name = Path::new(&program)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let with_suffix = |n: usize| {
+        let mut target = path.as_os_str().to_owned();
+        target.push(format!(":{n}"));
+        target
+    };
+    match (name.as_str(), line) {
+        (
+            "vi" | "vim" | "nvim" | "gvim" | "mvim" | "view" | "nano" | "pico" | "emacs"
+            | "emacsclient" | "micro" | "kak" | "joe" | "mg",
+            Some(n),
+        ) => {
+            args.push(format!("+{n}").into());
+            args.push(path.into());
+        }
+        ("code" | "code-insiders" | "codium" | "vscodium" | "cursor" | "windsurf", Some(n)) => {
+            args.push("--goto".into());
+            args.push(with_suffix(n));
+        }
+        ("hx" | "helix" | "zed" | "zeditor" | "subl", Some(n)) => args.push(with_suffix(n)),
+        _ => args.push(path.into()),
+    }
+    Some((program, args))
+}
+
 /// Returns `true` when `name` resolves to an executable on `$PATH`.
 fn is_executable_in_path(name: &str) -> bool {
     #[cfg(windows)]
@@ -77,25 +121,17 @@ fn is_executable_in_path(name: &str) -> bool {
 
 impl App {
     /// Suspends the TUI, opens `path` in the user's `$EDITOR` (resolved by
-    /// `resolve_editor`), waits for the editor to exit, restores the TUI,
-    /// and flags a clear. The caller is responsible for reloading content
-    /// after the editor returns.
-    fn launch_editor(&mut self, path: &Path) {
+    /// `resolve_editor`) at `line` when given (see [`editor_command`]), waits
+    /// for the editor to exit, restores the TUI, and flags a clear. The caller
+    /// is responsible for reloading content after the editor returns.
+    fn launch_editor(&mut self, path: &Path, line: Option<usize>) {
         let config_editor = self.config.general.editor.as_deref();
         let (editor, is_fallback) = resolve_editor(config_editor);
 
         crate::app::restore_terminal();
 
-        let parts: Vec<&str> = editor.split_whitespace().collect();
-        let launch_err = if let Some((cmd, args)) = parts.split_first() {
-            std::process::Command::new(cmd)
-                .args(args)
-                .arg(path)
-                .status()
-                .err()
-        } else {
-            None
-        };
+        let launch_err = editor_command(&editor, path, line)
+            .and_then(|(cmd, args)| std::process::Command::new(cmd).args(args).status().err());
 
         let _ = execute!(std::io::stdout(), EnterAlternateScreen, EnableMouseCapture);
         crate::app::set_alternate_scroll(false);
@@ -129,12 +165,15 @@ impl App {
         }
     }
 
-    /// Opens the currently selected file in the user's `$EDITOR`. Delegates
-    /// to `launch_editor` for the TUI suspend/resume dance, then reloads the
-    /// file content.
+    /// Opens the currently selected file in the user's `$EDITOR`, at the
+    /// cursor line when the view has one. Delegates to `launch_editor` for the
+    /// TUI suspend/resume dance, then reloads the file content.
     pub(crate) fn open_in_editor(&mut self) {
         if let Some(p) = self.current_file.clone() {
-            self.launch_editor(&p);
+            let line = self
+                .has_text_cursor()
+                .then(|| self.display_to_physical(self.active_line) + 1);
+            self.launch_editor(&p, line);
             self.reload_content();
         }
     }
@@ -143,7 +182,7 @@ impl App {
     /// `launch_editor` for the TUI suspend/resume dance, then re-reads config.
     pub(super) fn open_config_in_editor(&mut self) {
         if let Some(p) = self.config_path.clone() {
-            self.launch_editor(&p);
+            self.launch_editor(&p, None);
             self.handle_config_change();
         }
     }
@@ -236,3 +275,7 @@ fn spawn_reveal_in_file_manager(path: &Path) -> std::io::Result<std::process::Ch
         std::process::Command::new("xdg-open").arg(target).spawn()
     }
 }
+
+#[cfg(test)]
+#[path = "external_test.rs"]
+mod tests;
