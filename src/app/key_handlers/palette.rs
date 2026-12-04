@@ -145,6 +145,7 @@ impl App {
             .map(|symbol| symbol.line);
         self.overlays.command_palette = None;
         if let Some(line) = line {
+            self.record_jump();
             let display_line = self.physical_to_display(line);
             let max = self.display_line_count().saturating_sub(1);
             self.active_line = display_line.min(max);
@@ -189,6 +190,7 @@ impl App {
             .map(|diagnostic| diagnostic.line);
         self.overlays.command_palette = None;
         if let Some(line) = line {
+            self.record_jump();
             let display_line = self.physical_to_display(line);
             let max = self.display_line_count().saturating_sub(1);
             self.active_line = display_line.min(max);
@@ -222,6 +224,7 @@ impl App {
             q.parse::<usize>().ok().map(|n| n.saturating_sub(1))
         };
         if let Some(line) = target {
+            self.record_jump();
             let max = self.display_line_count().saturating_sub(1);
             let line = line.min(max);
             if has_cursor {

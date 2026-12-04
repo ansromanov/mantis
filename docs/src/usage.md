@@ -187,6 +187,7 @@ These work no matter which panel is focused.
 | `u` (tree)             | Copy path relative to tree root to clipboard |
 | `y` (content)          | Copy current line (or selection if any) to clipboard |
 | `c` (content)          | Copy entire file content to clipboard |
+| `[` / `]` (content)    | Jump back / forward through visited locations |
 | `.` (tree)             | Toggle hidden files     |
 | `c` (tree)             | Git history (commits) of current file |
 | `a` (tree)             | Repository commit log   |
@@ -219,6 +220,17 @@ bookmarks picker to fuzzy-filter the pinned files, then press `Enter` to open
 one. The default bindings are tree-scoped; you can change them in
 `mantis.toml`.
 
+### Jump back and forward
+
+mantis remembers where you were before each jump: opening a file from the
+file picker, content search, recent files or bookmarks, go to line, the symbol
+outline and the diagnostics list. Press `[` in the content panel to go back to
+the previous location (file and line) and `]` to go forward again, like
+`Ctrl+O` / `Ctrl+I` in vim or Back / Forward in an editor. Moving the cursor
+and previewing files from the tree are not jumps. Each tab keeps its own list
+for the session; locations in files that were deleted are skipped. The actions
+are `jump_back` / `jump_forward` in the command palette and in `[keys]`.
+
 ## Content panel
 
 The content pane has a **line cursor** (visible as a highlighted full-width row). Use `Up`/`Down` to move it, then press `b` to show a single-line blame bar for the highlighted line.
@@ -242,6 +254,7 @@ When full-file blame is toggled on (`Ctrl+b`), the tree panel is replaced by a d
 | `z` / `#`      | Toggle word wrap / line numbers |
 | `i` / `t`      | Toggle JSON pretty-print (indent) / CSV table view |
 | `c`            | Copy the whole file          |
+| `[` / `]`      | Jump back / forward          |
 | `f`            | Toggle log follow mode       |
 
 Display toggles have content-pane keys too: `z` word wrap, `#` line numbers, `i` JSON
@@ -411,6 +424,11 @@ it in your editor. `mantis` uses `$VISUAL`, then `$EDITOR`, preferring `nano`
 over `vim` when neither is set. The TUI suspends while the editor runs and
 resumes when you exit; the file is reloaded afterwards so you see your changes.
 
+The editor opens at the cursor line when mantis knows how to ask for one:
+`+N file` for vi, vim, nvim, nano, emacs, micro and kakoune; `--goto file:N`
+for VS Code and its forks (`code`, `codium`, `cursor`, `windsurf`); `file:N`
+for Helix (`hx`), Zed and Sublime Text (`subl`). Other editors get the file.
+
 > 💡 `$EDITOR` can include arguments — e.g. `export EDITOR="code --wait"` opens
 > the file in VS Code and waits for you to close the tab before returning.
 
@@ -425,6 +443,32 @@ editor = "code --wait"
 When `$VISUAL` and `$EDITOR` are both unset and no config override exists,
 `mantis` probes for `nano`, then `vim`, and shows a status-bar hint on
 return so you know how to change it.
+
+## Copying
+
+Copy actions live in the `Copy` menu, the command palette and the right-click
+menus. Besides paths, lines and whole files:
+
+- **Copy path:line reference** (`copy_reference`) copies `src/main.rs:42`, or
+  `src/main.rs:10-24` when text is selected.
+- **Copy as markdown block** (`copy_markdown_block`) copies the selected lines,
+  or the whole file without a selection, as a fenced code block with the
+  language and a `path:line` header, ready to paste into a chat or prompt:
+
+  ````text
+  src/main.rs:10-12
+
+  ```rs
+  fn main() {
+      run();
+  }
+  ```
+  ````
+
+Both are unbound by default; bind them in `[keys]`. When no system clipboard
+is available (over SSH, or on a machine without X11/Wayland) mantis copies
+through the terminal with the OSC 52 escape, which most terminals support; in
+tmux, enable `set -g set-clipboard on`.
 
 ## Status bar
 

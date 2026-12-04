@@ -97,6 +97,7 @@ fn create_base_app() -> App {
         overlays: Default::default(),
         recent_ring: Vec::new(),
         bookmark_paths: Vec::new(),
+        jumps: Default::default(),
         geo: Default::default(),
         tree_revision: 0,
         tree_width: 28,

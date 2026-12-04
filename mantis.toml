@@ -142,6 +142,8 @@ copy_path = ["tree:y"]
 copy_relative_path = ["tree:u"]
 copy_line = ["content:y"]
 copy_file = ["content:c"]
+copy_reference = []                  # path:line, or path:start-end for a selection
+copy_markdown_block = []             # selection (or file) as a fenced block with a path header
 
 # search and navigation
 search_files = ["/"]                 # in-file incremental search
@@ -151,6 +153,8 @@ goto_line = ["ctrl+g"]
 recent_files = ["ctrl+o"]
 toggle_bookmark = ["tree:m"]
 bookmarks = ["tree:b"]
+jump_back = ["content:["]            # back to where you were before the last jump
+jump_forward = ["content:]"]
 symbol_outline = ["content:@"]
 diagnostics_picker = ["content:!"]
 filter_lines = ["content:&"]
