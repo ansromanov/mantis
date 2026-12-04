@@ -1,19 +1,23 @@
-version = "0.29.0"
-date = "2026-12-02"
+version = "0.30.0"
+date = "2026-12-04"
 whats_new = """
 ### Features
 
-- Ctrl on every platform; letters are case-insensitive (#973)
-- Open a new tab in the home directory (#975)
+- *(config)* Tell the user about deprecated settings and duplicate key bindings
+- *(agents)* Show which coding agents work in which worktree
+- *(release)* Publish a mantis-bin package to the AUR on every release
+- *(git)* Follow renames in file history and show authors
+- *(git)* Walk hunks across changed files in git mode
+- *(nav,copy)* Jump list, editor at line, prompt-ready copy, OSC 52 fallback
+
+### Bug Fixes
+
+- *(config)* An old [plugins.iconize] enabled = true turns icons on again (#981)
+- *(release)* Gate the AUR job on the Linux binaries, not the Homebrew flag
+- *(diff)* Scroll the diff view vertically
+- *(copy)* Write path:line references with / on every platform
 
 ### Performance
 
-- *(watch)* Throttle watcher reloads of the open file and keep its watcher on reload (#955)
-- *(tabs)* Background tabs drain their watchers and only mark what changed (#957)
-- *(search)* The file finder reuses one walk of the tree and narrows as you type (#958)
-- *(wrap)* Cache wrapped row offsets so scrolling a wrapped file is a lookup (#959)
-- *(startup)* Run the startup git queries together and walk a restored tree once (#960)
-- Reload a watched file on the background loader (#962)
-- Run project content search on a worker thread (#961)
-- *(tabs)* Build only the active tab before the first frame (#963)"""
-release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.29.0"
+- *(startup)* Open a large first file through the loader (#977)"""
+release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.30.0"

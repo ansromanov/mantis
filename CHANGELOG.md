@@ -1,3 +1,24 @@
+## [0.30.0] - 2026-12-04
+
+### Features
+
+- *(config)* Tell the user about deprecated settings and duplicate key bindings
+- *(agents)* Show which coding agents work in which worktree
+- *(release)* Publish a mantis-bin package to the AUR on every release
+- *(git)* Follow renames in file history and show authors
+- *(git)* Walk hunks across changed files in git mode
+- *(nav,copy)* Jump list, editor at line, prompt-ready copy, OSC 52 fallback
+
+### Bug Fixes
+
+- *(config)* An old [plugins.iconize] enabled = true turns icons on again (#981)
+- *(release)* Gate the AUR job on the Linux binaries, not the Homebrew flag
+- *(diff)* Scroll the diff view vertically
+- *(copy)* Write path:line references with / on every platform
+
+### Performance
+
+- *(startup)* Open a large first file through the loader (#977)
 ## [0.29.0] - 2026-12-02
 
 ### Features
