@@ -93,7 +93,7 @@ just run PATH  # run the viewer
 - Open the pull request first, without auto-merge: `gh pr create --title "fix: what changed" --body-file body.md`.
   Run `/code-review` on it and fix the confirmed findings and push. Then mark the review done with a
   comment that names the current head:
-  `gh pr comment <url> --body "<!-- code-review: done --> head $(gh pr view <url> --json headRefOid -q .headRefOid): findings fixed"`.
+  `gh pr comment <url> --body "<!-- code-review: done --> head $(git rev-parse HEAD): findings fixed"` (run from the branch's checkout, after the push).
   Only then turn auto-merge on: `gh pr merge --auto --squash`. If a session ends before that, the scheduled
   `rearm` job (`dependabot-automerge.yml`, `scripts/arm-reviewed.py`) arms a pull request whose owner's marker
   names its current head, or merges it at once when it is already mergeable; a new commit voids the marker.
