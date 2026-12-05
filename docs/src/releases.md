@@ -5,7 +5,9 @@ works with the default configuration unless the text says otherwise.
 
 The release workflow defaults to a SemVer bump selected from Conventional
 Commits. It generates `CHANGELOG.md` and the GitHub release notes from commits
-since the preceding version tag. The curated digests on this page remain the
+since the preceding version tag. A version of 1.0.0 or higher is refused
+unless the repository root has a non-empty `STABLE` file, which only the owner
+adds. The curated digests on this page remain the
 human-readable feature tour for each release.
 
 ## v0.21: menus, a clickable status bar, and tabs that scale

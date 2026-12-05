@@ -137,6 +137,8 @@ jobs:
             echo "::error::Computed version is not SemVer: $new_version"
             exit 1
           fi
+          # Automation never decides 1.0: a major >= 1 needs the file STABLE.
+          scripts/check-stable.sh "$new_version"
           echo "version=${new_version}" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelog
