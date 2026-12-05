@@ -39,6 +39,10 @@ class CheckStableTests(unittest.TestCase):
         result = check("08.0.0", None)
         self.assertIn("STABLE", result.stdout + result.stderr)
 
+    def test_a_bad_version_fails_closed(self):
+        self.assertNotEqual(check("", "x\n").returncode, 0)
+        self.assertNotEqual(check("abc", "x\n").returncode, 0)
+
     def test_one_point_zero_is_allowed_with_stable(self):
         self.assertEqual(check("1.0.0", "2026-12-05 https://example.com/issues/1\n").returncode, 0)
 
