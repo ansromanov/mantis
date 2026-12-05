@@ -6,7 +6,7 @@
 set -euo pipefail
 
 version=${1#v}
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "::error::check-stable.sh needs a SemVer version, got: '${1:-}'"
   exit 2
 fi
