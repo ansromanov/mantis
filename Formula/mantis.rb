@@ -2,7 +2,7 @@ class Mantis < Formula
   desc "Fast terminal file tree viewer with syntax highlighting, markdown rendering, and fuzzy search"
   homepage "https://github.com/ansromanov/mantis"
   version "0.30.0"
-  license "GPL-3.0-or-later"
+  license "MIT"
 
   on_macos do
     on_arm do

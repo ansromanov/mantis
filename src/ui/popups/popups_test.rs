@@ -511,7 +511,7 @@ fn draw_about_shows_version() {
     let joined = rows.join("\n");
     assert!(joined.contains("About"));
     assert!(joined.contains("Version:"));
-    assert!(joined.contains("GPL-3.0"));
+    assert!(joined.contains("MIT"));
     assert!(joined.contains("mantis"));
 }
 

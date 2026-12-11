@@ -99,7 +99,7 @@ pub(crate) fn draw_about(f: &mut Frame, app: &App, area: Rect) {
 
     rows.push(Line::from(vec![
         Span::styled("  License:   ", dim),
-        Span::styled("GPL-3.0-or-later", text_style),
+        Span::styled("MIT", text_style),
     ]));
 
     if let Some(ref latest) = app.new_version_available {

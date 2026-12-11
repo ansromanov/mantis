@@ -215,4 +215,4 @@ checks. Project conventions in depth live in [AGENTS.md](AGENTS.md).
 
 ## License
 
-[GPL-3.0-or-later](LICENSE) © Andrei Romanov
+[MIT](LICENSE) © Andrei Romanov. Releases up to v0.30.0 remain available under GPL-3.0-or-later; later versions are MIT.
