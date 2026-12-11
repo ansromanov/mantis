@@ -21,7 +21,7 @@ out="$3"
 pkgname="mantis-bin"
 pkgdesc="A fast terminal file tree viewer with syntax highlighting, fuzzy search, and mouse support"
 url="https://github.com/ansromanov/mantis"
-license="GPL-3.0-or-later"
+license="MIT"
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "error: '$1' is not a release version (expected X.Y.Z)" >&2

@@ -40,11 +40,6 @@ confidence-threshold = 0.9
 # The list is shared across repositories; a licence nothing here uses is fine.
 unused-allowed-license = "allow"
 
-# Mantis itself is GPL-3.0-or-later; its dependencies stay permissive.
-[[licenses.exceptions]]
-name = "mantis"
-allow = ["GPL-3.0-or-later"]
-
 [bans]
 # Two versions of one crate are reported, not refused: they come and go with upstream releases.
 multiple-versions = "warn"

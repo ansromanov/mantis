@@ -64,10 +64,7 @@ fn about_shows_license() {
     let dir = tempfile::tempdir().unwrap();
     let app = make_app(dir.path());
     let text = buffer_text(&app);
-    assert!(
-        text.contains("GPL-3.0-or-later"),
-        "must show license: {text}"
-    );
+    assert!(text.contains("MIT"), "must show license: {text}");
 }
 
 #[test]
