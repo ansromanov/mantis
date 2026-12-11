@@ -46,7 +46,7 @@ in [AGENTS.md](AGENTS.md)). Coverage is measured by CI with `cargo-llvm-cov`
 ## Benchmarks
 
 Criterion benches live in `benches/performance.rs`. Run `cargo bench` locally. CI runs them
-only on manual dispatch (`.github/workflows/bench.yml`) and as part of releases. Add a case
+only on manual dispatch (`.github/workflows/bench.yml`). Add a case
 when you add a per-frame or large-input hot path.
 
 ## Before you open a PR
@@ -87,11 +87,10 @@ parser, then fix it. Seed inputs live in `fuzz/corpus/<target>/seed-*`.
 
 ## Releases
 
-Releases are cut by the maintainer through the manual `Release` workflow
-(`.github/workflows/release.yml`, run on demand): it picks the SemVer bump from Conventional
-Commits, builds binaries for Linux, macOS and Windows, publishes the GitHub release and
-updates Homebrew and the AUR package (`aur.yml`). Only the maintainer publishes releases, so
-don't edit `CHANGELOG.md` or versions in a pull request.
+The maintainer's release pull request `chore(release): vX.Y.Z` is refreshed daily and on demand
+from the Conventional Commits; merging it publishes (tag, binaries for Linux, macOS and Windows,
+Homebrew, AUR). Only the maintainer merges it, so don't edit `CHANGELOG.md` or versions in a
+pull request. Details: [RELEASING.md](RELEASING.md).
 
 ## Good first issues
 

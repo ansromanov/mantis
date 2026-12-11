@@ -1,0 +1,44 @@
+name: Release PR
+
+# Once a day (and on a manual dispatch), keep the pull request "chore(release): vX.Y.Z" up to date: the
+# next version and the notes come from the Conventional Commits (scripts/release-pr.sh).
+# Merging it is the owner's decision to publish. RELEASE_TOKEN (a fine-grained token with
+# contents and pull-request write access) opens the pull request, so its CI runs: a pull
+# request opened with GITHUB_TOKEN starts no workflows.
+#
+# Not on every push: the release pull request is refreshed daily and on demand. A manual
+# dispatch with `dry_run` prints the plan (the script's DRY_RUN) and pushes nothing.
+on:
+  schedule:
+    - cron: "0 3 * * *" # daily, 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the plan instead of pushing the release branch"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+        with:
+          tool: git-cliff@2.14.0
+      - name: Open or update the release pull request
+        run: scripts/release-pr.sh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

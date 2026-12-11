@@ -1,18 +1,17 @@
 name: Release
 
+# Started by the tag that release-tag.yml pushes when the owner merges the release pull request
+# "chore(release): vX.Y.Z" (see RELEASING.md). Run it by hand only to re-run an existing tag,
+# for example to rebuild one platform; the inputs below then choose what to rebuild.
 on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
     inputs:
-      bump:
-        description: Choose SemVer from Conventional Commits, or override explicitly
-        type: choice
-        options:
-          - auto
-          - none
-          - patch
-          - minor
-          - major
-        default: auto
+      tag:
+        description: Existing release tag to build and publish again, e.g. v0.31.0
+        type: string
+        required: true
       release_targets:
         description: Platforms to build and publish
         type: choice
@@ -31,7 +30,7 @@ on:
           - none
         default: all
       runner:
-        description: Runner for the core jobs (bump/test/test-windows/bench/publish); build matrix always uses GitHub-hosted OS/arch runners
+        description: Runner for the core jobs (prepare/test/test-windows/publish); build matrix always uses GitHub-hosted OS/arch runners
         type: choice
         options:
           - github-hosted
@@ -89,139 +88,63 @@ jobs:
           echo "run_linux_tests=$run_linux_tests" >> "$GITHUB_OUTPUT"
           echo "run_windows_tests=$run_windows_tests" >> "$GITHUB_OUTPUT"
 
-  bump:
+  # The release commit is already on main (the merged release pull request) and tagged; this job
+  # only reads the version and the notes from the tag.
+  prepare:
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
     outputs:
-      current: ${{ steps.version.outputs.current }}
       version: ${{ steps.version.outputs.version }}
-      sha: ${{ steps.commit.outputs.sha }}
+      sha: ${{ steps.version.outputs.sha }}
       changelog: ${{ steps.changelog.outputs.log }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
-          ssh-key: ${{ secrets.DEPLOY_KEY }}
 
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: git-cliff@2.14.0
 
-      - name: Compute version
+      - name: Check the tag
         id: version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          current=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/' || true)
-          if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Cargo.toml package version is missing or is not SemVer: $current"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a release tag (vX.Y.Z)"
             exit 1
           fi
-          echo "current=${current}" >> "$GITHUB_OUTPUT"
-          major=$(echo "$current" | cut -d. -f1)
-          minor=$(echo "$current" | cut -d. -f2)
-          patch=$(echo "$current" | cut -d. -f3)
-          case "${{ inputs.bump }}" in
-            auto)
-              new_version=$(git-cliff --offline --bumped-version)
-              new_version="${new_version#v}"
-              if [[ "$new_version" == "$current" ]]; then
-                echo "::error::No release-worthy Conventional Commits since the latest tag. Use an explicit bump only when intentional."
-                exit 1
-              fi
-              ;;
-            major) new_version="$((major + 1)).0.0" ;;
-            minor) new_version="${major}.$((minor + 1)).0" ;;
-            patch) new_version="${major}.${minor}.$((patch + 1))" ;;
-            none|*) new_version="${current}" ;;
-          esac
-          if [[ ! "$new_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Computed version is not SemVer: $new_version"
+          version="${TAG#v}"
+          current=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
+          if [[ "$current" != "$version" ]]; then
+            echo "::error::Tag $TAG does not match Cargo.toml version $current"
+            exit 1
+          fi
+          # Only a commit that is on main can be released.
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag $TAG is not on main"
             exit 1
           fi
           # Automation never decides 1.0: a major >= 1 needs the file STABLE.
-          scripts/check-stable.sh "$new_version"
-          echo "version=${new_version}" >> "$GITHUB_OUTPUT"
+          scripts/check-stable.sh "$version"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Generate changelog
+      - name: Release notes
         id: changelog
         run: |
           set -euo pipefail
-          git-cliff --offline --tag "v${{ steps.version.outputs.version }}" --output /tmp/CHANGELOG.md
-          git-cliff --offline --unreleased --tag "v${{ steps.version.outputs.version }}" --strip header --output /tmp/release-notes.md
-          cp /tmp/CHANGELOG.md CHANGELOG.md
+          git-cliff --offline --latest --strip header --output /tmp/release-notes.md
           # Drop the leading "## [version]" heading: the release page already has a title.
           sed -i '1{/^## \[/d}' /tmp/release-notes.md
-          cp /tmp/release-notes.md release-notes.md
-          log=$(cat release-notes.md)
-          log=$(echo "$log" | sed 's/"""/\\"\\"\\"/g')
           {
-            echo "log<<EOF"
-            echo "$log"
-            echo "EOF"
+            echo "log<<RELEASE_NOTES_EOF"
+            cat /tmp/release-notes.md
+            echo "RELEASE_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
-
-      - name: Update crate version
-        run: |
-          set -euo pipefail
-          current="${{ steps.version.outputs.current }}"
-          new_version="${{ steps.version.outputs.version }}"
-          if [[ -z "$current" ]]; then
-            echo "::error::Current crate version output is empty"
-            exit 1
-          fi
-          if [ "$new_version" != "$current" ]; then
-            if ! grep -Fxq "version = \"${current}\"" Cargo.toml; then
-              echo "::error::Cargo.toml no longer contains the computed current version: $current"
-              exit 1
-            fi
-            if ! awk -v expected="version = \"${current}\"" '
-              $0 == "name = \"mantis\"" { getline; if ($0 == expected) found = 1 }
-              END { exit !found }
-            ' Cargo.lock; then
-              echo "::error::Cargo.lock has no mantis package at version $current"
-              exit 1
-            fi
-            sed -i "s/^version = \"${current}\"/version = \"${new_version}\"/" Cargo.toml
-            sed -i "/^name = \"mantis\"/{n;s/version = \"${current}\"/version = \"${new_version}\"/}" Cargo.lock
-            if ! grep -Fxq "version = \"${new_version}\"" Cargo.toml; then
-              echo "::error::Cargo.toml version update did not take effect"
-              exit 1
-            fi
-            if ! awk -v expected="version = \"${new_version}\"" '
-              $0 == "name = \"mantis\"" { getline; if ($0 == expected) found = 1 }
-              END { exit !found }
-            ' Cargo.lock; then
-              echo "::error::Cargo.lock version update did not take effect"
-              exit 1
-            fi
-          fi
-
-      - name: Write release info
-        run: |
-          cat > release-info.toml << 'TOMLEOF'
-          version = "${{ steps.version.outputs.version }}"
-          date = "__RELEASE_DATE__"
-          whats_new = """${{ steps.changelog.outputs.log }}"""
-          release_url = "https://github.com/ansromanov/mantis/releases/tag/v${{ steps.version.outputs.version }}"
-          TOMLEOF
-          sed -i "s/__RELEASE_DATE__/$(date +%Y-%m-%d)/" release-info.toml
-
-      # The release commit goes to a staging branch, not main. Main only gets
-      # it in publish, after tests/bench/build pass — a failed pipeline leaves
-      # main untouched (no version bump to roll back). Force-push so a retry
-      # of the same version clobbers the leftover branch from a failed run.
-      - name: Commit and push to staging branch
-        id: commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Cargo.toml Cargo.lock release-info.toml CHANGELOG.md
-          if git diff --cached --quiet; then
-            echo "Nothing to commit (version and release notes unchanged)."
-          else
-            git commit -m "chore: release v${{ steps.version.outputs.version }} [skip ci]"
-          fi
-          git push --force origin "HEAD:refs/heads/release/v${{ steps.version.outputs.version }}"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   # Full validation runs here: complete test suite on Linux and Windows, the
   # e2e smoke, and the full benchmarks — all in parallel with the builds. PRs
@@ -229,7 +152,7 @@ jobs:
   # tests.yml runs this same full suite on demand, decoupled from a release.
   test:
     name: full test suite + e2e (Linux)
-    needs: [bump, plan]
+    needs: [prepare, plan]
     if: needs.plan.outputs.run_linux_tests == 'true'
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
     permissions:
@@ -239,7 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       # Self-hosted Linux runners are not Debian-based (no apt-get) and are
       # expected to have lld preinstalled.
@@ -266,7 +189,7 @@ jobs:
 
   test-windows:
     name: full test suite (Windows)
-    needs: [bump, plan]
+    needs: [prepare, plan]
     if: needs.plan.outputs.run_windows_tests == 'true'
     continue-on-error: true
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "Windows"]') || 'windows-latest' }}
@@ -275,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -288,7 +211,7 @@ jobs:
         run: cargo test --all --no-fail-fast
 
   build:
-    needs: [bump, plan]
+    needs: [prepare, plan]
     strategy:
       fail-fast: false
       matrix:
@@ -303,7 +226,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -334,7 +257,7 @@ jobs:
           path: ${{ matrix.artifact }}
 
   publish:
-    needs: [bump, plan, build, test, test-windows]
+    needs: [prepare, plan, build, test, test-windows]
     # test-windows is best-effort (continue-on-error) and may also be skipped
     # entirely via test_targets, so its result is deliberately excluded here —
     # Windows never blocks the release. Everything else must succeed or be
@@ -346,7 +269,7 @@ jobs:
     # !cancelled() still stops publishing when the whole run is cancelled.
     if: |
       !cancelled() &&
-      needs.bump.result == 'success' &&
+      needs.prepare.result == 'success' &&
       contains(fromJSON('["success", "failure", "cancelled"]'), needs.build.result) &&
       (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "Linux"]') || 'ubuntu-latest' }}
@@ -355,9 +278,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.bump.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
           ssh-key: ${{ secrets.DEPLOY_KEY }}
-          # Full history so the promote step can rebase onto main if it moved.
+          # Full history so the formula commit can rebase onto main if it moved.
           fetch-depth: 0
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -397,23 +320,6 @@ jobs:
             echo "note=> Not built in this run:${missing}. They will be attached in a later run." >> "$GITHUB_OUTPUT"
           fi
 
-      # The pipeline is green — main gets the release commit now. If main
-      # moved since bump (a PR merged mid-pipeline), rebase onto it; the tag
-      # below targets the promoted sha so it is always reachable from main.
-      # (Artifacts were built from the pre-rebase tree; a mid-pipeline merge
-      # simply isn't in this release, same as if it landed after publish.)
-      - name: Promote release commit to main
-        id: promote
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git push origin HEAD:main; then
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
       - name: Generate checksums
         run: |
           cd artifacts
@@ -423,15 +329,15 @@ jobs:
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v${{ needs.bump.outputs.version }}
-          name: v${{ needs.bump.outputs.version }}
-          target_commitish: ${{ steps.promote.outputs.sha }}
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: v${{ needs.prepare.outputs.version }}
+          target_commitish: ${{ needs.prepare.outputs.sha }}
           body: |
             ## What's Changed
 
             ${{ steps.artifacts.outputs.note }}
 
-            ${{ needs.bump.outputs.changelog }}
+            ${{ needs.prepare.outputs.changelog }}
           files: artifacts/*
 
       # The formula points at the macOS and Linux binaries, so it only moves
@@ -439,7 +345,7 @@ jobs:
       - name: Update Homebrew formula
         if: needs.plan.outputs.update_homebrew == 'true' && steps.artifacts.outputs.macos == 'true'
         run: |
-          version="${{ needs.bump.outputs.version }}"
+          version="${{ needs.prepare.outputs.version }}"
           sha_macos_arm=$(grep "mantis-macos-aarch64$" artifacts/SHA256SUMS | awk '{print $1}')
           sha_macos_x86=$(grep "mantis-macos-x86_64$"  artifacts/SHA256SUMS | awk '{print $1}')
           sha_linux_arm=$(grep "mantis-linux-aarch64$" artifacts/SHA256SUMS | awk '{print $1}')
@@ -461,7 +367,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/mantis.rb
-          git commit -m "chore: bump Homebrew formula to v${{ needs.bump.outputs.version }} [skip ci]"
+          git commit -m "chore: bump Homebrew formula to v${{ needs.prepare.outputs.version }} [skip ci]"
           if ! git push origin HEAD:main; then
             git fetch origin main
             git rebase origin/main
@@ -473,30 +379,10 @@ jobs:
   # workflow can be run again by hand for the same version.
   aur:
     name: publish AUR package
-    needs: [bump, plan, publish]
+    needs: [prepare, plan, publish]
     if: needs.publish.result == 'success' && needs.plan.outputs.linux_binaries == 'true'
     uses: ./.github/workflows/aur.yml
     with:
-      version: ${{ needs.bump.outputs.version }}
+      version: ${{ needs.prepare.outputs.version }}
     secrets:
       AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-
-  # The release/vX.Y.Z staging branch only exists to make the candidate sha
-  # fetchable while the pipeline validates it. Delete it whether the release
-  # published or failed — main was either fast-forwarded by publish or never
-  # touched, so the branch carries no information either way.
-  cleanup:
-    name: delete staging branch
-    needs: [bump, plan, build, test, test-windows, publish]
-    if: always() && needs.bump.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Delete release staging branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api -X DELETE \
-            "repos/${{ github.repository }}/git/refs/heads/release/v${{ needs.bump.outputs.version }}" \
-            || echo "Staging branch already gone."

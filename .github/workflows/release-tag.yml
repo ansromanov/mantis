@@ -1,0 +1,31 @@
+name: Release tag
+
+# A merged release pull request ("chore(release): vX.Y.Z") gets its tag here. The tag is
+# pushed with RELEASE_TOKEN so that it starts release.yml: a tag pushed with GITHUB_TOKEN
+# starts no workflows.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: "startsWith(github.event.head_commit.message, 'chore(release): v')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - name: Tag the release commit
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          version=$(printf '%s\n' "$MESSAGE" | head -1 | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$version" -m "$version"
+          git push origin "$version"
