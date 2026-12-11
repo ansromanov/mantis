@@ -77,7 +77,6 @@ parser, then fix it. Seed inputs live in `fuzz/corpus/<target>/seed-*`.
 
 - Open an issue first for anything bigger than a small fix (a pull request over 200 changed
   lines or 10 files must link one with `Closes #N`; CI checks it).
-
 - Use Conventional Commit messages (`feat:`, `fix:`, `refactor:`, …); release notes and
   versions are generated from them.
 - Add or update tests next to the code you change (see *Testing* in AGENTS.md).

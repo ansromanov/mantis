@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! The quickest route is the in-app tool: `Ctrl+P` → "Report a bug"
-        pre-fills the diagnostics below (nothing is sent automatically).
+        Thanks for reporting! Tip: in the app, `Ctrl+P` → "Report a bug" opens a pre-filled
+        issue with diagnostics (nothing is sent automatically); use this form if you prefer to write it by hand.
   - type: textarea
     id: what
     attributes:
