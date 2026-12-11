@@ -2,6 +2,7 @@
 name = "mantis"
 version = "0.30.0"
 edition = "2021"
+rust-version = "1.91"
 description = "A fast terminal file tree viewer with syntax highlighting, fuzzy search, and mouse support."
 license = "MIT"
 readme = "README.md"

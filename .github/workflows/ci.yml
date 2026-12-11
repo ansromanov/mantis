@@ -81,6 +81,34 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true'
         run: python3 scripts/ci-e2e.py
 
+  msrv:
+    name: builds with the minimum Rust version
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.docs_only != 'true'
+
+      - name: Read rust-version
+        id: msrv
+        if: needs.changes.outputs.docs_only != 'true'
+        run: echo "version=$(grep -m1 '^rust-version' Cargo.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: needs.changes.outputs.docs_only != 'true'
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: needs.changes.outputs.docs_only != 'true'
+
+      - name: Build with the declared MSRV
+        if: needs.changes.outputs.docs_only != 'true'
+        run: cargo build --locked
+
   portable:
     name: build + tests (${{ matrix.name }})
     needs: changes
