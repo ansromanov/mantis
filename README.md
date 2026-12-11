@@ -1,10 +1,22 @@
+<p align="center">
+  <img src="media/logo.png" alt="mantis logo" width="140">
+</p>
+
 # mantis
 
 **An instant terminal code browser.**
 
-> **Status: 0.x (latest [v0.30.0](https://github.com/ansromanov/mantis/releases/latest)).**
-> mantis is usable day to day, but keybindings, config keys and behaviour can still
-> change between minor versions. See [Status and known limits](#status-and-known-limits).
+**Linux / macOS:**
+```sh
+curl -fsSL https://raw.githubusercontent.com/ansromanov/mantis/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/ansromanov/mantis/main/install.ps1 | iex
+```
+
+Homebrew, AUR and source builds: [all install options](#install). Pre-1.0 ([status and limits](#status-and-known-limits)).
 
 `mantis` is a fast, lightweight tree viewer for reading code in your terminal:
 syntax highlighting, fuzzy search, and code folding in one small binary. No
@@ -195,6 +207,11 @@ just clippy    # lint
 Contributions are welcome — issues labelled [good first issue](https://github.com/ansromanov/mantis/labels/good%20first%20issue) are a good start. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build,
 test, and submit a pull request, plus the branch/commit conventions and what CI
 checks. Project conventions in depth live in [AGENTS.md](AGENTS.md).
+
+## Related projects
+
+- [chappe](https://github.com/ansromanov/chappe) — coordination chat for AI agents.
+- [lineworker](https://github.com/ansromanov/lineworker) — keeps pull requests moving, never merges.
 
 ## License
 

@@ -1,7 +1,10 @@
 # Roadmap
 
-> Last updated: 2026-12-04. Living document — the epics linked below are the
-> source of truth for status; this page explains the *why* and the sequencing.
+> Last updated: 2026-12-11 (current release: v0.30.0). Living document — open
+> [issues](https://github.com/ansromanov/mantis/issues) and
+> [milestones](https://github.com/ansromanov/mantis/milestones) are the source of
+> truth for status; this page explains the *why* and the sequencing. What already
+> shipped is in the [release digests](releases.md).
 
 ## Positioning: the reading tool for the AI era
 
@@ -163,19 +166,41 @@ legible as the codebase (and this roadmap) grows.
 
 ---
 
-## Sequencing
+## Now / Next / Later
 
-| Release | Theme | Contents |
-|---|---|---|
-| **0.13** | Trust & polish | Code-review correctness fixes + quick UX wins — tracking issue [#473](https://github.com/ansromanov/mantis/issues/473); trust and security fixes |
-| **0.14** | DevOps reader | Log follow mode + JSONL, `--diff base` startup, secret masking, CSV tables; code folding for Rust/Go/Python ([#483](https://github.com/ansromanov/mantis/issues/483)) |
-| **0.15** | Agent cockpit | `--review` dashboard, remote-control socket, session summary; go-to-symbol picker |
-| **0.16** | Machine interface | Headless JSON CLI, then the MCP server on top of it |
-| **1.0** | AI-native viewer | SSH remote ([#359](https://github.com/ansromanov/mantis/issues/359)), keymap refactor ([#298](https://github.com/ansromanov/mantis/issues/298)), comprehensive help ([#304](https://github.com/ansromanov/mantis/issues/304)) |
+Built from open issues; mantis is 0.x, so order and scope can change.
 
-**First two bets:** *prompt-ready copy* (days of work, immediate daily-use hook
-for the AI crowd) and *log follow mode* (biggest persona expansion per unit of
-effort — the machinery is ~80% built).
+### Now — v0.31, git review and search
+
+Making git mode a real review surface (pillar 1) and content search sharper (pillar 4):
+
+- [#992](https://github.com/ansromanov/mantis/issues/992) per-file "seen" marks for reviewing changes in git mode
+- [#994](https://github.com/ansromanov/mantis/issues/994) step through older/newer revisions and diff two revisions of a file
+- [#995](https://github.com/ansromanov/mantis/issues/995) show staged renames as renames
+- [#993](https://github.com/ansromanov/mantis/issues/993) load file history in the background and page it
+- [#988](https://github.com/ansromanov/mantis/issues/988) scope filters, query history and result export for content search
+
+### Next — v0.32, sharing, bookmarks and install
+
+- [#999](https://github.com/ansromanov/mantis/issues/999) copy a permalink to the current line on the git remote (GitHub first, Gitea second)
+- [#998](https://github.com/ansromanov/mantis/issues/998) bookmarks: line marks, delete from the picker, missing files
+- [#565](https://github.com/ansromanov/mantis/issues/565) uninstall story (`install.sh --uninstall`) — a good first issue
+- [#211](https://github.com/ansromanov/mantis/issues/211) APT package / PPA, [#213](https://github.com/ansromanov/mantis/issues/213) winget / MSI
+
+### Later — no issue yet, direction only
+
+- Machine interface: headless JSON CLI, then an MCP server (pillar 2)
+- Log follow mode, secret masking, SSH remote browsing (pillar 3)
+- File-type coverage table above: C/C++ folding, CMake, QML, INI, PowerShell, Helm
+- SQLite / database views
+- 1.0 only when the keymap, help and config surface are stable (the release workflow refuses 1.0 without a `STABLE` file)
+
+Security advisories from the dependency audit (currently
+[#1013](https://github.com/ansromanov/mantis/issues/1013) and
+[#1014](https://github.com/ansromanov/mantis/issues/1014)) are handled outside this order.
+
+Earlier plans (0.13–0.16 and the pillar epics) are closed; see the
+[release digests](releases.md) for what shipped.
 
 ## North-star metrics
 
