@@ -78,6 +78,28 @@ fn sgr_scroll_down() {
     assert_eq!(m.kind, MouseEventKind::ScrollDown);
 }
 
+#[test]
+fn sgr_scroll_left() {
+    // cb=66: horizontal wheel (touchpads send it during a mostly vertical swipe).
+    let (ev, _) = parse_ok(&sgr_press(66, 1, 1));
+    assert_eq!(mouse_event(&ev).kind, MouseEventKind::ScrollLeft);
+}
+
+#[test]
+fn sgr_scroll_right() {
+    let (ev, _) = parse_ok(&sgr_press(67, 1, 1));
+    assert_eq!(mouse_event(&ev).kind, MouseEventKind::ScrollRight);
+}
+
+#[test]
+fn sgr_scroll_right_with_shift() {
+    // cb=71: 67 + shift modifier bit (0x04).
+    let (ev, _) = parse_ok(&sgr_press(71, 1, 1));
+    let m = mouse_event(&ev);
+    assert_eq!(m.kind, MouseEventKind::ScrollRight);
+    assert!(m.modifiers.contains(crossterm::event::KeyModifiers::SHIFT));
+}
+
 // ---------------------------------------------------------------------------
 // SGR mouse with modifier bits (#455)
 // ---------------------------------------------------------------------------
