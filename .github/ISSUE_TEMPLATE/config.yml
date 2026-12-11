@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://ansromanov.github.io/mantis/
+    about: Installation, quick start, keybindings and configuration reference.
+  - name: Report a security vulnerability
+    url: https://github.com/ansromanov/mantis/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.

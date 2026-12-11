@@ -42,7 +42,7 @@ case "$os" in
   Linux)                         os_part="linux";   exe="" ;;
   Darwin)                        os_part="macos";   exe="" ;;
   CYGWIN* | MINGW* | MSYS*)     os_part="windows"; exe=".exe" ;;
-  *) error "unsupported OS: $os (use 'cargo install mantis')" ;;
+  *) error "unsupported OS: $os (use 'cargo install --git https://github.com/ansromanov/mantis')" ;;
 esac
 
 case "$arch" in
