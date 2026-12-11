@@ -3,9 +3,10 @@
 What each release changed, in the order you would meet it. Every feature below
 works with the default configuration unless the text says otherwise.
 
-The release workflow defaults to a SemVer bump selected from Conventional
-Commits. It generates `CHANGELOG.md` and the GitHub release notes from commits
-since the preceding version tag. A version of 1.0.0 or higher is refused
+A release pull request, refreshed daily and on demand, picks the SemVer bump from
+Conventional Commits and generates `CHANGELOG.md` and the GitHub release notes from
+commits since the preceding version tag; the owner merges it to publish (see
+`RELEASING.md` in the repository). A version of 1.0.0 or higher is refused
 unless the repository root has a non-empty `STABLE` file, which only the owner
 adds. The curated digests on this page remain the
 human-readable feature tour for each release.

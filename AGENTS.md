@@ -84,8 +84,9 @@ just run PATH  # run the viewer
   test on every PR and push to `main`.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `refactor:`, `ci:`…);
   the release workflow derives the next version from them with `git-cliff`.
-- Releases are cut manually from the `Release` workflow; the version lives in `Cargo.toml`
-  and is bumped by the release workflow only — never in feature PRs.
+- Releases come from the release pull request `chore(release): vX.Y.Z`, refreshed daily and on demand
+  (see `RELEASING.md`); only the owner merges it. The version lives in `Cargo.toml` and is bumped by
+  that pull request only — never in feature PRs.
 - A large pull request (more than 200 changed lines without lockfiles, or more than 10 files) links an issue:
   `Closes #N`. Open the issue yourself when there is none, and also for a problem you find during other
   work or a request made in chat. CI checks it (`scripts/require-issue.py`); Dependabot is exempt.

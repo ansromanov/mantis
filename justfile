@@ -128,9 +128,9 @@ docs-screenshots: release
 clean:
     cargo clean
 
-# publish a GitHub release for the current version
-publish:
-    gh workflow run release.yml --ref main
+# refresh the release pull request on demand (the owner merges it to publish; see RELEASING.md)
+release-pr:
+    gh workflow run release-pr.yml --ref main
 
 # a change to production code comes with a test (see AGENTS.md)
 tests-changed base="origin/main":
