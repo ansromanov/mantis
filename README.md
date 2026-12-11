@@ -2,9 +2,17 @@
 
 **An instant terminal code browser.**
 
-> **Status: 0.x (latest [v0.30.0](https://github.com/ansromanov/mantis/releases/latest)).**
-> mantis is usable day to day, but keybindings, config keys and behaviour can still
-> change between minor versions. See [Status and known limits](#status-and-known-limits).
+**Linux / macOS:**
+```sh
+curl -fsSL https://raw.githubusercontent.com/ansromanov/mantis/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/ansromanov/mantis/main/install.ps1 | iex
+```
+
+Homebrew, AUR and source builds: [all install options](#install). Pre-1.0 ([status and limits](#status-and-known-limits)).
 
 `mantis` is a fast, lightweight tree viewer for reading code in your terminal:
 syntax highlighting, fuzzy search, and code folding in one small binary. No
