@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/logo.png" alt="mantis logo" width="140">
+  <img src="media/logo.png" alt="mantis logo" width="160">
 </p>
 
 # mantis
