@@ -52,11 +52,13 @@ pub(crate) fn parse_sgr_mouse(
     // Button 0-2: press/release determined by final byte (M/m) via default_kind;
     // 0x20: motion (drag); 0x40: scroll (wheel).
     let kind = if cb & 0x40 != 0 {
-        // Scroll event
-        if cb & 0x01 != 0 {
-            MouseEventKind::ScrollDown
-        } else {
-            MouseEventKind::ScrollUp
+        // Wheel: 64 up, 65 down, 66 left, 67 right. Touchpads send left/right
+        // during a mostly vertical swipe, so they must not count as up/down.
+        match cb & 0x03 {
+            0 => MouseEventKind::ScrollUp,
+            1 => MouseEventKind::ScrollDown,
+            2 => MouseEventKind::ScrollLeft,
+            _ => MouseEventKind::ScrollRight,
         }
     } else if cb & 0x20 != 0 {
         // Bit 5 set = motion event. Bits 0-1 encode which button is held:
