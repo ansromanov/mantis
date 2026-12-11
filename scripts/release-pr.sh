@@ -48,7 +48,8 @@ import datetime
 import os
 import pathlib
 
-notes = os.environ["NOTES"].replace('"""', '\\"\\"\\"')
+# A TOML basic multi-line string: escape backslashes first, then any triple quote.
+notes = os.environ["NOTES"].replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
 version = os.environ["VERSION"]
 pathlib.Path("release-info.toml").write_text(
     f'version = "{version}"\n'

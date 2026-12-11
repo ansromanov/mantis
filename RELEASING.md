@@ -20,8 +20,7 @@ Releases are automatic except the decision to publish.
    suite on Linux (and Windows, best-effort), builds the binaries (Linux musl x86_64 and aarch64,
    macOS Apple Silicon and Intel, Windows x86_64), creates the GitHub release with the binaries,
    `SHA256SUMS` and the notes, updates the Homebrew formula (`Formula/mantis.rb`) and publishes
-   the AUR package `mantis-bin` (`aur.yml`). The docs site is deployed by `pages.yml` on the
-   merge to `main`.
+   the AUR package `mantis-bin` (`aur.yml`).
 
 Nobody bumps a version, writes release notes or pushes a tag by hand.
 
@@ -30,6 +29,7 @@ Nobody bumps a version, writes release notes or pushes a tag by hand.
 If `release.yml` fails, fix the cause and run it again for the same tag from the Actions tab
 (`workflow_dispatch`, input `tag`). The other inputs choose what to rebuild: `release_targets`
 (`all`, `mac-linux`, `windows`), `test_targets` and `runner` (`github-hosted` or `self-hosted`).
+Re-running works for tags made by this flow (older tags lack the scripts it uses).
 Windows and macOS binaries are best-effort and can be attached by a later run. If something was
 already published, release the next patch version instead. The AUR package can be republished
 alone with the `AUR` workflow.
