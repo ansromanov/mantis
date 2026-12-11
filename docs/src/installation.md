@@ -56,19 +56,16 @@ irm https://raw.githubusercontent.com/ansromanov/mantis/main/install.ps1 | iex
 
 ## Via cargo install
 
-If you have the Rust toolchain installed, the simplest way to install `mantis` is:
-
-```sh
-cargo install mantis
-```
-
-This compiles and places the `mantis` binary in `~/.cargo/bin` (which should already be on your `PATH` after a standard `rustup` install).
-
-To install directly from the git repository without a crates.io release:
+If you have the Rust toolchain installed, install straight from the git repository:
 
 ```sh
 cargo install --git https://github.com/ansromanov/mantis
 ```
+
+This compiles and places the `mantis` binary in `~/.cargo/bin` (which should already be on your `PATH` after a standard `rustup` install).
+
+> ⚠️ Do **not** run `cargo install mantis`: the `mantis` name on crates.io belongs to an
+> unrelated placeholder crate, not this project. mantis is not published to crates.io.
 
 ## From source (Rust toolchain required)
 

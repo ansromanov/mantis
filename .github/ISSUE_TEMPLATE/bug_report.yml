@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The quickest route is the in-app tool: `Ctrl+P` → "Report a bug"
+        pre-fills the diagnostics below (nothing is sent automatically).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Steps to reproduce help most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: mantis version
+      description: Output of `mantis --version`
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS and terminal
+      placeholder: macOS 15, iTerm2 / Ubuntu 24.04, kitty / Windows 11, Windows Terminal
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options: [install script, Homebrew, AUR, release binary, built from source, other]

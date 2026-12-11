@@ -2,15 +2,9 @@
 
 **An instant terminal code browser.**
 
-**Linux / macOS:**
-```sh
-curl -fsSL https://raw.githubusercontent.com/ansromanov/mantis/main/install.sh | sh
-```
-
-**Windows (PowerShell):**
-```powershell
-irm https://raw.githubusercontent.com/ansromanov/mantis/main/install.ps1 | iex
-```
+> **Status: 0.x (latest [v0.30.0](https://github.com/ansromanov/mantis/releases/latest)).**
+> mantis is usable day to day, but keybindings, config keys and behaviour can still
+> change between minor versions. See [Status and known limits](#status-and-known-limits).
 
 `mantis` is a fast, lightweight tree viewer for reading code in your terminal:
 syntax highlighting, fuzzy search, and code folding in one small binary. No
@@ -26,11 +20,40 @@ config required. Built with
   · or <code>asciinema play media/demo.cast</code>
 </p>
 
+## Install
+
+| Platform | Command |
+| --- | --- |
+| **Linux / macOS** | `curl -fsSL https://raw.githubusercontent.com/ansromanov/mantis/main/install.sh \| sh` |
+| **Windows (PowerShell)** | `irm https://raw.githubusercontent.com/ansromanov/mantis/main/install.ps1 \| iex` |
+| **Homebrew** (macOS / Linux) | `brew tap ansromanov/mantis https://github.com/ansromanov/mantis && brew install mantis` |
+| **Arch Linux (AUR)** | `yay -S mantis-bin` (or `paru -S mantis-bin`) |
+| **From source** | `cargo install --git https://github.com/ansromanov/mantis` |
+| **Manual download** | binaries + `SHA256SUMS` on the [releases page](https://github.com/ansromanov/mantis/releases) |
+
+The install scripts need no Rust toolchain: they download the prebuilt binary for
+your platform, verify its checksum and put it on your `PATH`. Details, env
+overrides and checksum verification: [installation docs](https://ansromanov.github.io/mantis/installation.html).
+
+> Don't use `cargo install mantis` — that crates.io name is an unrelated placeholder.
+
+## Quick start (5 minutes)
+
 ```sh
-mantis      # open the current directory and start browsing
+mantis                 # open the current directory (or: mantis path/to/dir, mantis file.md)
 ```
 
-That's it — no setup step. Press `F1` for help (or `?`), `Ctrl+c` to quit.
+1. **Move:** `↑`/`↓` (or `j`/`k`), `Enter` or `→` opens a file / expands a folder, `Tab`
+   switches between the tree and the file view. The mouse works too.
+2. **Find a file:** `Ctrl+T` (by name) — type to filter, `Enter` to open.
+3. **Search contents:** `Ctrl+F` across the tree; `/` inside the open file.
+4. **Git:** inside a repository, `Ctrl+D` shows only changed files with diffs,
+   `Ctrl+b` toggles blame, `c` shows file history.
+5. **Discover everything else:** `Ctrl+P` is a fuzzy command palette listing every
+   action with its key; `F1` or `?` is the help screen. `Ctrl+e` opens the file in `$EDITOR`.
+6. **Quit:** `Ctrl+c` or `q`.
+
+The longer walkthrough is the [Quick Start guide](https://ansromanov.github.io/mantis/quickstart.html).
 
 ## Why mantis?
 
@@ -107,31 +130,6 @@ fills.
 - Remappable keybindings and configurable layout via a simple TOML file
 - Nerd Font file-type icons (optional), full mouse support
 
-## Install
-
-The one-liners above (no Rust toolchain required) download the prebuilt binary for
-your platform, verify its checksum, and install it onto your `PATH`. You can also
-download a binary by hand from the
-[releases page](https://github.com/ansromanov/mantis/releases) (check it against
-`SHA256SUMS`), or on macOS / Linux use Homebrew:
-
-```sh
-brew tap ansromanov/mantis https://github.com/ansromanov/mantis
-brew install mantis
-```
-
-From source (Rust toolchain required; one crate, no build step beyond cargo):
-
-```sh
-cargo install --git https://github.com/ansromanov/mantis
-# or
-git clone https://github.com/ansromanov/mantis.git
-cd mantis && cargo build --release   # binary at target/release/mantis
-```
-
-See the [installation docs](https://ansromanov.github.io/mantis/installation.html)
-for prebuilt binaries, Windows, and checksum verification.
-
 ## Usage
 
 ```sh
@@ -157,11 +155,28 @@ mantis --completions zsh > /usr/local/share/zsh/site-functions/_mantis
 man mantis    # view the man page
 ```
 
+## Status and known limits
+
+mantis is **0.x**: expect rough edges and occasional breaking changes to keybindings
+or `mantis.toml` between minor releases (see the [release digests](https://ansromanov.github.io/mantis/releases.html)
+and [roadmap](https://ansromanov.github.io/mantis/roadmap.html)). Known limits:
+
+- A viewer, not an editor, and no LSP (see *What mantis is not* above).
+- Symbol outline only for Rust; code folding covers the languages listed under Features.
+- Git features shell out to the `git` CLI, so `git` must be on your `PATH`.
+- Icons need a Nerd Font; a 24-bit-color terminal is recommended.
+- Tested mainly on Linux and macOS; Windows is supported but less exercised.
+- Packages exist for Homebrew and the AUR only; Debian/Ubuntu and winget are open issues.
+
+Found a problem? [Open an issue](https://github.com/ansromanov/mantis/issues/new/choose).
+
 ## Documentation
 
 - [Usage & Keybindings](https://ansromanov.github.io/mantis/usage.html) — every key and action
 - [Configuration](https://ansromanov.github.io/mantis/configuration.html) — `mantis.toml` options and `[keys]`
 - [Themes](https://ansromanov.github.io/mantis/themes.html) — presets and every recolorable role
+- [Installation](https://ansromanov.github.io/mantis/installation.html) · [Quick Start](https://ansromanov.github.io/mantis/quickstart.html) · [Git features](https://ansromanov.github.io/mantis/git.html) · [Roadmap](https://ansromanov.github.io/mantis/roadmap.html)
+- Annotated config reference with every default: [`mantis.toml`](mantis.toml)
 
 See [`example.md`](example.md) for a document that exercises the built-in markdown
 renderer (press `m` to toggle raw/rendered).
@@ -177,7 +192,7 @@ just clippy    # lint
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build,
+Contributions are welcome — issues labelled [good first issue](https://github.com/ansromanov/mantis/labels/good%20first%20issue) are a good start. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build,
 test, and submit a pull request, plus the branch/commit conventions and what CI
 checks. Project conventions in depth live in [AGENTS.md](AGENTS.md).
 

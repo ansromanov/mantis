@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        mantis is a read-only viewer on purpose (no editing, no LSP). Ideas that make
+        browsing and reading faster are the best fit. Check the [roadmap](https://ansromanov.github.io/mantis/roadmap.html) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
