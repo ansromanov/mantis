@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="media/logo.png" alt="mantis logo" width="140">
+</p>
+
 # mantis
 
 **An instant terminal code browser.**
