@@ -6,7 +6,9 @@ this page is just the quick start.
 
 ## Setup
 
-- Stable Rust via [rustup](https://rustup.rs) (with `rustfmt` and `clippy`).
+- Stable Rust via [rustup](https://rustup.rs) (with `rustfmt` and `clippy`). The minimum supported
+  Rust version is declared as `rust-version` in `Cargo.toml` and checked by the `msrv` CI job;
+  raise it deliberately, in its own change.
 - `git` on your `PATH` (diff, blame and history shell out to it).
 - Optional: [`just`](https://github.com/casey/just) and
   [`pre-commit`](https://pre-commit.com) (`just setup` installs the hook, which only
