@@ -184,3 +184,19 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true'
         with:
           command: check bans licenses sources
+
+  # One check for branch protection to require: it fails closed if any job did not succeed.
+  ok:
+    name: CI passed
+    if: always()
+    needs: [changes, check, msrv, portable, tests-changed, issue-linked, deny]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every job succeeded (fail closed)
+        run: python3 scripts/check-needs.py
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          # These run only for pull requests, so they are skipped on a push.
+          ALLOW_SKIPPED: tests-changed,issue-linked
