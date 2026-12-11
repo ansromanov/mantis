@@ -107,6 +107,4 @@ and Gitea second; a feature that only works for one host should say so in its do
 
 ## Conduct
 
-Be kind and constructive. Harassment or personal attacks are not tolerated; report concerns
-privately through a [security advisory](https://github.com/ansromanov/mantis/security/advisories/new)
-if you can't use a public channel.
+This project follows the [Contributor Covenant 2.1](CODE_OF_CONDUCT.md). Report problems as described there.

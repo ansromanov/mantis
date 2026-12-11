@@ -196,6 +196,11 @@ Contributions are welcome — issues labelled [good first issue](https://github.
 test, and submit a pull request, plus the branch/commit conventions and what CI
 checks. Project conventions in depth live in [AGENTS.md](AGENTS.md).
 
+## Related projects
+
+- [chappe](https://github.com/ansromanov/chappe) — coordination chat for AI agents.
+- [lineworker](https://github.com/ansromanov/lineworker) — keeps pull requests moving, never merges.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE) © Andrei Romanov
