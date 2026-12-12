@@ -1,3 +1,15 @@
+## [0.31.0] - 2026-12-12
+
+### Breaking Changes
+
+- [**breaking**] Relicense under MIT (#1021)
+
+### Bug Fixes
+
+- *(agents)* Find Claude Code subagents and moved sessions, prefix worktrees with their project
+- *(agents)* Keep a tail with no line break, check worktree admin dirs
+- *(release)* Bump minor for breaking changes in 0.x and refuse 1.0 without STABLE (#1011)
+- *(mouse)* Decode horizontal wheel events as left/right, not up/down (#1032)
 ## [0.30.0] - 2026-12-04
 
 ### Features
