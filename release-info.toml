@@ -1,23 +1,15 @@
-version = "0.30.0"
-date = "2026-12-04"
+version = "0.31.0"
+date = "2026-12-12"
 whats_new = """
-### Features
 
-- *(config)* Tell the user about deprecated settings and duplicate key bindings
-- *(agents)* Show which coding agents work in which worktree
-- *(release)* Publish a mantis-bin package to the AUR on every release
-- *(git)* Follow renames in file history and show authors
-- *(git)* Walk hunks across changed files in git mode
-- *(nav,copy)* Jump list, editor at line, prompt-ready copy, OSC 52 fallback
+### Breaking Changes
+
+- [**breaking**] Relicense under MIT (#1021)
 
 ### Bug Fixes
 
-- *(config)* An old [plugins.iconize] enabled = true turns icons on again (#981)
-- *(release)* Gate the AUR job on the Linux binaries, not the Homebrew flag
-- *(diff)* Scroll the diff view vertically
-- *(copy)* Write path:line references with / on every platform
-
-### Performance
-
-- *(startup)* Open a large first file through the loader (#977)"""
-release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.30.0"
+- *(agents)* Find Claude Code subagents and moved sessions, prefix worktrees with their project
+- *(agents)* Keep a tail with no line break, check worktree admin dirs
+- *(release)* Bump minor for breaking changes in 0.x and refuse 1.0 without STABLE (#1011)
+- *(mouse)* Decode horizontal wheel events as left/right, not up/down (#1032)"""
+release_url = "https://github.com/ansromanov/mantis/releases/tag/v0.31.0"
