@@ -22,6 +22,7 @@ jobs:
       contents: read
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
+      portable_docs: ${{ steps.portable.outputs.portable_docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -30,6 +31,27 @@ jobs:
       - id: detect
         if: github.event_name == 'pull_request'
         run: python3 scripts/docs-only.py "origin/${{ github.base_ref }}"
+      - id: portable
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          import subprocess
+          raw = subprocess.check_output(
+              ["git", "diff", "--name-status", "--no-renames", "-z",
+               os.environ["BASE_REF"] + "...HEAD"]
+          ).split(b"\0")
+          pairs = list(zip(raw[0:-1:2], raw[1:-1:2]))
+          safe = bool(pairs) and len(raw) % 2 == 1 and all(
+              status in (b"A", b"M") and
+              (path.endswith(b".md") or path == b".github/workflows/ci.yml")
+              for status, path in pairs
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("portable_docs=" + str(safe).lower(), file=output)
+          PYTHON
 
   check:
     name: fmt, clippy, tests (Linux)
@@ -114,7 +136,8 @@ jobs:
     needs: changes
     # Run even if `changes` failed: its output is then empty, so nothing is skipped.
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
+    # No native build is needed for Markdown and CI workflow edits.
+    runs-on: ${{ (needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.portable_docs == 'true') && 'ubuntu-latest' || matrix.os }}
     permissions:
       contents: read
     strategy:
@@ -125,23 +148,23 @@ jobs:
           - { name: Windows, os: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
 
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
         with:
           tool: nextest
 
       - name: Tests
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
         run: cargo nextest run --profile ci
 
   tests-changed:
