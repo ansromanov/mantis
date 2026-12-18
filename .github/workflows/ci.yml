@@ -5,11 +5,23 @@ name: CI
 # A pull request that changes only documentation skips the build and test steps;
 # the jobs still run (and report) so required checks stay satisfied. If the
 # detection itself fails, everything runs.
+#
+# Pull requests run the tests on Linux only. macOS and Windows run on pushes to main and
+# on pull requests that carry the `ci:full` label (read when the run starts: add the label,
+# then push or re-run). The two jobs always report under their usual names - the `main`
+# ruleset requires them - but on an unlabelled pull request they run on a Linux runner
+# with every step skipped, the same way docs-only changes do.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+
+# A newer push cancels the superseded pull request run. Runs on main are never cancelled:
+# each push gets its own group.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -20,9 +32,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
       portable_docs: ${{ steps.portable.outputs.portable_docs }}
+      skip_portable: ${{ steps.full.outputs.skip_portable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -52,6 +66,21 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("portable_docs=" + str(safe).lower(), file=output)
           PYTHON
+
+      # macOS and Windows tests are skipped on a pull request without the `ci:full` label.
+      # If the label lookup fails, they run.
+      - id: full
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if labelled=$(gh pr view "$PR_URL" --json labels --jq 'any(.labels[]; .name == "ci:full")'); then
+            [ "$labelled" = true ] && echo "skip_portable=false" >> "$GITHUB_OUTPUT" || echo "skip_portable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::could not read the pull request labels; running macOS and Windows"
+            echo "skip_portable=false" >> "$GITHUB_OUTPUT"
+          fi
 
   check:
     name: fmt, clippy, tests (Linux)
@@ -136,8 +165,9 @@ jobs:
     needs: changes
     # Run even if `changes` failed: its output is then empty, so nothing is skipped.
     if: ${{ !cancelled() }}
-    # No native build is needed for Markdown and CI workflow edits.
-    runs-on: ${{ (needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.portable_docs == 'true') && 'ubuntu-latest' || matrix.os }}
+    # No native build is needed for Markdown and CI workflow edits, nor on a pull request
+    # without the `ci:full` label.
+    runs-on: ${{ (needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.portable_docs == 'true' || needs.changes.outputs.skip_portable == 'true') && 'ubuntu-latest' || matrix.os }}
     permissions:
       contents: read
     strategy:
@@ -148,23 +178,23 @@ jobs:
           - { name: Windows, os: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true' && needs.changes.outputs.skip_portable != 'true'
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true' && needs.changes.outputs.skip_portable != 'true'
         with:
           toolchain: stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true' && needs.changes.outputs.skip_portable != 'true'
 
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true' && needs.changes.outputs.skip_portable != 'true'
         with:
           tool: nextest
 
       - name: Tests
-        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true'
+        if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.portable_docs != 'true' && needs.changes.outputs.skip_portable != 'true'
         run: cargo nextest run --profile ci
 
   tests-changed:

@@ -5,13 +5,21 @@ name: Coverage
 on:
   pull_request:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'media/**', 'LICENSE']
+    # Same notion of "docs only" as ci.yml, plus workflow edits that cannot change coverage.
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - '!media/**'
+      - '!LICENSE'
+      - '!.github/**'
+      - '.github/workflows/coverage.yml'
   push:
     branches: [main]
 
 concurrency:
-  group: coverage-${{ github.ref }}
-  cancel-in-progress: true
+  group: coverage-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

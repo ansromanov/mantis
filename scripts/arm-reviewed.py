@@ -5,7 +5,7 @@ The owner's rule: a pull request merges by itself once CI is green and no review
 open; the author reviews it (`/code-review`) before that. After the review and its fixes the
 author leaves a comment with the marker `<!-- code-review: done -->` and the full SHA of the
 head commit. A session that ends before it turns auto-merge on would leave a green pull
-request hanging, so the scheduled `rearm` job of dependabot-automerge.yml arms it instead.
+request hanging, so the `rearm` job of dependabot-automerge.yml arms it instead.
 
 A pull request is listed only when all of these hold:
 - it is into `main`, it is not a draft, its branch is in this repository (not a fork) and its title does not
