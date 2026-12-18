@@ -65,3 +65,28 @@ unsafe_code = "deny"
 [lints.clippy]
 dbg_macro = "deny"
 todo = "deny"
+
+# Every nextest test is its own process and builds the shared syntect syntax
+# set once (~0.5 s unoptimized), so optimize the crates on that path.
+[profile.dev.package.syntect]
+opt-level = 3
+[profile.dev.package.onig]
+opt-level = 3
+[profile.dev.package.onig_sys]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.bincode]
+opt-level = 3
+[profile.dev.package.plist]
+opt-level = 3
+[profile.dev.package.yaml-rust]
+opt-level = 3
+[profile.dev.package.regex-syntax]
+opt-level = 3
+[profile.dev.package.regex-automata]
+opt-level = 3
+[profile.dev.package.regex]
+opt-level = 3
