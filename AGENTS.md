@@ -1,7 +1,11 @@
 # mantis
 
-- Перед изменением прочитай инструкции каталогов по пути к файлу.
-- Общие правила, проверки и поставка описаны в [AGENT-GUIDE.md](AGENT-GUIDE.md).
-- Используй локальные проверки для итераций и обязательный CI перед слиянием.
+- Read the instructions in each directory along the path to your changes.
+- See the shared workflow, checks, and delivery rules in [AGENT-GUIDE.md](AGENT-GUIDE.md).
+- Run focused local checks during development and required CI before merging.
 
 - [themes/](themes/AGENTS.md)
+- [src/](src/AGENTS.md)
+- [src/app/](src/app/AGENTS.md)
+- [src/ui/](src/ui/AGENTS.md)
+- [src/git/](src/git/AGENTS.md)
