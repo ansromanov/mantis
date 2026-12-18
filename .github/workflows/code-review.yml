@@ -1,0 +1,19 @@
+name: code-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write      # to re-run the pull request's run when the marker comment arrives
+jobs:
+  code-review:
+    # A comment starts the job only when it is a review marker on a pull request.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.issue.pull_request && contains(github.event.comment.body, 'code-review: done'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ansromanov/ci-workflows/code-review@v1
