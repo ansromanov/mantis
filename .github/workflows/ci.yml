@@ -245,7 +245,7 @@ jobs:
     needs: [changes, check, msrv, portable, tests-changed, issue-linked, deny]
     runs-on: ubuntu-latest
     steps:
-      - uses: ansromanov/ci-workflows/check-needs@35f9ae6720e7925de6755987fe7f8d87a8b4ed83 # v1.0.0
+      - uses: ansromanov/ci-workflows/check-needs@b73c2da14f45d9f8aa6fb18c5ef54699f60da262 # v1.0.1
         with:
           needs: ${{ toJSON(needs) }}
           # These run only for pull requests, so they are skipped on a push.
