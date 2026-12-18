@@ -5,10 +5,12 @@ name: Dependabot auto-merge
 #
 # GitHub can switch auto-merge off by itself at the moment it tries to merge (seen
 # when other pull requests landed on main just before), and nothing turns it on
-# again. So the same job also runs on a schedule and by hand: it finds the open
-# Dependabot pull requests without an auto-merge request and arms them again.
+# again. So the same job also runs on events and by hand: it finds the open
+# Dependabot pull requests without an auto-merge request and arms them again. The
+# events are a push to main (what switches auto-merge off), the end of a CI run, and
+# the owner's review marker comment; an infrequent schedule is only a safety net.
 #
-# The scheduled job also arms other pull requests whose review is done: the owner's
+# The rearm job also arms other pull requests whose review is done: the owner's
 # comment `<!-- code-review: done -->` names the current head SHA (scripts/arm-reviewed.py
 # picks them; never drafts, forks or `chore(release)` pull requests). Those are armed with
 # RELEASE_TOKEN (one that can merge now is merged at once, if github.token sees it
@@ -17,8 +19,15 @@ name: Dependabot auto-merge
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  issue_comment:
+    types: [created, edited]
   schedule:
-    - cron: "17,47 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -37,8 +46,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   rearm:
-    if: github.event_name != 'pull_request'
+    # Every comment on every issue fires issue_comment: only the review marker on a pull request counts.
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'issue_comment' ||
+       (github.event.issue.pull_request && contains(github.event.comment.body, 'code-review: done')))
     runs-on: ubuntu-latest
+    # One rearm at a time; a later event waits instead of racing the merge.
+    concurrency:
+      group: dependabot-rearm
+      cancel-in-progress: false
     steps:
       - name: Re-enable auto-merge on open Dependabot pull requests
         run: |
