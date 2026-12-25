@@ -16,4 +16,4 @@ jobs:
       (github.event.issue.pull_request && contains(github.event.comment.body, 'code-review: done'))
     runs-on: ubuntu-latest
     steps:
-      - uses: ansromanov/ci-workflows/code-review@b73c2da14f45d9f8aa6fb18c5ef54699f60da262 # v1.0.1
+      - uses: ansromanov/ci-workflows/code-review@d3da2f2cf86a39d101430328e4c9c56af7afe101 # v1.2.0

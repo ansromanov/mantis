@@ -36,6 +36,6 @@ permissions:
 
 jobs:
   dependabot:
-    uses: ansromanov/ci-workflows/.github/workflows/dependabot-automerge.yml@b73c2da14f45d9f8aa6fb18c5ef54699f60da262 # v1.0.1
+    uses: ansromanov/ci-workflows/.github/workflows/dependabot-automerge.yml@d3da2f2cf86a39d101430328e4c9c56af7afe101 # v1.2.0
     secrets:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
